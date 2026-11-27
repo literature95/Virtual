@@ -23,17 +23,17 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 
 | 项 | 值 |
 |---|---|
-| **App 版本** | **1.0.30+31**（`Virtual_app/pubspec.yaml`；`Virtual_web/public/version.json` 已同步，**尚未部署**，线上仍为 1.0.27+28） |
-| **最新 Tag** | `v1.0.27`（提交 `3f67068`；1.0.30+31 待确认后再打 tag） |
-| **GitHub Release** | [Virtual v1.0.27](https://github.com/literature95/Virtual/releases/tag/v1.0.27)（自 v1.0.6 起对外发版） |
-| **官网 APK** | https://virtual.literature95.com/app-release.apk（当前 1.0.27+28） |
-| **GitHub 资产** | `Virtual-1.0.27-arm64.apk`（108,003,841 B，与官网 APK 一致） |
+| **App 版本** | **1.0.30+31**（`Virtual_app/pubspec.yaml`；`Virtual_web/public/version.json` 与线上均已同步部署） |
+| **最新 Tag** | `v1.0.30`（提交 `3b49603`） |
+| **GitHub Release** | [Virtual v1.0.30](https://github.com/literature95/Virtual/releases/tag/v1.0.30)（自 v1.0.6 起对外发版，当前 Latest） |
+| **官网 APK** | https://virtual.literature95.com/app-release.apk（当前 1.0.30+31，与 GitHub Release 同一产物） |
+| **GitHub 资产** | `Virtual-1.0.30-arm64.apk`（108,036,733 B，SHA-256 `A2836882…ADBECC310`，与官网 APK 一致） |
 | **PackageName** | `app.bitbear.virtual` |
 | **官网** | https://virtual.literature95.com |
 
-> 历史版本说明：GitHub Releases **从 v1.0.6 起建立**，只保证「当前 Latest」可安装（当前为 v1.0.27）。中间开发包（1.0.3～1.0.5）构建产物已覆盖，不再补挂；代码演进见 `main` 提交历史。回滚需求优先用服务器保留的最近 1 份 APK 备份（见故障排查）。
+> 历史版本说明：GitHub Releases **从 v1.0.6 起建立**，只保证「当前 Latest」可安装（当前为 v1.0.30）。中间开发包（1.0.3～1.0.5）构建产物已覆盖，不再补挂；代码演进见 `main` 提交历史。回滚需求优先用服务器保留的最近 1 份 APK 备份（见故障排查）。
 >
-> 本地构建（未发布）：1.0.30+31 `app-release.apk` = **108,036,733 B**（sha256 `A2836882…ADBECC310`，`versionName=1.0.30 / versionCode=31`），仅在 `Virtual_app/build/…`，未提交、未上传。上一版 1.0.29+30 为 108,010,353 B（sha256 `ABD80BF4…EF2A286A`）。
+> 1.0.30+31 已于 2026-11-06 发布上线：官网 APK 与 GitHub Release（`Virtual-1.0.30-arm64.apk`）为同一产物，108,036,733 B，sha256 `A2836882…ADBECC310`，`versionName=1.0.30 / versionCode=31`。上一版 1.0.29+30 为 108,010,353 B（sha256 `ABD80BF4…EF2A286A`）。
 
 ### 发版流程（每次上线固定做）
 

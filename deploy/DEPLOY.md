@@ -96,24 +96,20 @@ cd .. && bash deploy/deploy_apk.sh
 
 ## 四、配置并启动 nginx
 
-域名已确认为 **virtual.literature95.com**，SSL 证书自备（仓库 `ssl/` 文件夹：
-`virtual.literature95.com.pem` + `virtual.literature95.com.key`）。`nginx.conf` 中的
-`server_name` 与证书路径**已改为真实值，无需再手动改**。
-
-1. 先把自备证书上传到服务器（私钥权限务必收紧）：
-   ```bash
-   sudo mkdir -p /etc/nginx/ssl/virtual
-   sudo cp "ssl/virtual.literature95.com.pem" /etc/nginx/ssl/virtual/
-   sudo cp "ssl/virtual.literature95.com.key" /etc/nginx/ssl/virtual/
-   sudo chmod 600 /etc/nginx/ssl/virtual/virtual.literature95.com.key
-   ```
-2. 把 `deploy/nginx.conf` 放到站点目录：
+域名已确认为 **virtual.literature95.com**。证书已于 2026-11-27 从自备 DigiCert 切换为
+**Let's Encrypt**：nginx 引用 `/etc/letsencrypt/live/virtual.literature95.com/`，80 端口
+站点内有独立的 `location ^~ /.well-known/acme-challenge/`（webroot `/var/www/letsencrypt`），
+`certbot.timer` 每日两次自动续期，续期 deploy hook 自动 reload nginx。仓库 `ssl/` 里的
+DigiCert 文件仅作历史存档，服务器已不再引用。
+1. 把 `deploy/nginx.conf` 与 `deploy/nginx-catch-all.conf` 放到站点目录：
    ```bash
    sudo cp deploy/nginx.conf /etc/nginx/sites-available/virtual
+   sudo cp deploy/nginx-catch-all.conf /etc/nginx/sites-available/catch-all
    ```
-3. 启用站点并移除默认：
+2. 启用站点与兜底、移除默认：
    ```bash
    sudo ln -s /etc/nginx/sites-available/virtual /etc/nginx/sites-enabled/
+   sudo ln -s /etc/nginx/sites-available/catch-all /etc/nginx/sites-enabled/
    sudo rm -f /etc/nginx/sites-enabled/default
    sudo nginx -t && sudo systemctl reload nginx
    ```
@@ -131,6 +127,11 @@ sudo ufw deny 8080/tcp       # 后端仅内网
 sudo ufw deny 5433/tcp       # 数据库仅内网
 sudo ufw enable
 ```
+
+> **2026-11-27 增补（均已落地）**：防火墙之外另加三层 —— **fail2ban**（`[sshd]` jail，
+> `backend = systemd`，防 SSH 爆破）；**PostgreSQL `listen_addresses = 'localhost'`**
+> 仅回环监听（`pg_hba.conf` 中的 `0.0.0.0/0` / `172.0.0.0/8` 宽松行已删除）；nginx 侧由
+> `deploy/nginx-catch-all.conf` 对未知 Host / 直连 IP 一律 `return 444` 断连。
 
 ## 六、App 端（别忘了）
 
