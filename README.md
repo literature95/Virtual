@@ -24,7 +24,7 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 | 项 | 值 |
 |---|---|
 | **App 版本** | **1.0.32+33**（`Virtual_app/pubspec.yaml`；`Virtual_web/public/version.json` 与线上均已同步部署） |
-| **最新 Tag** | `v1.0.32`（提交 `__TAGCOMMIT__`） |
+| **最新 Tag** | `v1.0.32`（提交 `a383093`） |
 | **GitHub Release** | [Virtual v1.0.32](https://github.com/literature95/Virtual/releases/tag/v1.0.32)（自 v1.0.6 起对外发版，当前 Latest） |
 | **官网 APK** | https://virtual.literature95.com/app-release.apk（当前 1.0.32+33，与 GitHub Release 同一产物） |
 | **GitHub 资产** | `Virtual-1.0.32-arm64.apk`（63,582,165 B，SHA-256 `4BB247CA…BDAEE6`，与官网 APK 一致） |
