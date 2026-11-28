@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
+import { useAuthDialog } from '../components/AuthDialog';
 import { extractCharaFromPng, stripDataAvatar } from '../lib/charaCard';
 
 // 每页 30 张（一行 6 个 × 5 行）；列数由 CSS 控制，随屏宽自适应。
@@ -55,7 +55,7 @@ function hasAnyTag(c, tags) {
 
 export default function Characters() {
   const { user } = useAuth();
-  const nav = useNavigate();
+  const { openAuth } = useAuthDialog();
   const [chars, setChars] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -289,7 +289,7 @@ export default function Characters() {
           type="button"
           className="upload-btn"
           onClick={() =>
-            user ? setShowUpload(true) : nav('/login', { state: { from: '/characters' } })
+            user ? setShowUpload(true) : openAuth('login')
           }
           title={user ? '发布角色卡到社区' : '登录后可发布角色卡'}
         >

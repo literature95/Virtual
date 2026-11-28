@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
+import { useAuthDialog } from '../components/AuthDialog';
 import PostList from '../components/PostList';
 
 /** 侧栏菜单图标（统一 1.9 描边风格） */
@@ -402,6 +403,7 @@ const MENU = [
 /** 个人中心：左侧信息卡 + 菜单（8 项），右侧内容区；?tab= 直达（顶栏「账号设置」用） */
 export default function Account() {
   const { user, ready, logout } = useAuth();
+  const { openAuth } = useAuthDialog();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = MENU.some((m) => m.key === params.get('tab'))
@@ -418,7 +420,21 @@ export default function Account() {
     );
   }
   if (!user) {
-    return <Navigate to="/login" state={{ from: '/account' }} replace />;
+    return (
+      <div className="auth-page">
+        <div className="auth-card acct-guest-card">
+          <h2 className="auth-title">登录后查看个人中心</h2>
+          <p className="auth-sub">个人主页、我的角色卡、点赞与账号设置都在这里</p>
+          <button
+            type="button"
+            className="auth-btn"
+            onClick={() => openAuth('login')}
+          >
+            登录 / 注册
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const name = user.nickname || (user.email || '').split('@')[0] || '我';

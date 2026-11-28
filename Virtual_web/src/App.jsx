@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import Home from './pages/Home';
 import Characters from './pages/Characters';
-import Login from './pages/Login';
-import Register from './pages/Register';
 import Account from './pages/Account';
 import UserProfile from './pages/UserProfile';
 import { AuthProvider, useAuth } from './state/auth';
+import { AuthDialogProvider, useAuthDialog } from './components/AuthDialog';
 import appIcon from './assets/app_icon_grad.png';
 import './App.css';
 
@@ -28,9 +27,10 @@ export function BrandMark({ size = 30 }) {
   );
 }
 
-/** 顶栏登录态：未登录显示 登录/注册；已登录显示头像 + 昵称下拉菜单 */
+/** 顶栏登录态：未登录只显示「登录」按钮（弹窗内可切注册/忘记密码）；已登录显示头像下拉 */
 function NavAuth() {
   const { user, ready, logout } = useAuth();
+  const { openAuth } = useAuthDialog();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -48,12 +48,13 @@ function NavAuth() {
   if (!user) {
     return (
       <div className="nav-auth">
-        <Link className="nav-login" to="/login">
+        <button
+          type="button"
+          className="nav-login"
+          onClick={() => openAuth('login')}
+        >
           登录
-        </Link>
-        <Link className="nav-register" to="/register">
-          注册
-        </Link>
+        </button>
       </div>
     );
   }
@@ -124,7 +125,8 @@ function NavAuth() {
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <AuthDialogProvider>
+        <BrowserRouter>
         <div className="app">
           {/* 全局星空背景 */}
           <div className="cosmos" aria-hidden="true">
@@ -181,8 +183,6 @@ function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/characters" element={<Characters />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
               <Route path="/account" element={<Account />} />
               <Route path="/u/:id" element={<UserProfile />} />
             </Routes>
@@ -196,7 +196,8 @@ function App() {
             <span className="footer-dim">POWERED BY VIRTUAL_BACKGROUND :8080</span>
           </footer>
         </div>
-      </BrowserRouter>
+        </BrowserRouter>
+      </AuthDialogProvider>
     </AuthProvider>
   );
 }
