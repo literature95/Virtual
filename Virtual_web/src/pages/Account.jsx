@@ -453,7 +453,7 @@ export default function Account() {
           </span>
           <div className="acct-idmeta">
             <div className="acct-nick">{name}</div>
-            <div className="acct-handle mono">@{user.id.slice(0, 8)}</div>
+            <div className="acct-handle mono">{user.email}</div>
           </div>
         </div>
         {user.bio && <p className="acct-bio">{user.bio}</p>}

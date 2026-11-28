@@ -96,7 +96,7 @@ function NavAuth() {
             </span>
             <div className="nav-user-headmeta">
               <div className="nav-user-nick">{name}</div>
-              <div className="nav-user-handle mono">@{user.id.slice(0, 8)}</div>
+              <div className="nav-user-handle mono">{user.email}</div>
             </div>
           </div>
           <Link to="/account" onClick={() => setOpen(false)}>

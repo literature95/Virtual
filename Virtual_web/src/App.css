@@ -1847,3 +1847,12 @@ button { font-family: inherit; }
 }
 /* 个人中心未登录提示卡 */
 .acct-guest-card { max-width: 420px; margin: 40px auto 0; }
+/* 邮箱句柄可能比短 id 长，防溢出 */
+.nav-user-handle,
+.acct-handle {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-user-handle { font-size: 11px; }
