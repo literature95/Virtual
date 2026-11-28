@@ -50,7 +50,7 @@ function NavAuth() {
       <div className="nav-auth">
         <button
           type="button"
-          className="nav-login"
+          className="nav-cta"
           onClick={() => openAuth('login')}
         >
           登录

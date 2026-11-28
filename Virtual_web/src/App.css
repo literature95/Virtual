@@ -184,6 +184,8 @@ button { font-family: inherit; }
   background:
     linear-gradient(var(--bg-elev), var(--bg-elev)) padding-box,
     var(--grad) border-box;
+  color: var(--text);
+  font-weight: 600;
   transition: box-shadow 0.25s, transform 0.2s;
 }
 .nav-cta:hover {
@@ -1441,24 +1443,6 @@ button { font-family: inherit; }
   align-items: center;
   gap: 8px;
 }
-.nav-login,
-.nav-register {
-  font-size: 13px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  transition: background 0.2s, filter 0.2s;
-}
-.nav-login { color: var(--text-dim); }
-.nav-login:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
-}
-.nav-register {
-  background: var(--grad);
-  color: #fff;
-  font-weight: 600;
-}
-.nav-register:hover { filter: brightness(1.08); }
 .nav-user { position: relative; }
 .nav-user-btn {
   display: flex;
