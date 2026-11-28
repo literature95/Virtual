@@ -74,3 +74,5 @@ npm run lint    # oxlint
 
 - 站点是 SPA，nginx 对不存在的路径会 `try_files` 回退到 `index.html` 并返回 **200**；确认线上文件是否存在必须比对内容哈希，不能只看状态码。
 - 线上 `app-release.apk` 与 `version.json` 是用户实际下载/更新的依据，发布后需核对字节数与 SHA256。
+- **页面容器统一对齐顶栏**（2026-11-28）：对齐线是 `App.css` `:root` 的 `--nav-max: 1200px`（`.nav-inner` 最大宽）与 `--nav-pad: 20px`（`.nav` 左右留白），`--page-max = --nav-max + --nav-pad × 2`。页面容器统一写 `max-width: var(--page-max)` + 左右 `padding: var(--nav-pad)`，内容区左右边缘即与 `.nav-inner` 重合（个人中心、首页 hero/features/peek/band、角色卡页、创作者主页 `/u/:id`、页脚均已按此）；新增页面不要另写一套宽度。首页 `.peek-grid`（966px）是有意居中的窄内容，不在此列。
+- **用户头像统一**：全站头像走 `.bubble-avatar`，形态与「我的主页」的 `.profile-avatar` 一致 —— 正圆、无边框/无阴影、白色粗体首字母；首字母字号挂在容器上，随 `.sm/.lg/.xl` 等比缩放。不要再引入气泡形或带描边/发光的头像。

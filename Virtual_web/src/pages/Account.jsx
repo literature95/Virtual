@@ -70,9 +70,6 @@ function HomePanel({ me }) {
   return (
     <section className="acct-panel">
       <h2>我的主页</h2>
-      <p className="acct-panel-sub">
-        与别人访问 /u/{me.id.slice(0, 8)}… 看到的页面完全一致
-      </p>
       <CreatorProfile id={me.id} embedded />
     </section>
   );

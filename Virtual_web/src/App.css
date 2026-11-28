@@ -31,6 +31,12 @@
   --font-display: 'Kaiti SC', 'STKaiti', KaiTi, 楷体, 'Noto Serif SC', serif;
   --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
   --font-mono: 'Cascadia Code', ui-monospace, 'JetBrains Mono', Consolas, monospace;
+
+  /* 页面统一对齐线：顶栏内容区宽度 + 左右留白（.nav / .nav-inner 与各页面容器共用） */
+  --nav-max: 1200px;
+  --nav-pad: 20px;
+  /* 页面容器外框宽 = 对齐线内容宽 + 两侧留白；容器写 max-width: var(--page-max) + 左右 padding: var(--nav-pad)，内容区即与顶栏重合 */
+  --page-max: calc(var(--nav-max) + var(--nav-pad) * 2);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -113,7 +119,7 @@ button { font-family: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
+  padding: 14px var(--nav-pad);
   background: rgba(14, 14, 14, 0.72);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -147,7 +153,7 @@ button { font-family: inherit; }
 }
 .nav-inner {
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--nav-max);
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -210,9 +216,9 @@ button { font-family: inherit; }
 
 /* ============ HERO ============ */
 .hero {
-  max-width: 1200px;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: clamp(56px, 9vh, 110px) clamp(20px, 5vw, 56px) 40px;
+  padding: clamp(56px, 9vh, 110px) var(--nav-pad) 40px;
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: clamp(24px, 4vw, 64px);
@@ -519,9 +525,9 @@ button { font-family: inherit; }
 
 /* ============ 功能区：编号行式（非卡片阵列） ============ */
 .features, .peek {
-  max-width: 1200px;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: clamp(56px, 10vh, 110px) clamp(20px, 5vw, 56px) 20px;
+  padding: clamp(56px, 10vh, 110px) var(--nav-pad) 20px;
 }
 .features-head { margin-bottom: 46px; }
 .section-tag {
@@ -695,22 +701,22 @@ button { font-family: inherit; }
 }
 .char-card.photo:hover .char-go { color: #fff; border-color: rgba(227, 117, 110, 0.6); }
 
-/* 气泡头像 —— 仅详情弹窗头部使用 */
+/* 统一头像：全站用户头像（顶栏、个人中心、关注/草稿列表、角色卡作者条）都用它，
+   形态与「我的主页」的 .profile-avatar 保持一致 —— 正圆、无边框、无内外阴影、白色粗体首字母 */
 .bubble-avatar {
   width: 52px; height: 52px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  border-radius: 50% 50% 50% 12%;
+  border-radius: 50%;
+  overflow: hidden;
   background: var(--grad);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px rgba(126, 77, 241, 0.3);
+  font-size: 24px; /* 首字母字号挂在容器上，随尺寸变体（.sm 12px / .xl 34px）等比缩放 */
 }
 .bubble-avatar span {
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
-  color: #141414;
-  transform: translateY(-1px);
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
 }
 .bubble-avatar.lg { width: 64px; height: 64px; }
 .bubble-avatar.lg span { font-size: 30px; }
@@ -727,9 +733,9 @@ button { font-family: inherit; }
 
 /* ============ 下载横幅 ============ */
 .band {
-  max-width: 1200px;
+  max-width: var(--page-max);
   margin: 40px auto 0;
-  padding: clamp(60px, 10vh, 100px) clamp(20px, 5vw, 56px) clamp(70px, 12vh, 120px);
+  padding: clamp(60px, 10vh, 100px) var(--nav-pad) clamp(70px, 12vh, 120px);
   text-align: center;
 }
 .band h2 {
@@ -743,7 +749,8 @@ button { font-family: inherit; }
 /* ============ 页脚 ============ */
 .footer {
   border-top: 1px solid var(--line);
-  padding: 26px clamp(20px, 5vw, 56px);
+  /* 分隔线保持通栏，内容左右边缘与顶栏对齐 */
+  padding: 26px max(var(--nav-pad), calc((100% - var(--nav-max)) / 2));
   display: flex;
   align-items: center;
   gap: 12px;
@@ -761,10 +768,10 @@ button { font-family: inherit; }
 
 /* ============ 角色卡页 ============ */
 .characters-page {
-  /* 一行 6 张竖版卡需要更宽的容器 */
-  max-width: 1320px;
+  /* 与顶栏同一对齐线（一行 6 张竖版卡） */
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: clamp(48px, 8vh, 90px) clamp(20px, 5vw, 56px) 80px;
+  padding: clamp(48px, 8vh, 90px) var(--nav-pad) 80px;
 }
 .page-head { margin-bottom: 50px; }
 .page-head p { color: var(--text-dim); margin-top: 8px; }
@@ -1120,7 +1127,7 @@ button { font-family: inherit; }
   display: flex;
   align-items: center;
   gap: 14px;
-  max-width: 1320px;
+  max-width: var(--nav-max);
   margin: -4px auto 18px;
 }
 .toolbar-spacer { flex: 1; }
@@ -1184,7 +1191,7 @@ button { font-family: inherit; }
   flex-wrap: wrap;
   justify-content: center;
   gap: 9px;
-  max-width: 1320px;
+  max-width: var(--nav-max);
   margin: 0 auto 26px;
 }
 .tag-chip {
@@ -1629,9 +1636,10 @@ button { font-family: inherit; }
 }
 /* ============ 个人中心（侧栏 + 内容区，参考 SkillPay 式布局） ============ */
 .acct-layout {
-  width: min(980px, 100%);
+  /* 与顶栏同一条对齐线：内容区宽度 = min(1200px, 视口 - 40px)，左右边缘和 .nav-inner 重合 */
+  width: min(var(--page-max), 100%);
   margin: 0 auto;
-  padding: 42px 20px 80px;
+  padding: 42px var(--nav-pad) 80px;
   display: grid;
   grid-template-columns: 250px 1fr;
   gap: 22px;
@@ -1732,6 +1740,8 @@ button { font-family: inherit; }
   margin-top: 6px;
   margin-bottom: 18px;
 }
+/* 没有副标题的面板（我的主页）：标题与下方内容留出常规间距 */
+.acct-panel > h2 + .profile-page { margin-top: 14px; }
 .acct-stats { margin-bottom: 6px; }
 .acct-subtag { margin-top: 18px; margin-bottom: 4px; }
 .acct-divider {
@@ -1949,7 +1959,7 @@ button { font-family: inherit; }
 .draft-publish-btn:hover:not(:disabled) { background: rgba(126, 77, 241, 0.3); }
 .draft-publish-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 /* ============ 创作者主页（抖音风） ============ */
-.profile-page { max-width: 980px; margin: 0 auto; padding: 26px 20px 60px; }
+.profile-page { max-width: var(--page-max); margin: 0 auto; padding: 26px var(--nav-pad) 60px; }
 .profile-page.embedded { max-width: none; padding: 0; }
 .profile-hero {
   position: relative;
