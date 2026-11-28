@@ -124,28 +124,26 @@ export default function UserProfile() {
                 )}
               </span>
 
-              <div className="profile-id">
-                <h1>{name}</h1>
-                <span className="profile-uid mono">
-                  Virtual ID · {(data.id || '').slice(0, 8)}
-                </span>
+              <div className="profile-info">
+                <h1 className="profile-name">{name}</h1>
+                <div className="profile-stats mono">
+                  <span>
+                    关注 <b>{data.followingCount ?? 0}</b>
+                  </span>
+                  <span>
+                    粉丝 <b>{data.followerCount ?? 0}</b>
+                  </span>
+                  <span>
+                    作品 <b>{data.postCount ?? 0}</b>
+                  </span>
+                </div>
+                <div className="profile-meta mono">
+                  虚拟号：{(data.id || '').slice(0, 8)}
+                </div>
+                {data.bio && <p className="profile-bio">{data.bio}</p>}
               </div>
 
-              <div className="profile-stats mono">
-                <span>
-                  <b>{data.followingCount ?? 0}</b> 关注
-                </span>
-                <span>
-                  <b>{data.followerCount ?? 0}</b> 粉丝
-                </span>
-                <span>
-                  <b>{data.postCount ?? 0}</b> 作品
-                </span>
-              </div>
-
-              {data.bio && <p className="profile-bio">{data.bio}</p>}
-
-              <div className="profile-actions">
+              <div className="profile-side">
                 {isMe ? (
                   <Link to="/account" className="profile-follow following">
                     编辑资料
