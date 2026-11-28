@@ -353,7 +353,7 @@ export default function Studio() {
               <WorksEmpty text="草稿箱是空的" hint="上传角色卡时取消「发布到社区」即可存草稿" />
             ) : (
               <WorksEmpty
-                text="暂无角色卡"
+                text="暂无作品"
                 hint="快去创建角色吧"
                 action={
                   <button
