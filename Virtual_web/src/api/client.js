@@ -60,6 +60,7 @@ async function requestJson(path, { method = 'GET', data, auth = false } = {}) {
       `请求失败（HTTP ${res.status}）`;
     const err = new Error(msg);
     err.status = res.status;
+    err.payload = payload; // 后端的 code / extra（如 402 的当前余额）供调用方分支
     throw err;
   }
   return payload;
@@ -222,4 +223,24 @@ export const api = {
     requestJson(`/api/follows/${encodeURIComponent(id)}`, { method: 'POST', auth: true }),
   unfollowUser: (id) =>
     requestJson(`/api/follows/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true }),
+
+  // ── 委托订单（交易底座）──
+  // 列表（分页）：{items, total, limit, offset, hasMore}
+  // params: {status, r18: '1'|'0', mine: 'buyer'|'creator', buyerId, creatorId, limit, offset}
+  orders: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/api/orders${q ? '?' + q : ''}`);
+  },
+  order: (id) => request(`/api/orders/${encodeURIComponent(id)}`),
+  // 发布委托（需登录）：余额不足时后端返回 402，
+  // err.status === 402 且 err.payload.{coinBalance, required} 可用于「提示充值」
+  createOrder: (data) =>
+    requestJson('/api/orders', { method: 'POST', data, auth: true }),
+  // 流转订单状态：接单 {status:'processing'} / 交付 / 确认完成 / 取消
+  transitionOrder: (id, status) =>
+    requestJson(`/api/orders/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      data: { status },
+      auth: true,
+    }),
 };

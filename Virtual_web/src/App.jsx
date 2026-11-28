@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import Home from './pages/Home';
 import Characters from './pages/Characters';
+import Orders from './pages/Orders';
 import Account from './pages/Account';
 import UserProfile from './pages/UserProfile';
 import { AuthProvider, useAuth } from './state/auth';
 import { AuthDialogProvider, useAuthDialog } from './components/AuthDialog';
+import { OrderComposerProvider, useOrderComposer } from './components/OrderComposer';
 import appIcon from './assets/app_icon_grad.png';
 import './App.css';
 
@@ -122,11 +124,43 @@ function NavAuth() {
   );
 }
 
+/** 顶栏「发布委托」：未登录先弹登录，已登录弹发布表单（全局 OrderComposer） */
+function NavPublishOrder() {
+  const { user } = useAuth();
+  const { openAuth } = useAuthDialog();
+  const { openComposer } = useOrderComposer();
+
+  return (
+    <button
+      type="button"
+      className="nav-order-btn"
+      onClick={() => (user ? openComposer() : openAuth('login'))}
+      title={user ? '发布一个委托，预算将从可用余额冻结托管' : '登录后可发布委托'}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="15"
+        height="15"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      发布委托
+    </button>
+  );
+}
+
 function App() {
   return (
     <AuthProvider>
       <AuthDialogProvider>
         <BrowserRouter>
+        <OrderComposerProvider>
         <div className="app">
           {/* 全局星空背景 */}
           <div className="cosmos" aria-hidden="true">
@@ -145,9 +179,11 @@ function App() {
               <div className="nav-links">
                 <Link to="/">首页</Link>
                 <Link to="/characters">角色卡</Link>
+                <Link to="/orders">委托广场</Link>
               </div>
             </div>
             <div className="nav-actions">
+                <NavPublishOrder />
                 <a
                   className="nav-github"
                   href="https://github.com/literature95/Virtual"
@@ -185,6 +221,7 @@ function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/characters" element={<Characters />} />
+              <Route path="/orders" element={<Orders />} />
               <Route path="/account" element={<Account />} />
               <Route path="/u/:id" element={<UserProfile />} />
             </Routes>
@@ -198,6 +235,7 @@ function App() {
             <span className="footer-dim">POWERED BY VIRTUAL_BACKGROUND :8080</span>
           </footer>
         </div>
+        </OrderComposerProvider>
         </BrowserRouter>
       </AuthDialogProvider>
     </AuthProvider>

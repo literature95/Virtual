@@ -24,9 +24,11 @@ src/
   api/client.js      # 后端 API 封装（含 JWT token 管理）
   state/auth.jsx     # 登录态（AuthProvider：token + user，/api/auth/me 启动校验）
   lib/charaCard.js   # 角色卡解析/导出复用逻辑
+  components/        # AuthDialog（登录注册弹窗）· OrderComposer（发布委托弹窗）
   pages/
     Home.jsx         # 首页：Hero + 角色卡预览 + 应用介绍
     Characters.jsx   # 角色卡浏览页（后端 /api/characters + 详情弹窗 + 登录后发布）
+    Orders.jsx       # 委托广场 /orders（待接单委托卡片流 + 搜索/模型/分级筛选 + 详情接单）
     Login.jsx        # 登录（邮箱 + 密码）/ 忘记密码（邮箱验证码重置）
     Register.jsx     # 注册（邮箱验证码，注册即登录，与 App 同一账号库）
     Account.jsx      # 个人中心（改昵称/简介/密码、退出登录）
@@ -50,6 +52,18 @@ src/
 - 角色卡「上传」按钮接登录态：未登录先跳登录页，登录后带身份发布（后端当前为可选鉴权）；
 - 部署：`bash deploy/push_web_dist.sh`（三步法：tar 打包 → scp → 远端解压，保留 APK/
   备份/models/，见 `deploy/push_web_remote.sh`）。
+
+## 委托广场与发布委托（2026-11-28）
+
+- `/orders` 委托广场：`GET /api/orders?status=pending` 的暗黑卡片流（预算徽标 / 内容分级 /
+  目标模型 / 发布者），顶部搜索 + 模型筛选 chips + SFW/R18 分段；卡片「查看详情 / 接单」
+  打开详情层，接单走 `PATCH /api/orders/:id {status:"processing"}`（不能接自己的单，
+  并发抢单只有一个赢家）；
+- 顶栏「发布委托」按钮全局可用：未登录先弹登录；表单 = 标题 / 要求描述 / 预算（虚拟币）/
+  目标模型 / 内容分级，提交 `POST /api/orders` —— 后端校验余额并冻结托管，余额不足（402）
+  时在弹窗内提示充值（充值通道暂未开放）；
+- 发布成功后广播 `virtual:orders-changed` 事件，广场页监听刷新（同路由导航不会重挂载页面）；
+- 页面容器沿用统一对齐线（`--page-max` / `--nav-pad`）。
 
 ## 本地开发
 
