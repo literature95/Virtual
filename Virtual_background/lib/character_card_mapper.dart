@@ -62,7 +62,9 @@ class CharacterCardMapper {
       'creator': c['creator'],
       'characterVersion': c['character_version'],
       'updatedAt': c['updated_at'],
-      'popularity': c['popularity'] is num ? (c['popularity'] as num).toInt() : 0,
+      'popularity': c['popularity'] is num
+          ? (c['popularity'] as num).toInt()
+          : 0,
     };
   }
 

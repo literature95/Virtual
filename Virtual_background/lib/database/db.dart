@@ -186,6 +186,27 @@ class AppDatabase {
     await conn.execute('''
       ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT
     ''');
+    // --- 交易底座：用户金币余额（可用 / 托管冻结）---
+    // coin_balance 可花余额，注册默认赠送 1000；coin_frozen 是发委托时从可用划入的托管冻结。
+    // 两列都带 DEFAULT：新用户走默认值，老用户由 ADD COLUMN 的默认值一次性补齐（同样赠 1000）。
+    await conn.execute('''
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS coin_balance INTEGER NOT NULL DEFAULT 1000
+    ''');
+    await conn.execute('''
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS coin_frozen INTEGER NOT NULL DEFAULT 0
+    ''');
+    await _addCheckConstraint(
+      conn,
+      'users',
+      'users_coin_balance_nonneg',
+      'coin_balance >= 0',
+    );
+    await _addCheckConstraint(
+      conn,
+      'users',
+      'users_coin_frozen_nonneg',
+      'coin_frozen >= 0',
+    );
     await conn.execute('''
       CREATE TABLE IF NOT EXISTS email_codes (
         email TEXT NOT NULL,
@@ -223,7 +244,8 @@ class AppDatabase {
     ]) {
       try {
         await conn.execute(
-            'ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS $col');
+          'ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS $col',
+        );
       } catch (_) {}
     }
     await conn.execute('''
@@ -252,5 +274,61 @@ class AppDatabase {
         created_at TIMESTAMPTZ DEFAULT NOW()
       )
     ''');
+    // --- 交易底座：委托订单 ---
+    // 发委托 = 校验买家 coin_balance 后把预算划入 coin_frozen（托管冻结）；
+    // 状态机与资金流转规则见 lib/order_rules.dart，读写入口见 lib/order_service.dart。
+    //
+    // 订单号形如 VD20261128-000001：日期（北京时间）+ 全局序列，由数据库默认值生成，
+    // 多实例并发也不会重号；序列在回滚时会出现空号，订单号只要求唯一不要求连续。
+    await conn.execute('CREATE SEQUENCE IF NOT EXISTS order_no_seq');
+    await conn.execute('''
+      CREATE TABLE IF NOT EXISTS orders (
+        id TEXT PRIMARY KEY DEFAULT (
+          'VD' || TO_CHAR(NOW() AT TIME ZONE 'Asia/Shanghai', 'YYYYMMDD')
+          || '-' || LPAD(NEXTVAL('order_no_seq')::TEXT, 6, '0')
+        ),
+        buyer_id UUID NOT NULL REFERENCES users(id),
+        creator_id UUID REFERENCES users(id),
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        budget INTEGER NOT NULL CHECK (budget > 0),
+        target_model TEXT,
+        -- 内容分级：TRUE=R18，FALSE=SFW（委托广场的分级筛选用）
+        is_r18 BOOLEAN NOT NULL DEFAULT FALSE,
+        status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (status IN ('pending', 'processing', 'delivered', 'completed', 'cancelled')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    ''');
+    // 旧库补列（幂等）：内容分级，供委托广场 SFW/R18 筛选
+    await conn.execute('''
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_r18 BOOLEAN NOT NULL DEFAULT FALSE
+    ''');
+    for (final index in [
+      'idx_orders_buyer ON orders (buyer_id, created_at DESC)',
+      'idx_orders_creator ON orders (creator_id, created_at DESC)',
+      'idx_orders_status ON orders (status, created_at DESC)',
+    ]) {
+      await conn.execute('CREATE INDEX IF NOT EXISTS $index');
+    }
+  }
+
+  /// 幂等补 CHECK 约束：`ADD CONSTRAINT` 不能重复执行，先查 pg_constraint 再加。
+  /// [table] / [name] / [expr] 只来自本文件内的常量，不拼接任何外部输入。
+  Future<void> _addCheckConstraint(
+    Connection conn,
+    String table,
+    String name,
+    String expr,
+  ) async {
+    await conn.execute('''
+DO \$\$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '$name') THEN
+    ALTER TABLE $table ADD CONSTRAINT $name CHECK ($expr);
+  END IF;
+END \$\$
+''');
   }
 }

@@ -312,7 +312,7 @@ dart run Virtual_app/tool/card_png_probe.dart <文件或目录>
 
 ### 4.2 Virtual_background（Dart Frog 后端）
 
-**已实现（23 个路由文件 / 26 个端点）：**
+**已实现（25 个路由文件 / 33 个端点）：**
 
 | 端点 | 用途 |
 |---|---|
@@ -343,11 +343,17 @@ dart run Virtual_app/tool/card_png_probe.dart <文件或目录>
 | `POST /api/posts/:id/comments` | 发表评论（需登录） |
 | `GET /api/follows` | 我的关注列表 |
 | `POST /api/follows/:userId` | 关注 / 取关（切换） |
+| **委托订单（交易底座）** | |
+| `GET /api/orders` | 订单列表（`?status=` 过滤、`?mine=buyer|creator`、`?r18=1|0` 分级、`?buyerId/creatorId`、`?limit=&offset=` 分页，返回 `{items,total,hasMore,…}`） |
+| `POST /api/orders` | **发布委托**（需登录；校验买家 `coin_balance`，足够则扣除并等额转入 `coin_frozen` 托管冻结，不足返回 402） |
+| `GET /api/orders/:id` | 订单详情 |
+| `PATCH /api/orders/:id` | 状态流转（接单/交付/确认完成/取消）或修改需求（仅买家、仅待接单；改预算按差额补冻结/退回）；写响应带调用者最新余额 |
+| `DELETE /api/orders/:id` | 删除委托（仅买家；待接单删除先退回托管款，已取消可直接删） |
 | **静态资源** | |
 | `GET /api/avatars/:file` | 内置角色立绘（jpg/png/webp 白名单，1 天缓存） |
 | `GET /api/uploads/:file` | 用户上传立绘（同白名单与 CORS 处理） |
 
-其他能力：全局 CORS 中间件；PostgreSQL 可选 + 失败降级内存种子（5 个角色，空库首次启动自动灌入）；角色卡 schema 已对齐 App 的完整角色模型（`characters` 表 27 列，含幂等增量迁移，**复合主键 `(id, character_version)`** 支持多版本）；社区表 `users`（含 `bio`）/ `email_codes` / `community_posts` / `post_likes` / `follows` / `post_comments`；**中文（非 ASCII）id 全链路可用** —— `slugify` 保留汉字，详情/导出路由对路径参数补解码（dart_frog 不解码，Dart `Uri.path` 也只归一化 ASCII 转义），立绘文件名对非 ASCII id 追加 FNV-1a 短哈希以免不同中文名同版本互相覆盖；立绘本地化（存相对路径，响应时按请求来源补全绝对 URL，App/Web 零改动）；api-secret 与 PUBLISH_TOKEN 编译期外置（`String.fromEnvironment`）；**73 个单元测试**（7 个文件）+ `e2e_test.py` **28 项端到端**（注册 → 发帖 → 评论 → 关注 → 用户主页 → 帖子详情 → 关注列表 → 改资料 → 改密 → 验证码重置）。
+其他能力：全局 CORS 中间件；PostgreSQL 可选 + 失败降级内存种子（5 个角色，空库首次启动自动灌入）；角色卡 schema 已对齐 App 的完整角色模型（`characters` 表 27 列，含幂等增量迁移，**复合主键 `(id, character_version)`** 支持多版本）；社区表 `users`（含 `bio`）/ `email_codes` / `community_posts` / `post_likes` / `follows` / `post_comments`；**中文（非 ASCII）id 全链路可用** —— `slugify` 保留汉字，详情/导出路由对路径参数补解码（dart_frog 不解码，Dart `Uri.path` 也只归一化 ASCII 转义），立绘文件名对非 ASCII id 追加 FNV-1a 短哈希以免不同中文名同版本互相覆盖；立绘本地化（存相对路径，响应时按请求来源补全绝对 URL，App/Web 零改动）；api-secret 与 PUBLISH_TOKEN 编译期外置（`String.fromEnvironment`）；**交易底座**：`users.coin_balance/coin_frozen`（注册默认赠送 1000）+ `orders` 委托表，状态机与资金规则集中在 `lib/order_rules.dart`，所有写操作单事务 + 条件 UPDATE 保证并发安全（发委托校验余额并冻结、取消退回、完成划款给创作者）；**96 个单元测试**（9 个文件）+ `e2e_test.py` **28 项**、`e2e_orders_test.py` **85 项**端到端（注册 → 发帖 → 评论 → 关注 → 用户主页 → 帖子详情 → 关注列表 → 改资料 → 改密 → 验证码重置；订单全流程含并发抢单与账目守恒）。
 
 **帖子 JSON 的唯一映射入口**：三个端点（列表 / 详情 / 用户主页帖子列表）共用
 `lib/community_mapper.dart` 的 `postJsonFromRow()`。历史上三处各写一份映射曾导致
@@ -386,6 +392,7 @@ dart run tool/import_cards.dart "/路径/卡库" --recursive
 - 官网首页：Hero 区（左文右机不对称布局 + 漂浮玻璃胶囊 + CSS 手机 mockup）+ 角色卡预览 + 应用介绍
 - 角色卡浏览页：后端 `/api/characters` 拉取 + 沉浸式图片卡 + 详情弹窗；上传按钮接登录态（未登录先跳登录）
 - 账号体系（2026-11-28 起）：登录 / 注册（邮箱验证码，与 App 同一账号库）/ 个人中心 / 用户主页（动态流），见 `Virtual_web/README.md`
+- **委托广场 `/orders`（2026-11-28）**：待接单委托的暗黑卡片流（搜索 / 模型 / SFW-R18 筛选、详情层接单）+ 顶栏「发布委托」全局弹窗（发委托冻结托管、余额不足提示充值），见 `Virtual_web/README.md`
 - 深空设计系统：近黑深空 `#0e0e0e` + 星空闪烁 + 三色签名渐变 + 楷体 display 字体
 - 顶栏「下载 App」左侧 GitHub 图标入口（`App.jsx` 内联 SVG，链接 `https://github.com/literature95/Virtual`，新窗口打开；移动端同样可见）
 - `/api` 代理到后端 `:8080`
@@ -402,7 +409,7 @@ dart run tool/import_cards.dart "/路径/卡库" --recursive
 |---|---|---|
 | 短期 | 接口一致性 | 列表接口统一分页、角色库离线立绘本地化、路由层测试的数据库注入改造 |
 | 中期 | 存储与质量 | SQLite 替换 SharedPreferences、国际化 `.arb` 补全、后端写接口补全与部署模板 |
-| 长期 | 能力收敛 | TTS/ASR/图片生成/联网搜索代理到后端（若需统一用量统计）、Web 角色卡管理后台、CI/CD + Release 签名 |
+| 长期 | 能力收敛 | TTS/ASR/图片生成/联网搜索代理到后端（若需统一用量统计）、Web 角色卡管理后台、CI/CD + Release 签名、金币充值/支付通道与订单争议流程 |
 
 ## 五、快速启动
 

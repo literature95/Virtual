@@ -20,6 +20,11 @@ An example application built with dart_frog
 | GET | `/api/banners` | 首页轮播位（横版图 + 关联角色 ID） |
 | GET | `/avatars/:file` | 本地立绘静态资源；扩展名白名单 + 路径穿越防护 |
 | GET | `/uploads/:file` | 发布时上传的立绘静态资源 |
+| GET | `/api/orders` | 委托订单列表（`?status=`、`?mine=buyer|creator`、`?r18=1|0`、`?limit=&offset=` 分页 `{items,total,hasMore}`） |
+| POST | `/api/orders` | **发布委托**（需登录；校验买家 `coin_balance`，足够则扣除并转入 `coin_frozen` 托管冻结，不足 402） |
+| GET | `/api/orders/:id` | 订单详情 |
+| PATCH | `/api/orders/:id` | 状态流转（接单/交付/确认完成/取消）或改需求（仅买家、仅待接单；改预算按差额补冻结/退回） |
+| DELETE | `/api/orders/:id` | 删除委托（仅买家；待接单删除先退回托管款，已取消可直接删） |
 
 > 未安装 PostgreSQL 时自动降级到 `lib/database/seed.dart` 内存种子，
 > 上述 GET `/api/*` 全部照常可用；但 **POST 发布接口在无 PG 时返回 503**
@@ -61,6 +66,22 @@ curl.exe -X POST -F "card=<card.json>" -F "avatar=@avatar.png" http://localhost:
 
 `imageUrl` 以相对路径 `/avatars/xxx.jpg` 存储，响应时由 `lib/avatar_url.dart`
 按**请求来源**补全为绝对 URL —— App / Web 端零改动，真机调试自动适配局域网 IP。
+
+### 委托订单与金币托管（交易底座，2026-11-28）
+
+`users` 新增 `coin_balance`（可用余额，注册默认赠送 1000）/ `coin_frozen`（托管冻结），
+`orders` 委托订单表（订单号 `VDyyyymmdd-序号` 由数据库默认值生成，含内容分级 `is_r18`）。
+状态机与资金流转规则集中在 `lib/order_rules.dart`（纯函数 + `test/order_rules_test.dart` 钉死），
+读写入口 `lib/order_service.dart` —— **每个写操作都是单事务 + 条件 UPDATE**：
+
+- 发委托 = 「`coin_balance >= budget` 条件扣减并等额转入冻结 + 插入订单」，余额不足 402 `INSUFFICIENT_BALANCE`；
+- 接单（非买家的登录用户）→ 交付（接单创作者）→ 确认完成（买家，冻结划给创作者）；取消（买家，仅待接单，冻结退回）；
+- 已接单后买家不能单方取消（争议流程另行设计）；并发抢单只有一个赢家，输家 409 `CONCURRENT_UPDATE`；
+- 改需求仅限待接单，改预算按差额补冻结（余额不足 402）或退回；删除仅限待接单（先退款）与已取消。
+
+端到端：`python e2e_orders_test.py`（85 项：发委托冻结 → 接单 → 交付 → 确认完成划款、
+取消/删除退款、改预算、并发抢单、分页与账目守恒；需可写的 PostgreSQL，注册依赖 SMTP
+未配置时的 devCode 降级）。
 
 [dart_frog_lint_badge]: https://img.shields.io/badge/style-dart_frog_lint-1DF9D2.svg
 [dart_frog_lint_link]: https://pub.dev/packages/dart_frog_lint

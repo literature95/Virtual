@@ -15,6 +15,7 @@ import 'package:virtual_background/character_card_mapper.dart';
 /// 忽略多余字段，因此三个端点可安全共用同一份输出。
 Map<String, dynamic> postJsonFromRow(
   Map<String, dynamic> r, {
+
   /// 作者显示名。用户主页场景下作者即主页主人，行里没有 JOIN 出的作者列，
   /// 由调用方从用户行显式传入；不传则取行内的 `author_name`。
   String? authorName,
@@ -34,8 +35,10 @@ Map<String, dynamic> postJsonFromRow(
     'community': r['community'],
     'tags': CharacterCardMapper.decodeJson<List<dynamic>>(r['tags'], const []),
     'characterId': r['character_id']?.toString(),
-    'dialogue':
-        CharacterCardMapper.decodeJson<List<dynamic>>(r['dialogue'], const []),
+    'dialogue': CharacterCardMapper.decodeJson<List<dynamic>>(
+      r['dialogue'],
+      const [],
+    ),
     'location': r['location']?.toString(),
     'locationLat': r['location_lat'],
     'locationLng': r['location_lng'],
@@ -49,7 +52,6 @@ Map<String, dynamic> postJsonFromRow(
     'likedByMe': r['liked_by_me'],
     'comments': r['comments'],
     'shares': 0,
-    'isFollowingAuthor':
-        isFollowingAuthor ?? r['is_following_author'] ?? false,
+    'isFollowingAuthor': isFollowingAuthor ?? r['is_following_author'] ?? false,
   };
 }

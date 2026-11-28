@@ -585,8 +585,7 @@ class SeedData {
     'id': 'app-001',
     'name': 'Virtual',
     'version': '1.0.8+9',
-    'description':
-        'Virtual 是一个支持本地优先、角色扮演、跨模型接入的 AI 角色聊天客户端。',
+    'description': 'Virtual 是一个支持本地优先、角色扮演、跨模型接入的 AI 角色聊天客户端。',
     'features': [
       {'title': '多模型接入', 'desc': '支持 OpenAI / Anthropic / Gemini / DeepSeek 等'},
       {'title': '角色卡系统', 'desc': '导入、创建、分享你的专属 AI 角色'},

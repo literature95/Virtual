@@ -54,9 +54,9 @@ class AuthService {
   // ── JWT 会话 ─────────────────────────────────────────────
 
   static String issueToken(String userId, String email) => JWT({
-        'sub': userId,
-        'email': email,
-      }).sign(_jwtKey, expiresIn: const Duration(days: 30));
+    'sub': userId,
+    'email': email,
+  }).sign(_jwtKey, expiresIn: const Duration(days: 30));
 
   /// 校验通过返回 userId；无效/过期返回 null
   static String? verifyToken(String token) {
@@ -79,8 +79,10 @@ class AuthService {
 
   /// 发码入口：60 秒重发冷却；SMTP 未配置时走控制台降级。
   /// 返回 (ok, devCode/error 提示)
-  Future<(bool, String?)> sendCode(String email,
-      {String purpose = 'register'}) async {
+  Future<(bool, String?)> sendCode(
+    String email, {
+    String purpose = 'register',
+  }) async {
     final db = AppDatabase.instance;
     if (!db.isAvailable) await db.init();
     if (!db.isAvailable) return (false, '数据库不可用');
@@ -96,7 +98,10 @@ class AuthService {
       final last = existing.first.toColumnMap()['created_at'] as DateTime;
       final waited = DateTime.now().difference(last.toUtc());
       if (waited < _resendCooldown) {
-        return (false, '发送太频繁，请 ${_resendCooldown.inSeconds - waited.inSeconds} 秒后重试');
+        return (
+          false,
+          '发送太频繁，请 ${_resendCooldown.inSeconds - waited.inSeconds} 秒后重试',
+        );
       }
     }
 
@@ -105,25 +110,31 @@ class AuthService {
 
     if (!result.$1) return (false, result.$2 ?? '邮件发送失败');
 
-    await conn.execute(Sql.named('''
+    await conn.execute(
+      Sql.named('''
 INSERT INTO email_codes (email, purpose, code, attempts, expires_at, created_at)
 VALUES (@e, @p, @c, 0, @exp, NOW())
 ON CONFLICT (email, purpose) DO UPDATE SET
   code = EXCLUDED.code, attempts = 0,
   expires_at = EXCLUDED.expires_at, created_at = NOW()
-'''), parameters: {
-      'e': email,
-      'p': purpose,
-      'c': code,
-      'exp': DateTime.now().toUtc().add(_codeTtl),
-    });
+'''),
+      parameters: {
+        'e': email,
+        'p': purpose,
+        'c': code,
+        'exp': DateTime.now().toUtc().add(_codeTtl),
+      },
+    );
     // SMTP 未配置时 result.$2 是降级验证码（devCode），路由层决定是否下发
     return (true, result.$2);
   }
 
   /// 校验验证码：过期 / 错 5 次作废 / 正确即销毁
-  Future<(bool, String?)> verifyCode(String email, String code,
-      {String purpose = 'register'}) async {
+  Future<(bool, String?)> verifyCode(
+    String email,
+    String code, {
+    String purpose = 'register',
+  }) async {
     final db = AppDatabase.instance;
     if (!db.isAvailable) await db.init();
     if (!db.isAvailable) return (false, '数据库不可用');
@@ -191,32 +202,41 @@ ON CONFLICT (email, purpose) DO UPDATE SET
 
   /// 注册：返回用户行；邮箱已存在返回 null（路由层转 409）
   Future<Map<String, dynamic>?> registerUser(
-      String email, String password, String? nickname) async {
+    String email,
+    String password,
+    String? nickname,
+  ) async {
     if (await findUserByEmail(email) != null) return null;
     final db = AppDatabase.instance;
     final conn = (await db.connection)!;
-    final rows = await conn.execute(Sql.named('''
+    final rows = await conn.execute(
+      Sql.named('''
 INSERT INTO users (email, password_hash, nickname)
 VALUES (@e, @h, @n)
-RETURNING *'''), parameters: {
-      'e': email,
-      'h': hashPassword(password),
-      'n': (nickname == null || nickname.trim().isEmpty)
-          ? 'Virtual 用户'
-          : nickname.trim(),
-    });
+RETURNING *'''),
+      parameters: {
+        'e': email,
+        'h': hashPassword(password),
+        'n': (nickname == null || nickname.trim().isEmpty)
+            ? 'Virtual 用户'
+            : nickname.trim(),
+      },
+    );
     return rows.first.toColumnMap();
   }
 
   /// 对外输出的用户字段（绝不含 password_hash）
   static Map<String, dynamic> publicUser(Map<String, dynamic> row) => {
-        'id': row['id'].toString(),
-        'email': row['email'],
-        'nickname': row['nickname'],
-        'avatarUrl': row['avatar_url'],
-        'bio': row['bio'],
-        'createdAt': (row['created_at'] as DateTime?)?.toIso8601String(),
-      };
+    'id': row['id'].toString(),
+    'email': row['email'],
+    'nickname': row['nickname'],
+    'avatarUrl': row['avatar_url'],
+    'bio': row['bio'],
+    // 交易底座：金币余额（可用 / 托管冻结）。行里没有这两列时按默认值兜底
+    'coinBalance': row['coin_balance'] ?? 1000,
+    'coinFrozen': row['coin_frozen'] ?? 0,
+    'createdAt': (row['created_at'] as DateTime?)?.toIso8601String(),
+  };
 
   // ── 资料更新 / 改密（2026-09-12）──────────────────────────
 
@@ -251,10 +271,13 @@ RETURNING *'''), parameters: {
     }
     if (sets.isEmpty) return findUserById(userId);
 
-    final rows = await conn.execute(Sql.named('''
+    final rows = await conn.execute(
+      Sql.named('''
 UPDATE users SET ${sets.join(', ')}, updated_at = NOW()
  WHERE id = @i::uuid
-RETURNING *'''), parameters: params);
+RETURNING *'''),
+      parameters: params,
+    );
     if (rows.isEmpty) return null;
     return rows.first.toColumnMap();
   }
@@ -279,13 +302,18 @@ RETURNING *'''), parameters: params);
       _writePassword(userId, newPassword);
 
   Future<(bool, String?)> _writePassword(
-      String userId, String newPassword) async {
+    String userId,
+    String newPassword,
+  ) async {
     final db = AppDatabase.instance;
     final conn = (await db.connection)!;
-    await conn.execute(Sql.named('''
+    await conn.execute(
+      Sql.named('''
 UPDATE users SET password_hash = @h, updated_at = NOW()
  WHERE id = @i::uuid
-'''), parameters: {'i': userId, 'h': hashPassword(newPassword)});
+'''),
+      parameters: {'i': userId, 'h': hashPassword(newPassword)},
+    );
     return (true, null);
   }
 
