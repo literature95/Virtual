@@ -89,9 +89,22 @@ function NavAuth() {
       </button>
       {open && (
         <div className="nav-user-menu">
+          <div className="nav-user-head">
+            <span className="bubble-avatar sm">
+              <span>{name.charAt(0).toUpperCase()}</span>
+            </span>
+            <div className="nav-user-headmeta">
+              <div className="nav-user-nick">{name}</div>
+              <div className="nav-user-handle mono">@{user.id.slice(0, 8)}</div>
+            </div>
+          </div>
           <Link to="/account" onClick={() => setOpen(false)}>
             个人中心
           </Link>
+          <Link to="/account?tab=settings" onClick={() => setOpen(false)}>
+            账号设置
+          </Link>
+          <div className="nav-user-sep" />
           <button
             type="button"
             className="nav-user-logout"

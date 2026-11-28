@@ -74,6 +74,8 @@ export const api = {
   },
   characters: () => request('/api/characters'),
   character: (id) => request(`/api/characters/${id}`),
+  // 我的角色卡（?mine=1，需登录；发布时记录了作者的卡）
+  charactersMine: () => requestJson('/api/characters?mine=1', { auth: true }),
   appInfo: () => request('/api/app-info'),
 
   // 发布角色卡：multipart/form-data，body 为 FormData（card=JSON 串，avatar=可选文件）。

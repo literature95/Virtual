@@ -1796,3 +1796,35 @@ button { font-family: inherit; }
   .acct-bio, .acct-spacer { display: none; }
   .acct-logout { margin-left: auto; }
 }
+/* 顶栏下拉：头部用户卡 + 分组分隔（参考 SkillPay 式菜单） */
+.nav-user-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  margin: -6px -6px 6px;
+  border-radius: 14px 14px 0 0;
+  background: rgba(255, 255, 255, 0.04);
+}
+.nav-user-headmeta { min-width: 0; }
+.nav-user-nick {
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-user-handle {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* 侧栏菜单图标对齐 */
+.acct-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.acct-menu button svg { flex: none; color: var(--text-faint); }
+.acct-menu button.active svg { color: #cfc3f8; }

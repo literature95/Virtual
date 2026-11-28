@@ -61,3 +61,7 @@ Virtual_app/android/app/src/main/assets/models/*.gguf
 
 # web 部署临时产物（push_web_dist.sh 三步法中转文件）
 webdist.tgz
+
+# deploy temp archives
+webdist.tgz
+backend.tgz

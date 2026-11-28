@@ -5,6 +5,7 @@ import 'package:dart_frog/dart_frog.dart';
 import 'package:postgres/postgres.dart';
 
 import 'package:virtual_background/avatar_url.dart';
+import 'package:virtual_background/auth_service.dart';
 import 'package:virtual_background/character_card_mapper.dart';
 import 'package:virtual_background/config.dart';
 import 'package:virtual_background/database/db.dart';
@@ -42,16 +43,36 @@ Future<Response> _onGet(RequestContext context) async {
   final db = AppDatabase.instance;
   if (!db.isAvailable) await db.init();
 
+  // ?mine=1：只看「我的角色卡」（登录后带 Authorization；旧数据未记作者不会出现）
+  final uri = context.request.uri;
+  final onlyMine = uri.queryParameters['mine'] == '1';
+  final me = onlyMine
+      ? AuthService.userIdFromHeaders(context.request.headers)
+      : null;
+  if (onlyMine && me == null) {
+    return Response.json(body: <Map<String, dynamic>>[]);
+  }
+
   List<Map<String, dynamic>> chars;
 
   if (db.isAvailable) {
     try {
       final conn = await db.connection;
-      final rows = await conn!.execute(
-        'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
-        'greeting, persona, creator, character_version, updated_at, popularity '
-        'FROM characters ORDER BY id, updated_at DESC',
-      );
+      final rows = onlyMine
+          ? await conn!.execute(
+              Sql.named(
+                'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
+                'greeting, persona, creator, character_version, updated_at, popularity '
+                'FROM characters WHERE author_user_id = @me::uuid '
+                'ORDER BY id, updated_at DESC',
+              ),
+              parameters: {'me': me},
+            )
+          : await conn!.execute(
+              'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
+              'greeting, persona, creator, character_version, updated_at, popularity '
+              'FROM characters ORDER BY id, updated_at DESC',
+            );
       chars = rows.map((row) {
         final r = row.toColumnMap();
         return {
@@ -78,7 +99,6 @@ Future<Response> _onGet(RequestContext context) async {
     chars = SeedData.characters;
   }
 
-  final uri = context.request.uri;
   final summary = chars.map((c) {
     final raw = (c['avatar_url'] ?? c['avatarUrl'])?.toString();
     return CharacterCardMapper.toSummaryJson(
@@ -238,6 +258,18 @@ Future<Response> _onPost(RequestContext context) async {
       Sql.named(CharacterCardMapper.characterUpsertSql),
       parameters: row,
     );
+
+    // 发布者回填：新发布的卡（非更新）且带登录态时记 author_user_id（「我的角色卡」）
+    final me = AuthService.userIdFromHeaders(context.request.headers);
+    if (!existed && me != null) {
+      await conn.execute(
+        Sql.named(
+          'UPDATE characters SET author_user_id = @me::uuid '
+          'WHERE id = @id AND character_version = @v',
+        ),
+        parameters: {'me': me, 'id': id, 'v': version},
+      );
+    }
 
     return Response.json(
       statusCode: existed ? 200 : 201,

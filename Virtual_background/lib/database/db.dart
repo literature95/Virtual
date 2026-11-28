@@ -85,6 +85,8 @@ class AppDatabase {
   // 对象，避免把默认值这类无关细节写进 SQL 字符串。
   const List<String> _characterColumnMigrations = [
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS nickname TEXT',
+    // 发布者关联：带登录态发布时回填（「我的角色卡」数据源；旧数据为 NULL）
+    'ALTER TABLE characters ADD COLUMN IF NOT EXISTS author_user_id UUID',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS personality TEXT',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS scenario TEXT',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS example_messages JSONB',

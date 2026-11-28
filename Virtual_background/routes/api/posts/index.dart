@@ -32,6 +32,28 @@ Future<Response> _onGet(RequestContext context) async {
   final onlyFollowing = uri.queryParameters['following'] == '1';
   final me = AuthService.userIdFromHeaders(context.request.headers);
 
+  // ?liked=1：我点赞过的动态（按点赞时间倒序，需登录）
+  final onlyLiked = uri.queryParameters['liked'] == '1';
+  if (onlyLiked) {
+    if (me == null) return Response.json(body: <Map<String, dynamic>>[]);
+    final likedRows = await conn.execute(Sql.named('''
+SELECT p.id, p.user_id, p.type, p.title, p.content, p.community, p.tags,
+       p.character_id, p.dialogue, p.location, p.location_lat, p.location_lng,
+       p.created_at,
+       u.nickname AS author_name, u.avatar_url AS author_avatar,
+       (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id)::int AS likes,
+       (SELECT COUNT(*) FROM post_comments c WHERE c.post_id = p.id)::int AS comments,
+       true AS liked_by_me
+FROM community_posts p JOIN users u ON u.id = p.user_id
+JOIN post_likes pl ON pl.post_id = p.id AND pl.user_id = @me::uuid
+ORDER BY pl.created_at DESC
+LIMIT 100
+'''), parameters: {'me': me});
+    return Response.json(
+      body: likedRows.map((r) => postJsonFromRow(r.toColumnMap())).toList(),
+    );
+  }
+
   final rows = await conn.execute(Sql.named('''
 SELECT p.id, p.user_id, p.type, p.title, p.content, p.community, p.tags,
        p.character_id, p.dialogue, p.location, p.location_lat, p.location_lng,

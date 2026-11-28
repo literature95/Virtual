@@ -1,10 +1,69 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import PostList from '../components/PostList';
 
-/** 我的主页面板：统计 + 动态流（数据同 /u/:id，/api/users/[me] 自带 posts） */
+/** 侧栏菜单图标（统一 1.9 描边风格） */
+function MenuIcon({ name }) {
+  const shapes = {
+    home: <path d="M3 10.5L12 3l9 7.5M5 9.5V21h5v-6h4v6h5V9.5" />,
+    card: (
+      <>
+        <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+        <path d="M2.5 10h19" />
+      </>
+    ),
+    follow: (
+      <>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M19 8v6M22 11h-6" />
+      </>
+    ),
+    star: (
+      <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z" />
+    ),
+    heart: (
+      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" />
+    ),
+    shield: (
+      <>
+        <path d="M12 2.5l8 3v6.5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V5.5z" />
+        <path d="M9 11.5l2 2 4-4.5" />
+      </>
+    ),
+    key: (
+      <>
+        <circle cx="7.5" cy="15.5" r="4.5" />
+        <path d="M10.7 12.3L21 2M15 7l3 3" />
+      </>
+    ),
+    gear: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="15"
+      height="15"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {shapes[name]}
+    </svg>
+  );
+}
+
+/** 我的主页面板：统计 + 动态流（数据同 /u/:id） */
 function HomePanel({ me }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -30,7 +89,9 @@ function HomePanel({ me }) {
   return (
     <section className="acct-panel">
       <h2>我的主页</h2>
-      <p className="acct-panel-sub">这就是别人访问 /u/{me.id.slice(0, 8)}… 时看到的页面</p>
+      <p className="acct-panel-sub">
+        这就是别人访问 /u/{me.id.slice(0, 8)}… 时看到的页面
+      </p>
       <div className="user-stats mono acct-stats">
         <span>动态 {data.postCount ?? 0}</span>
         <span>粉丝 {data.followerCount ?? 0}</span>
@@ -42,7 +103,74 @@ function HomePanel({ me }) {
   );
 }
 
-/** 我的关注面板：GET /api/follows（头像 + 昵称，点击进 TA 的主页） */
+/** 我的角色卡面板：GET /api/characters?mine=1（发布时记录了作者的卡） */
+function CardsPanel() {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .charactersMine()
+      .then((d) => {
+        if (alive) setList(Array.isArray(d) ? d : []);
+      })
+      .catch((e) => {
+        if (alive) setError(e.message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <section className="acct-panel">
+      <h2>我的角色卡</h2>
+      <p className="acct-panel-sub">
+        我发布到社区的角色卡；在角色卡页上传后自动归到这里
+      </p>
+      {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
+      {!error && list === null && <div className="loading mono">加载中…</div>}
+      {!error && list && list.length === 0 && (
+        <div className="char-empty mono">
+          还没有发布的角色卡 · 去「角色卡」页上传一张吧
+        </div>
+      )}
+      {!error && list && list.length > 0 && (
+        <div className="char-grid mine-grid">
+          {list.map((c) => (
+            <div key={`${c.id}-${c.characterVersion ?? ''}`} className="char-tile" title={c.name}>
+              <span className="fallback-cover" aria-hidden="true">
+                {c.name?.charAt(0)}
+              </span>
+              {c.avatarUrl && (
+                <img
+                  className="char-cover"
+                  src={c.avatarUrl}
+                  alt={c.name}
+                  loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              )}
+              <span className="tile-shade" />
+              {(c.tags ?? []).length > 0 && (
+                <span className="tile-chip">{c.tags[0]}</span>
+              )}
+              <span className="tile-body">
+                <h3>{c.name}</h3>
+                <p className="mono">{c.characterVersion ? `v${c.characterVersion}` : ''}</p>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** 我的关注面板：GET /api/follows */
 function FollowsPanel() {
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
@@ -86,6 +214,48 @@ function FollowsPanel() {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** 我的点赞面板：GET /api/posts?liked=1 */
+function LikesPanel() {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .posts({ liked: '1' })
+      .then((d) => {
+        if (alive) setList(Array.isArray(d) ? d : []);
+      })
+      .catch((e) => {
+        if (alive) setError(e.message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <section className="acct-panel">
+      <h2>我的点赞</h2>
+      <p className="acct-panel-sub">我点赞过的动态，按点赞时间倒序</p>
+      {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
+      {!error && list === null && <div className="loading mono">加载中…</div>}
+      {!error && list && <PostList posts={list} emptyText="还没有点赞任何动态" />}
+    </section>
+  );
+}
+
+/** 开发中占位面板 */
+function PlaceholderPanel({ title, desc }) {
+  return (
+    <section className="acct-panel">
+      <h2>{title}</h2>
+      <p className="acct-panel-sub">{desc}</p>
+      <div className="char-empty mono">该功能正在开发中，敬请期待</div>
     </section>
   );
 }
@@ -164,7 +334,9 @@ function SettingsPanel({ me }) {
             rows={2}
           />
         </label>
-        {pMsg && pMsg.text && <div className={`auth-msg ${pMsg.type}`}>{pMsg.text}</div>}
+        {pMsg && pMsg.text && (
+          <div className={`auth-msg ${pMsg.type}`}>{pMsg.text}</div>
+        )}
         <button type="submit" className="auth-btn" disabled={!!pMsg?.busy}>
           {pMsg?.busy ? '保存中…' : '保存资料'}
         </button>
@@ -205,7 +377,9 @@ function SettingsPanel({ me }) {
             required
           />
         </label>
-        {wMsg && wMsg.text && <div className={`auth-msg ${wMsg.type}`}>{wMsg.text}</div>}
+        {wMsg && wMsg.text && (
+          <div className={`auth-msg ${wMsg.type}`}>{wMsg.text}</div>
+        )}
         <button type="submit" className="auth-btn" disabled={!!wMsg?.busy}>
           {wMsg?.busy ? '提交中…' : '修改密码'}
         </button>
@@ -214,14 +388,34 @@ function SettingsPanel({ me }) {
   );
 }
 
-/** 个人中心：左侧信息卡 + 菜单，右侧内容区（参考 SkillPay 式布局） */
+const MENU = [
+  { key: 'home', label: '我的主页', icon: 'home' },
+  { key: 'cards', label: '我的角色卡', icon: 'card' },
+  { key: 'follows', label: '我的关注', icon: 'follow' },
+  { key: 'favorites', label: '我的收藏', icon: 'star' },
+  { key: 'likes', label: '我的点赞', icon: 'heart' },
+  { key: 'verify', label: '实名认证', icon: 'shield' },
+  { key: 'apikeys', label: 'API 密钥', icon: 'key' },
+  { key: 'settings', label: '账号设置', icon: 'gear' },
+];
+
+/** 个人中心：左侧信息卡 + 菜单（8 项），右侧内容区；?tab= 直达（顶栏「账号设置」用） */
 export default function Account() {
   const { user, ready, logout } = useAuth();
   const nav = useNavigate();
-  const [tab, setTab] = useState('home'); // 'home' | 'follows' | 'settings'
+  const [params, setParams] = useSearchParams();
+  const tab = MENU.some((m) => m.key === params.get('tab'))
+    ? params.get('tab')
+    : 'home';
+  const setTab = (t) =>
+    setParams(t === 'home' ? {} : { tab: t }, { replace: true });
 
   if (!ready) {
-    return <div className="auth-page"><div className="loading mono">加载中…</div></div>;
+    return (
+      <div className="auth-page">
+        <div className="loading mono">加载中…</div>
+      </div>
+    );
   }
   if (!user) {
     return <Navigate to="/login" state={{ from: '/account' }} replace />;
@@ -249,27 +443,17 @@ export default function Account() {
         {user.bio && <p className="acct-bio">{user.bio}</p>}
 
         <nav className="acct-menu" aria-label="个人中心菜单">
-          <button
-            type="button"
-            className={tab === 'home' ? 'active' : ''}
-            onClick={() => setTab('home')}
-          >
-            我的主页
-          </button>
-          <button
-            type="button"
-            className={tab === 'follows' ? 'active' : ''}
-            onClick={() => setTab('follows')}
-          >
-            我的关注
-          </button>
-          <button
-            type="button"
-            className={tab === 'settings' ? 'active' : ''}
-            onClick={() => setTab('settings')}
-          >
-            账号设置
-          </button>
+          {MENU.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              className={tab === m.key ? 'active' : ''}
+              onClick={() => setTab(m.key)}
+            >
+              <MenuIcon name={m.icon} />
+              <span>{m.label}</span>
+            </button>
+          ))}
         </nav>
 
         <div className="acct-spacer" />
@@ -280,7 +464,27 @@ export default function Account() {
 
       <main className="acct-main">
         {tab === 'home' && <HomePanel me={user} />}
+        {tab === 'cards' && <CardsPanel />}
         {tab === 'follows' && <FollowsPanel />}
+        {tab === 'favorites' && (
+          <PlaceholderPanel
+            title="我的收藏"
+            desc="收藏喜欢的动态与角色卡，方便随时回看"
+          />
+        )}
+        {tab === 'likes' && <LikesPanel />}
+        {tab === 'verify' && (
+          <PlaceholderPanel
+            title="实名认证"
+            desc="社区创作者实名信息认证"
+          />
+        )}
+        {tab === 'apikeys' && (
+          <PlaceholderPanel
+            title="API 密钥"
+            desc="开放接口调用凭证管理"
+          />
+        )}
         {tab === 'settings' && <SettingsPanel me={user} />}
       </main>
     </div>
