@@ -136,6 +136,7 @@ function App() {
           </div>
 
           <nav className="nav">
+            <div className="nav-inner">
             <div className="nav-left">
               <Link to="/" className="nav-brand">
                 <BrandMark size={28} />
@@ -176,6 +177,7 @@ function App() {
                   下载 App
                 </a>
                 <NavAuth />
+            </div>
             </div>
           </nav>
 

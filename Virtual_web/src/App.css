@@ -113,7 +113,7 @@ button { font-family: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px clamp(20px, 5vw, 56px);
+  padding: 14px 20px;
   background: rgba(14, 14, 14, 0.72);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -144,6 +144,14 @@ button { font-family: inherit; }
   background-clip: text;
   -webkit-text-fill-color: transparent;
   letter-spacing: 0.02em;
+}
+.nav-inner {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .nav-left { display: flex; align-items: center; gap: 30px; }
 .nav-links { display: flex; gap: 22px; }
