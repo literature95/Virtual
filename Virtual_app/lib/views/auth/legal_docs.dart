@@ -6,7 +6,8 @@ import '../../theme/tavo_brand.dart';
 enum LegalDocType {
   userAgreement('用户协议', 'assets/legal/user_agreement.md'),
   privacyPolicy('隐私政策', 'assets/legal/privacy_policy.md'),
-  productTerms('产品服务协议', 'assets/legal/product_terms.md');
+  productTerms('产品服务协议', 'assets/legal/product_terms.md'),
+  thirdPartyNotices('开源与模型声明', 'assets/legal/third_party_notices.md');
 
   final String title;
   final String assetPath;
@@ -61,6 +62,10 @@ class LegalDocPage extends StatelessWidget {
       case LegalDocType.productTerms:
         return '产品服务协议说明功能范围、模型 BYOK、自托管后端、社区规则与位置服务等。'
             '完整文本见 docs/legal/product_terms.md。';
+      case LegalDocType.thirdPartyNotices:
+        return 'Virtual 内置的本地模型 MiniCPM5-2B heretic（含其量化版本）以 '
+            'Apache-2.0 许可提供，著作权归 OpenBMB / Dingdust / mradermacher 所有；'
+            '完整声明见 docs/legal/third_party_notices.md。';
     }
   }
 }

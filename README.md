@@ -23,17 +23,18 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 
 | 项 | 值 |
 |---|---|
-| **App 版本** | **1.0.30+31**（`Virtual_app/pubspec.yaml`；`Virtual_web/public/version.json` 与线上均已同步部署） |
-| **最新 Tag** | `v1.0.30`（提交 `3b49603`） |
-| **GitHub Release** | [Virtual v1.0.30](https://github.com/literature95/Virtual/releases/tag/v1.0.30)（自 v1.0.6 起对外发版，当前 Latest） |
-| **官网 APK** | https://virtual.literature95.com/app-release.apk（当前 1.0.30+31，与 GitHub Release 同一产物） |
-| **GitHub 资产** | `Virtual-1.0.30-arm64.apk`（108,036,733 B，SHA-256 `A2836882…ADBECC310`，与官网 APK 一致） |
+| **App 版本** | **1.0.31+32**（`Virtual_app/pubspec.yaml`；`Virtual_web/public/version.json` 与线上均已同步部署） |
+| **最新 Tag** | `v1.0.31`（提交 `__TAGCOMMIT__`） |
+| **GitHub Release** | [Virtual v1.0.31](https://github.com/literature95/Virtual/releases/tag/v1.0.31)（自 v1.0.6 起对外发版，当前 Latest） |
+| **官网 APK** | https://virtual.literature95.com/app-release.apk（当前 1.0.31+32，与 GitHub Release 同一产物） |
+| **GitHub 资产** | `Virtual-1.0.31-arm64.apk`（63,566,205 B，SHA-256 `CD2EBB96…C7689F1E`，与官网 APK 一致） |
+| **内置模型** | MiniCPM5-2B heretic Q6_K（2,070,225,632 B，SHA-256 `1FF2BC11…7AE4A`），不随 APK 分发，官网 `models/` 在线下载（断点续传） |
 | **PackageName** | `app.bitbear.virtual` |
 | **官网** | https://virtual.literature95.com |
 
-> 历史版本说明：GitHub Releases **从 v1.0.6 起建立**，只保证「当前 Latest」可安装（当前为 v1.0.30）。中间开发包（1.0.3～1.0.5）构建产物已覆盖，不再补挂；代码演进见 `main` 提交历史。回滚需求优先用服务器保留的最近 1 份 APK 备份（见故障排查）。
+> 历史版本说明：GitHub Releases **从 v1.0.6 起建立**，只保证「当前 Latest」可安装（当前为 v1.0.31）。中间开发包（1.0.3～1.0.5）构建产物已覆盖，不再补挂；代码演进见 `main` 提交历史。回滚需求优先用服务器保留的最近 1 份 APK 备份（见故障排查）。
 >
-> 1.0.30+31 已于 2026-11-06 发布上线：官网 APK 与 GitHub Release（`Virtual-1.0.30-arm64.apk`）为同一产物，108,036,733 B，sha256 `A2836882…ADBECC310`，`versionName=1.0.30 / versionCode=31`。上一版 1.0.29+30 为 108,010,353 B（sha256 `ABD80BF4…EF2A286A`）。
+> 1.0.31+32 已于 2026-11-28 发布上线：官网 APK 与 GitHub Release（`Virtual-1.0.31-arm64.apk`）为同一产物，**63,566,205 B（60.6MB，仅 arm64-v8a，不含模型）**，sha256 `CD2EBB96…C7689F1E`，`versionName=1.0.31 / versionCode=32`；内置模型 MiniCPM5-2B heretic Q6_K 改为官网 `models/` 在线下载（详见 4.1）。上一版 1.0.30+31 为 108,036,733 B（sha256 `A2836882…ADBECC310`，服务器备份 `app-release.apk.bak-20261128084857`）。
 
 ### 发版流程（每次上线固定做）
 
@@ -45,8 +46,8 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
    cd .. && bash deploy/deploy_apk.sh
    ```
 
-   > 仍建议带 `--target-platform android-arm64`（保证 `libapp.so` / `libflutter.so` 只出 arm64；插件 AAR 自带的 armeabi-v7a / x86_64 原生库目录仍会保留，当前包内可见）。
-   > 本地部署已恢复（见 5.1），APK 约 **103MB**：1.0.30+31 本地构建为 108,036,733 B，上一版 1.0.29+30 为 108,010,353 B，线上 1.0.27+28 为 108,003,841 B；APK 内不含 `.gguf`（模型由用户自行导入）。
+   > 仍建议带 `--target-platform android-arm64`（保证 `libapp.so` / `libflutter.so` 只出 arm64；插件 AAR 自带的 armeabi-v7a / x86_64 原生库由 `packagingOptions.jniLibs.excludes` 剔除，安装包从约 108MB 减到约 55MB）。
+   > 1.0.31+32 起内置模型走**在线下载**（见 5.1）：APK 不含 `.gguf`；模型文件托管在服务器 `/var/www/virtual/dist/models/`（2,070,225,632 B，上传后勿被 `push_web_dist.sh` 清理——脚本已保留 `models/`），App 端点页断点续传下载。
 4. **（若有后端/接口变更）部署后端**：`dart_frog build` 后同步服务器 `build/routes`、`build/lib`、`build/bin/server.dart` 并 `systemctl restart virtual-backend`（JIT 冷启动约 30s）。
 5. **（若有 Web 变更）部署静态站**：`cd Virtual_web && npm run build`，再 `bash deploy/push_web_dist.sh`（保留线上 APK）。
 6. **Git + GitHub Release**（自 v1.0.6 起）：
@@ -79,7 +80,7 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 | 数据库（可选） | PostgreSQL（`postgres` 驱动，未安装自动降级到内存种子） |
 | 鉴权 | bcrypt（口令哈希）+ dart_jsonwebtoken（会话 JWT）+ mailer（邮箱验证码） |
 | UI 组件 | flutter_markdown、cached_network_image、image_picker、lottie 等 |
-| 本地模型 | nobodywho ^6.0.0（Rust/llama.cpp 封装）依赖保留；**本地部署已恢复**（1.0.30+31）：`localDeployEnabled = true`，APK 不打包任何 GGUF，模型由用户在端点页自行导入（见 5.1） |
+| 本地模型 | nobodywho ^6.0.0（Rust/llama.cpp 封装）；本地部署（1.0.30+31 恢复）：**1.0.31+32 起提供内置模型在线下载**（MiniCPM5-2B heretic，Q6_K，约 1.93GB，Apache-2.0，官网托管），端点页一键下载；仍支持自行导入 GGUF（见 5.1） |
 | 代码生成 | freezed / freezed_annotation ^3.1.0（2026-11-03 从 2.x 升级以对齐 nobodywho 依赖；项目当前无 `@freezed`/`@JsonSerializable` 使用，无生成物受影响） |
 | 设计系统 | `design_tokens.dart` 单一来源（颜色/间距/圆角/字号） |
 | 测试 | flutter_test（App）、test（后端）、oxlint（Web） |
@@ -87,7 +88,7 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 架构原则：
 
 1. **除模型调用外**，App 所有外部服务走 `Virtual_background` 本地后端
-2. **模型调用**保持 App 直连厂商 API（OpenAI 兼容 / Anthropic / Gemini 三适配器，均 SSE 流式）；「**部署**」型端点（本机 nobodywho + 用户自备 GGUF）于 1.0.30+31 恢复，与接入型并存，但**App 不内置/不下载任何模型**
+2. **模型调用**保持 App 直连厂商 API（OpenAI 兼容 / Anthropic / Gemini 三适配器，均 SSE 流式）；「**部署**」型端点（本机 nobodywho）与接入型并存：1.0.31+32 起内置 MiniCPM5-2B 模型由官网在线分发（Apache-2.0，用户显式点击才下载，断点续传、SHA-256 校验），下载后离线运行；也支持用户自备 GGUF
 3. **PostgreSQL 可选**：未安装时后端自动降级到内存种子数据
 
 ```
@@ -135,7 +136,7 @@ d:\Documents\Desktop\Virtual\
 │   │   ├── theme/               # design_tokens（唯一来源）+ app_theme（浅/深双主题）+ tavo_brand
 │   │   ├── data/                # app_database.dart（SharedPreferences 持久化）
 │   │   └── utils/               # image_data / random_order / multi_select 等工具类
-│   ├── android/app/src/main/    # 已无 GGUF 资源；本地模型由用户导入到 App 私有 models/ 目录
+│   ├── android/app/src/main/    # APK 不含 GGUF；本地模型由端点页在线下载/导入到 App 私有 models/ 目录
 │   └── test/                    # 35 个测试文件（296 例：角色卡/PNG/世界书/角色库/社区/设置/
 │                                #   Provider 注册/对话菜单与背景/立绘背景/限流重试/图片缓存/多选/标签筛选/GGUF 导入/提示词模式）
 │
@@ -190,7 +191,7 @@ d:\Documents\Desktop\Virtual\
 | 角色 | 顶栏**单行**「**角色 / 历史**」两分段（收藏分段已移除）+ 搜索图标 + ⋮ 菜单（角色管理 / 上传 / 创建角色卡；**三选一**：新建 / 从文件导入 / 从 URL 导入，均只进**本地角色库，不上传**）。**角色**=角色库（3 列网格，**图下标题**统一卡片样式 `style: below`）；**历史**=会话列表（同一卡片组件）；长按进入**批量多选**（已选 N 项 / 全选 / 置顶 / 删除 / 取消，删除二次确认）；**新建/导入的角色自动进角色库**（幂等），首页在线卡需详情页点「加入角色库」。角色卡导出 —— **唯一格式为 PNG**（内嵌 CCv3 全字段与 `character_book` 世界书） |
 | 社区 | 发现页社区信息流：帖子列表（分类 chips + 搜索）、点赞、评论（**正序分页** + 乐观插入并失败回滚）、关注/取关、点作者头像进**用户主页**、点卡片进**帖子详情**、点角色卡直达角色详情 |
 | 世界书 | **Lorebook 管理 —— 唯一格式为 JSON**：导入自动识别 SillyTavern World Info（`entries` 为对象）/ CCv3 `character_book`（`entries` 为数组）/ 本 App 导出格式；导出为 SillyTavern 形态，便于跨前端交换 |
-| 模型接入 | **接入 + 部署并存**（1.0.30+31 恢复本地部署，模型由用户自行导入，不打包）。接入型：OpenAI 兼容 20+ 平台 / Anthropic / Gemini 三适配器，均 SSE 流式，已解析思维链字段。上游 429/500/502/503/504 按 `Retry-After` 或 **2/6/15s ±20%** 退避，最多 4 次尝试（首次 + 3 次重试）；同一对话经 `conversation_request_lock` 串行（见下「端点接入/部署」） |
+| 模型接入 | **接入 + 部署并存**（1.0.31+32 起提供内置模型 MiniCPM5-2B heretic 在线下载，端点页一键获取；也支持自行导入 GGUF）。接入型：OpenAI 兼容 20+ 平台 / Anthropic / Gemini 三适配器，均 SSE 流式，已解析思维链字段。上游 429/500/502/503/504 按 `Retry-After` 或 **2/6/15s ±20%** 退避，最多 4 次尝试（首次 + 3 次重试）；同一对话经 `conversation_request_lock` 串行（见下「端点接入/部署」） |
 | 图片 | 统一 `AppImageCache` + `CachedAppImage`：http 走共享磁盘缓存（**400 张 / 30 天**）、base64 LRU 24 条、本地文件走 `FileImage`；按「显示宽 × DPR」降采样（上限 4096）；150ms 淡入 + 骨架占位；预取并发 2 |
 | 多模态 | 图片输入（≤4 张，预览条可删除），转 OpenAI 视觉格式（data URL）。**上传策略（2026-09-14）**：只有**最新一条用户消息**的图片随请求上传；历史消息中的图片一律降级为 `[图片]` 文本占位，不重复上传（未来图片生成走「最新对话文本 + 图片」同一口径） |
 | 发现 | **社区聚合页**（推荐 / 发现 / 关注 三 Tab，底栏进入默认「发现」）：发现 Tab 为竖向角色卡流（点卡进详情，点赞/转发为本地状态）；推荐/关注为后端帖子流；**首屏只发 1 个请求**（`/api/characters`），社区数据切到对应 Tab 才懒加载；客户端首批渲染 12 张、滑动追加；预取下一张（`lookahead=1`）；下拉刷新才随机重排 |
@@ -198,18 +199,18 @@ d:\Documents\Desktop\Virtual\
 | 设置 | 后端地址配置、语言切换（跟随系统/简中/English/日本語）、数据迁移（JSON 导出导入） |
 | 设计系统 | `design_tokens.dart` 单一来源 + 浅/深双主题 + 星空背景/玻璃拟态，与 Web 端统一 |
 
-**端点接入/部署（2026-11-06 恢复，版本 1.0.30+31）**：`LlmEndpoint.mode` 的 `接入` / `部署`
-两型并存，`AppFeatureFlags.localDeployEnabled = true`，但**App 仍不打包任何模型**：
+**端点接入/部署（1.0.30+31 恢复；1.0.31+32 起内置模型在线下载）**：`LlmEndpoint.mode` 的 `接入` / `部署`
+两型并存，`AppFeatureFlags.localDeployEnabled = true`，**提供内置模型 MiniCPM5-2B heretic（Q6_K，2,070,225,632 B，Apache-2.0）官网在线下载**：
 
 | 项 | 当前实际状态 |
 |---|---|
 | 新建/编辑端点 | 「接入 / 部署」SegmentedButton 可切换；部署型隐藏 baseUrl/apiKey/平台/连接测试，显示模型文件、提示词模式与推理参数（上下文/最大输出/温度/GPU 层数/线程数/重复惩罚） |
-| 模型来源 | 用户自行导入 `.gguf`（`file_picker` + SAF，无需存储权限）→ 校验 GGUF 头 → 流式复制到 `getExternalFilesDir(null)/models/` → 回填路径；也支持手填 adb 已推送的绝对路径 |
-| 模型管理 | 显示是否存在 + 字节数；更换 / 删除（二次确认，只删 App 目录内文件，外部路径只提示不代删） |
+| 模型来源 | ① 内置下载：端点页「下载内置模型」→ dio 流式下载官网 `models/` 下的 MiniCPM5-2B heretic 到 `getExternalFilesDir(null)/models/`（断点续传、进度/取消、空间预检、字节 + SHA-256 双校验、原子改名）→ 回填路径；② 自行导入 `.gguf`（`file_picker` + SAF，无需存储权限）→ 校验 GGUF 头 → 流式复制同目录 → 回填路径；也支持手填 adb 已推送的绝对路径 |
+| 模型管理 | 显示是否存在 + 字节数；更换 / 删除（二次确认，只删 App 目录内文件，外部路径只提示不代删）；内置模型删除后可重新下载 |
 | 已存在的部署型端点 | 恢复可推理；`chat_provider` 的「本地部署已停用」守卫已移除 |
-| 模型打包 | APK 内 `*.gguf` = 0；`builtin_model_service.dart` 与应用内下载能力不存在 |
+| 模型打包 | APK 内 `*.gguf` = 0：模型仅托管在官网 `/models/`，用户显式点击才下载（无后台静默下载），下载后离线运行 |
 | 提示词模式 | 部署端点可选 **精简（默认，≤2B）/ 完整（≥3B）**；精简 = 压缩角色卡 + 最近 4 轮 + 本轮指令，完整 = 云端同源的完整角色卡 + 世界书 + 历史裁剪 |
-| APK 体积 | 不含 `.gguf`；1.0.30+31 为 **108,036,733 B**（约 103MB，主要来自 nobodywho 原生库） |
+| APK 体积 | 不含模型：仅保留 arm64-v8a 原生库，1.0.31+32 约 **55MB**（1.0.30+31 为 108,036,733 B）；模型 1.93GB 走官网在线下载 |
 | 云端对话路径 | 不受影响：完整角色卡 + 世界书 + `PromptService.assembleSystem` 两遍拼装 + `ContextWindowService.trim` |
 
 导入流程、两档模式差异与失败提示见 [`Virtual_app/README.md` 5.1](Virtual_app/README.md#51-本地部署已恢复2026-11-06-103031)。

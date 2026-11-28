@@ -10,8 +10,10 @@ import '../../providers/endpoint_provider.dart';
 import '../../models/endpoint.dart';
 import '../../models/conversation.dart';
 import '../../services/api_service.dart';
+import '../../services/builtin_model_service.dart';
 import '../../services/local_model_service.dart';
 import '../../services/model_registry_service.dart';
+import '../auth/legal_docs.dart';
 
 /// 端点编辑/新建页面
 class EndpointEditPage extends StatefulWidget {
@@ -892,6 +894,121 @@ class _EndpointEditPageState extends State<EndpointEditPage> {
     }
   }
 
+  /// 下载官网托管的内置 GGUF（MiniCPM5-2B）到 App 模型目录并回填路径。
+  ///
+  /// dio 流式下载（内存占用恒定）：`.partial` 断点续传 → 大小校验 →
+  /// SHA-256 校验 → 原子改名；取消/中断保留断点，可续传。
+  Future<void> _downloadBundledModel() async {
+    if (kBuiltInModels.isEmpty) return;
+    final model = kBuiltInModels.first;
+    if (!localModelService.supported) {
+      _snack('当前平台不支持本地模型，请在 Android 客户端使用');
+      return;
+    }
+
+    // 已下载（同名同大小）时直接回填，不重复下载
+    try {
+      final ready = await BuiltInModelService.installedPath(model);
+      if (ready != null && ready.isNotEmpty) {
+        setState(() => _localModelPathController.text = ready);
+        await _refreshModelStatus();
+        if (mounted) _snack('内置模型已就绪，路径已回填');
+        return;
+      }
+    } catch (_) {
+      // 查询失败不阻断：继续走下载，让其给出明确报错
+    }
+
+    final progress = ValueNotifier<double>(0);
+    final stage = ValueNotifier<String>('downloading');
+    final cancelled = ValueNotifier<bool>(false);
+    BuildContext? dialogContext;
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        dialogContext = ctx;
+        return PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: const Text('正在下载内置模型'),
+            content: ValueListenableBuilder<double>(
+              valueListenable: progress,
+              builder: (_, value, __) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LinearProgressIndicator(value: value > 0 ? value : null),
+                  const SizedBox(height: 12),
+                  ValueListenableBuilder<String>(
+                    valueListenable: stage,
+                    builder: (_, s, __) => Text(
+                      s == 'verifying'
+                          ? '下载完成，正在校验完整性…'
+                          : '${(value * 100).toStringAsFixed(0)}%  ${model.fileName}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    '首次下载约 1.93 GB，支持断点续传；完成并校验后离线可用，'
+                    '之后不再重复下载。',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              ValueListenableBuilder<String>(
+                valueListenable: stage,
+                builder: (ctx2, s, __) => TextButton(
+                  onPressed: s == 'verifying' ? null : () => cancelled.value = true,
+                  child: Text(s == 'verifying' ? '校验中…' : '取消'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ));
+
+    var wasCancelled = false;
+    String? errorMessage;
+    String? installedPath;
+    try {
+      installedPath = await BuiltInModelService.download(
+        model,
+        onProgress: (p) => progress.value = p,
+        onStage: (s) => stage.value = s,
+        isCancelled: () => cancelled.value,
+      );
+    } on BuiltInModelCancelled {
+      wasCancelled = true;
+    } on LocalModelImportException catch (e) {
+      errorMessage = e.message;
+    } catch (e) {
+      errorMessage = '下载内置模型失败：$e';
+    }
+    if (dialogContext != null && dialogContext!.mounted) {
+      Navigator.of(dialogContext!).pop();
+    }
+    if (!mounted) return;
+    if (wasCancelled) {
+      _snack('已取消下载；再次点击可从断点继续');
+      return;
+    }
+    if (errorMessage != null) {
+      _snack(errorMessage);
+      return;
+    }
+    final path = installedPath;
+    if (path == null || path.isEmpty) return;
+    setState(() => _localModelPathController.text = path);
+    await _refreshModelStatus();
+    _snack('内置模型下载完成，路径已回填');
+  }
+
   Future<void> _deleteLocalModel() async {
     final path = _localModelPathController.text.trim();
     if (path.isEmpty) return;
@@ -940,8 +1057,8 @@ class _EndpointEditPageState extends State<EndpointEditPage> {
       const Text('本地模型', style: TextStyle(fontWeight: FontWeight.w500)),
       const SizedBox(height: 8),
       const Text(
-        '模型由你自己提供：App 不打包任何 GGUF，也不会在后台静默下载整套模型。'
-        '选择文件后会校验 GGUF 头，并以流式复制到 App 私有目录（无需存储权限）。',
+        'App 提供内置模型 MiniCPM5-2B（约 1.93GB，首次使用需联网下载、断点续传）；'
+        '也仍可导入你自己的 GGUF（校验文件头后流式复制到 App 私有目录，无需存储权限）。',
         style: TextStyle(fontSize: 12, color: Colors.grey),
       ),
       if (!supported) ...[
@@ -992,6 +1109,40 @@ class _EndpointEditPageState extends State<EndpointEditPage> {
           ),
         ],
       ),
+      if (supported && kBuiltInModels.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _downloadBundledModel,
+          icon: const Icon(Icons.download_outlined, size: 18),
+          label: const Text('下载内置模型'),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            '内置 ${kBuiltInModels.first.displayName}（${kBuiltInModels.first.description}）：'
+            '首次点击联网下载到 App 私有目录（断点续传、SHA-256 校验，'
+            '需约 2 GB 流量与空间），之后离线可用；已下载时点击直接回填路径。',
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: GestureDetector(
+            onTap: () => LegalDocPage.open(
+              context,
+              LegalDocType.thirdPartyNotices,
+            ),
+            child: const Text(
+              '内置模型以 Apache-2.0 许可提供 · 点此查看开源声明',
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.grey,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+        ),
+      ],
       if (status != null) ...[
         const SizedBox(height: 6),
         Row(

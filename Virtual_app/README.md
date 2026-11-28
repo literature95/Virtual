@@ -271,18 +271,20 @@ lib/
 
 项目支持多家模型接入，当前实现中已具备 OpenAI / Anthropic / Gemini 适配器结构，说明应用设计目标是“多模型切换”，不是单一厂商绑定。
 
-#### 5.1 本地部署已恢复（2026-11-06，1.0.30+31）
+#### 5.1 本地部署已恢复（2026-11-06，1.0.30+31；1.0.31+32 起内置模型在线下载）
 
-「云端接入」与「本地部署」两型端点并存；**App 不打包任何模型**，GGUF 由用户自行导入。
+「云端接入」与「本地部署」两型端点并存；**1.0.31+32 起提供内置模型 MiniCPM5-2B heretic
+（Q6_K，2,070,225,632 B，Apache-2.0）官网在线下载**（断点续传、SHA-256 校验，
+用户显式点击才下载，无后台静默下载）；同时也保留用户自行导入 GGUF 的完整能力。
 
 | 项 | 状态 | 说明 |
 | --- | --- | --- |
 | 功能开关 | 开启 | `lib/config/app_feature_flags.dart` → `AppFeatureFlags.localDeployEnabled = true`；关闭即可整体隐藏部署入口 |
 | 新建/编辑端点 | 接入 / 部署可切换 | 部署型隐藏 baseUrl / apiKey / 平台 / 连接测试，显示本地模型文件、提示词模式与推理参数（contextSize / maxTokens / temperature / GPU 层数 / 线程数 / 重复惩罚） |
 | 已存在的部署型端点 | 可推理 | `chat_provider.dart` 的「本地部署已停用」守卫已移除，`sendMessage` / `regenerate` 正常走 nobodywho |
-| 模型来源 | **用户自备** | 端点页「选择模型文件」→ `file_picker`（SAF，无需存储权限）→ 校验 GGUF 头 → 流式复制到 `getExternalFilesDir(null)/models/` → 回填绝对路径；也可手填路径（adb 已推送的文件） |
-| 模型管理 | 最小闭环 | 显示「是否存在 + 字节数」；「更换」重新选择；「删除」二次确认且只删 App 模型目录内文件，外部路径只提示不代删 |
-| 打包体积 | 不含模型 | APK 内 `*.gguf` = 0；nobodywho 原生库仍在，1.0.30+31 为 **108,036,733 B（约 103MB）** |
+| 模型来源 | **内置下载 + 自备并存** | ①「下载内置模型」：dio 流式下载官网 `models/` 的 MiniCPM5-2B heretic（Q6_K，2.5B，Apache-2.0）到 `getExternalFilesDir(null)/models/`（断点续传、进度/取消、字节 + SHA-256 双校验）并回填路径；② 端点页「选择模型文件」→ `file_picker`（SAF，无需存储权限）→ 校验 GGUF 头 → 流式复制同目录 → 回填绝对路径；也可手填路径（adb 已推送的文件） |
+| 模型管理 | 最小闭环 | 显示「是否存在 + 字节数」；「更换」重新选择；「删除」二次确认且只删 App 模型目录内文件，外部路径只提示不代删（内置模型删后可重新下载） |
+| 打包体积 | 不含模型 | APK 内 `*.gguf` = 0；仅保留 arm64-v8a 原生库，1.0.31+32 约 **55MB**（1.0.30+31 为 108,036,733 B） |
 
 > 云端角色卡路径保持不变：完整角色卡 + 世界书 + `PromptService.assembleSystem` 两遍拼装 + `ContextWindowService.trim`。
 
@@ -832,6 +834,57 @@ Virtual 是一个具有较完整业务闭环的 Flutter AI 角色聊天应用，
 3. 同一文件重复选择应提示「跳过复制」；导入中途退出/取消应无残留 `.partial`；
 4. 删除模型后路径清空；手填外部路径的文件点删除应只提示、不删除；
 5. 断网/后端不可达时聊天页、发现页错误态均可滚动，无 RenderFlex overflow。
+
+## 内置模型改为在线下载（2026-11-28，1.0.31+32）
+
+### 背景
+
+1.0.17+18 曾把 Qwen3.5-0.8B（508MB）打进 APK，因 0.8B 效果不达标于 1.0.19 撤包（见 `spec.md`）。
+2026-11-27 实测（`modeltest/`，llama-server 复刻 App 精简管线）确认：App 管线健康（内嵌模板、
+思维链分流、精简提示词均正确）；MiniCPM5-2B（2.5B，Q6_K，Apache-2.0 链路：openbmb →
+Dingdust heretic → mradermacher 量化）在精简管线下角色扮演贴卡可用。
+
+分发方式选择**在线下载**而非打包：APK 维持 ~60MB（每次发版用户不用重下 2GB），
+模型与 App 可独立更新，6GB 内存机型可选择不下载。
+
+### 改动清单
+
+| 文件 | 改动 |
+|---|---|
+| `lib/services/builtin_model_service.dart` | 新增：`kBuiltInModels`（MiniCPM5-2B heretic Q6_K：2,070,225,632 B，SHA-256 `1ff2bc11…7ae4a`，官网 `models/` URL）+ `BuiltInModelService`：dio 流式下载（`ResponseType.stream`，内存恒定）、`.partial` 断点续传（HTTP Range，206 续写 / 200 重来）、取消（`BuiltInModelCancelled`，保留断点）、字节数校验、SHA-256 流式校验、原子改名；`installedPath()` 幂等秒回 |
+| `lib/views/endpoint/endpoint_edit_page.dart` | 「本地模型」区新增「下载内置模型」：进度弹窗（下载 % / 「正在校验完整性…」两阶段）、取消按钮、已下载直接回填；Apache-2.0 声明入口 |
+| `lib/views/auth/legal_docs.dart` + `assets/legal/third_party_notices.md` | 新增「开源与模型声明」（Apache-2.0 署名、来源链、许可链接） |
+| `android/app/build.gradle` | `packagingOptions.jniLibs.excludes` 剔除 x86_64 / armeabi-v7a（仅 arm64-v8a），APK 108MB → 60.6MB |
+| `pubspec.yaml` | 新增 `crypto`（SHA-256 校验）；版本 1.0.31+32 |
+| `lib/services/adapters/nobodywho_adapter.dart` / `app_feature_flags.dart` | 文案与注释同步为「在线下载」口径 |
+| 服务端 | `/var/www/virtual/dist/models/MiniCPM5-2B-heretic-Q6_K.gguf`（nginx 静态，`Accept-Ranges: bytes` 已验证）；`push_web_dist.sh` 清理 dist 时保留 `models/`；`deploy_apk.sh` 新增 `--no-verify-download` |
+
+### 注意事项
+
+- 模型带原生思维链：每轮回复前先输出 80–225 token 思考（App 已分流进「思维链」），
+  **maxTokens 不要设小**（默认 1024 不动；设 48 之类会被思考耗尽导致空回复，已实测复现）；
+- 下载体积 1.93GB，服务器在国内（阿里云 ECS），单用户下载耗时取决于 ECS 公网带宽；
+  换模型 = 上传新文件 + 改 `kBuiltInModels`（字节数 / SHA-256 / URL）+ 发版，
+  如需提速可平滑切到 OSS/CDN（只改 URL 常量）；
+- 下载后设备占用：模型 2.0GB；推理运行内存约 2.5–3GB，6GB 内存机型偏紧；
+- 仍建议部署端点保持「精简」提示词档（该 2.5B 模型实测精简档贴卡、完整档复读）。
+
+### 验证（1.0.31+32）
+
+- `flutter analyze`：基线 1 warning 不变；`flutter test -j 1`：295 通过，
+  `shell_status_bar_inset_test` 并发下偶发 `did not complete`（同 1.0.30 记录的既有 flake），单跑通过；
+- 出包：`--target-platform android-arm64` → **63,566,205 B（60.6MB）**，versionName `1.0.31` / versionCode `32`，
+  V2 签名 `CN=Tav`（证书 SHA-256 `560b2ac5…5fe117`，与线上一致可覆盖安装），SHA-256 `cd2ebb96…c7689f1e`，
+  APK 内 `*.gguf` = **0**，`native-code` 仅 `arm64-v8a`；
+- 线上：官网 APK 下载哈希与本地一致；`version.json` = 1.0.31+32；模型 HEAD 200 /
+  `Content-Length 2070225632` / `Accept-Ranges: bytes`，首尾 Range 请求均 206。
+
+### 真机复测点（待用户）
+
+1. 新建部署端点 → 「下载内置模型」：进度递增、中途取消后再次点击从断点继续、完成后提示校验并回填路径；
+2. 精简模式发消息：有回复、不复读设定、思维链区有思考内容而正文干净；
+3. 杀进程重进：已下载模型直接回填（不重复下载）；「删除」后再点下载可重新获取；
+4. 存储不足 / 断网：分别给中文提示，不残留半截 `.partial` 被误用。
 
 
 

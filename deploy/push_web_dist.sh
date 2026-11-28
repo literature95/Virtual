@@ -7,7 +7,9 @@ cd "$ROOT"
 tar --exclude=./app-release.apk -C dist -cf - . \
   | ssh -o BatchMode=yes -o StrictHostKeyChecking=no root@120.55.194.238 '
       set -e
-      find /var/www/virtual/dist -mindepth 1 -maxdepth 1 ! -name "app-release.apk" ! -name "app-release.apk.bak-*" -exec rm -rf {} +
+      # 清空重建 web 静态文件，但保留：线上 APK 与其备份、models/（内置模型
+      # 由 App 在线下载，勿被 web 发版误删）
+      find /var/www/virtual/dist -mindepth 1 -maxdepth 1 ! -name "app-release.apk" ! -name "app-release.apk.bak-*" ! -name "models" -exec rm -rf {} +
       tar -C /var/www/virtual/dist -xf -
       chmod -R a+rX /var/www/virtual/dist
       ls -la /var/www/virtual/dist | head -25

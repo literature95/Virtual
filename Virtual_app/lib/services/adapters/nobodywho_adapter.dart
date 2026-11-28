@@ -497,7 +497,7 @@ class NobodyWhoAdapter implements LLMAdapter, LocalContextAdapter {
           '（当前 ${endpoint.contextSize}）。';
     }
     if (low.contains('model_not_found') || low.contains('model not found')) {
-      return '未找到本地模型文件：请到端点设置重新选择/安装内置模型。';
+      return '未找到本地模型文件：请到端点设置重新下载内置模型或重新选择。';
     }
     if (low.contains('out of memory') ||
         low.contains('oom') ||

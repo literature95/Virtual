@@ -83,16 +83,29 @@ cd .. && bash deploy/deploy_apk.sh
 **备份轮转** → 原子替换 → 下载线上文件比对哈希。任一步失败即中止，不会留下半成品。
 
 - `--no-web`：只更新线上，跳过 Web 源同步。
+- `--no-verify-download`：大 APK 时代可选；跳过「全量下载回验」，改用 HEAD 长度 +
+  首尾 1MB 分段哈希（服务器端全量哈希校验仍保留）。
 - 环境变量 `VIRTUAL_KEEP_APK_BACKUPS`（默认 `1`）：保留最近几个备份，`0` 表示不留。
 
-> 🔴 **备份必须轮转**：单个 APK 约 49MB，每次部署留一份备份会快速累积占满磁盘。
-> 脚本已固化「只留最近 1 份」，请勿手动 `cp` 出无限制的备份。
+> 🔴 **备份必须轮转**：脚本已固化「只留最近 1 份」，请勿手动 `cp` 出无限制的备份。
 
 > 🔴 **验证要用哈希，不能用状态码**：站点是 SPA，nginx 对不存在的路径会
 > `try_files` 回退到 `index.html` 并返回 **200**。因此「URL 返回 200」**不能**证明
-> 文件存在（曾据此误判"备份没删掉"）。判据必须是下载内容与本地构建的 sha1 一致。
-> 注意 Git Bash 下不要用 `mktemp`/`-o` 临时文件路径（会被路径转换破坏），
-> 直接用管道 `curl ... | sha1sum`。
+> 文件存在（曾据此误判"备份没删掉"）。判据必须是下载内容与本地构建的哈希一致。
+
+## 三之三、部署内置模型文件（1.0.31+32 起）
+
+App 的「内置模型」不随 APK 分发，托管在服务器静态目录，App 端点页断点续传下载：
+
+- 位置：`/var/www/virtual/dist/models/MiniCPM5-2B-heretic-Q6_K.gguf`
+  （URL：`https://virtual.literature95.com/models/MiniCPM5-2B-heretic-Q6_K.gguf`）
+- 字节数与 SHA-256 必须与 App 内 `builtin_model_service.dart` 的
+  `kBuiltInModels` 条目一致（当前：2,070,225,632 B /
+  `1ff2bc117ee21dc4868f217021864bc603ca99b6bcf0cbd97e38f9e791f7ae4a`），
+  否则 App 会校验失败。换模型 = 上传新文件 + 改该条目 + 发版。
+- 上传后核对：`sha256sum` 与字节数；`curl -I` 确认 200 且
+  `Accept-Ranges: bytes`（断点续传需要）。
+- `push_web_dist.sh` 清空 dist 时**已保留 `models/` 目录**，勿去掉该排除条件。
 
 ## 四、配置并启动 nginx
 

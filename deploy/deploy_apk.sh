@@ -10,6 +10,9 @@
 # 用法（在仓库根目录执行）：
 #   bash deploy/deploy_apk.sh              # 同步三处 + 校验
 #   bash deploy/deploy_apk.sh --no-web     # 跳过第 2 步（只想更新线上时）
+#   bash deploy/deploy_apk.sh --no-verify-download
+#     # 大 APK（内置模型，2GB+）时跳过全量下载回验：改用 HEAD 长度 + 首尾 1MB
+#     # 分段哈希（服务器端全量哈希校验仍在第 2 步保留）
 #
 # 依赖：ssh 免密登录 root@120.55.194.238
 set -euo pipefail
@@ -47,7 +50,16 @@ else
 fi
 
 # ── 1. 同步到 Web 源 ──────────────────────────────────────────
-if [ "${1:-}" != "--no-web" ]; then
+NO_WEB=0
+VERIFY_DOWNLOAD=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-web) NO_WEB=1 ;;
+    --no-verify-download) VERIFY_DOWNLOAD=0 ;;
+    *) die "未知参数：$arg（支持 --no-web / --no-verify-download）" ;;
+  esac
+done
+if [ "$NO_WEB" -eq 0 ]; then
   info "同步到 Virtual_web/public/"
   cp "$LOCAL_APK" "$WEB_APK"
   ok "Web 源已同步"
@@ -95,7 +107,8 @@ ok "线上文件已替换"
 # 🔴 必须「先下载到文件再 sha256sum」，不可用管道 `curl ... | sha256sum`：
 #    实测该写法会因大流量经管道传输而丢字节（103MB 文件哈希随机不符），
 #    且与进度条无关（加 --no-progress-meter 仍错），是纯假警报来源。
-info "下载线上文件并比对哈希（约 103MB）"
+if [ "$VERIFY_DOWNLOAD" -eq 1 ]; then
+info "下载线上文件并比对哈希（${LOCAL_SIZE}B）"
 # 用 Git Bash 原生路径，规避 TMPDIR 被设为 Windows 路径（C:\Users\...）导致
 # `$TMPDIR/xxx` 拼成混合路径而失败；同时避免 -o 相对路径被路径转换破坏。
 TMP="/tmp/virtual-apk-verify.bin"
@@ -109,6 +122,31 @@ SERVED_SHA=$(sha256sum "$TMP" | awk '{print $1}' | tr -cd '0-9a-f')
 [ "$SERVED_SHA" = "$ACTUAL_SHA" ] \
   || die "线上提供的文件与本地构建不一致！\n  本地 $ACTUAL_SHA\n  线上 $SERVED_SHA"
 ok "线上校验通过：$SERVED_SHA"
+else
+# 大 APK（内置模型，2GB+）时全量下载回验代价过高：服务器端全量哈希已在第 2 步做过；
+# 这里改验「对外服务的同一文件」的 Content-Length 与首尾各 1MB 分段哈希，
+# nginx 直接静态服务同一文件，一致性足够强。
+info "轻量线上校验（HEAD 长度 + 首尾 1MB 分段哈希）"
+TMP="/tmp/virtual-apk-verify.bin"
+trap 'rm -f "$TMP"' EXIT
+SERVED_SIZE=$(curl -fsSI --noproxy '*' https://virtual.literature95.com/app-release.apk \
+  | awk 'tolower($1)=="content-length:"{gsub("\r","",$2); print $2}' | head -n 1)
+[ -n "$SERVED_SIZE" ] || die "HEAD 请求未返回 Content-Length"
+[ "$SERVED_SIZE" = "$LOCAL_SIZE" ] \
+  || die "Content-Length 不符：本地 ${LOCAL_SIZE}B，线上 ${SERVED_SIZE}B"
+curl -fsS --noproxy '*' -r 0-1048575 -o "$TMP" https://virtual.literature95.com/app-release.apk \
+  || die "分段下载失败（头部 1MB）"
+HEAD_SHA=$(sha256sum "$TMP" | awk '{print $1}')
+LOCAL_HEAD_SHA=$(head -c 1048576 "$LOCAL_APK" | sha256sum | awk '{print $1}')
+[ "$HEAD_SHA" = "$LOCAL_HEAD_SHA" ] || die "头部 1MB 分段哈希不符"
+TAIL_START=$((LOCAL_SIZE - 1048576))
+curl -fsS --noproxy '*' -r ${TAIL_START}- -o "$TMP" https://virtual.literature95.com/app-release.apk \
+  || die "分段下载失败（尾部 1MB）"
+TAIL_SHA=$(sha256sum "$TMP" | awk '{print $1}')
+LOCAL_TAIL_SHA=$(tail -c 1048576 "$LOCAL_APK" | sha256sum | awk '{print $1}')
+[ "$TAIL_SHA" = "$LOCAL_TAIL_SHA" ] || die "尾部 1MB 分段哈希不符"
+ok "轻量校验通过：长度 ${SERVED_SIZE}B，首尾 1MB 哈希一致"
+fi
 
 # ── 5. 汇总 ───────────────────────────────────────────────────
 printf '\n\033[32m=== 部署完成 ===\033[0m\n'

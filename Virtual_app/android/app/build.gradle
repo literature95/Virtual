@@ -69,6 +69,17 @@ android {
             minifyEnabled false
         }
     }
+
+    // 只保留 arm64-v8a：`--target-platform android-arm64` 只约束 Flutter 自身产物
+    // （libapp.so / libflutter.so），插件 AAR（如 nobodywho）仍会自带 x86_64 与
+    // armeabi-v7a 的原生库（各 ~30MB）。这里显式剔除，安装包从 ~108MB 减到 ~55MB；
+    // 模型不走 APK 分发（首次使用时联网下载到应用私有目录），不占包体积。
+    // x86_64 模拟器/罕见 32 位设备不再可装，与 1.0.17+18 的 arm64-only 策略一致。
+    packagingOptions {
+        jniLibs {
+            excludes += ['lib/x86_64/**', 'lib/armeabi-v7a/**']
+        }
+    }
 }
 
 flutter {
