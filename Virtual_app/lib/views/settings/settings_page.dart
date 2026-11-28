@@ -33,6 +33,7 @@ class SettingsPage extends StatelessWidget {
             : result.remote!.changes,
         downloadUrl:
             result.remote!.downloadUrl ?? AppUpdateService.fallbackDownloadUrl,
+        expectedSha256: result.remote!.apkSha256,
         mode: UpdateDialogMode.available,
       );
     } else {

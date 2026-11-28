@@ -886,6 +886,40 @@ Dingdust heretic → mradermacher 量化）在精简管线下角色扮演贴卡�
 3. 杀进程重进：已下载模型直接回填（不重复下载）；「删除」后再点下载可重新获取；
 4. 存储不足 / 断网：分别给中文提示，不残留半截 `.partial` 被误用。
 
+## 应用内直接更新（2026-11-28，1.0.32+33）
+
+### 背景
+
+原先更新弹窗的「立即下载」是调起系统浏览器打开 APK 链接（openExternalUrl），用户还需自行
+点通知栏安装；本版改为**应用内直接更新**：下载 → 校验 → 调起安装器全程在 App 内完成。
+
+### 改动清单
+
+| 文件 | 改动 |
+|---|---|
+| `lib/services/apk_update_installer.dart` | 新增：dio 下载更新包到 cache（`.part` → SHA-256 校验 → 原子改名）+ MethodChannel `virtual/app_update` 调起安装器 |
+| `android/.../MainActivity.kt` | 新增更新通道：`installApk`（未授权「安装未知应用」时先跳授权页，onResume 返回且已授权后自动继续）；FileProvider authorities `app.bitbear.virtual.update` |
+| `android/.../AndroidManifest.xml` + `res/xml/update_file_paths.xml` | 新增 androidx FileProvider（cache 路径）；`REQUEST_INSTALL_PACKAGES` 权限原本已有 |
+| `lib/views/common/app_dialogs.dart` | 新增 `runInAppUpdate` 主流程（进度弹窗：百分比/MB、取消、失败自动回退浏览器下载）；「立即下载」改走应用内流程 |
+| `lib/services/app_update_service.dart` | `RemoteAppInfo` 新增 `apkSha256`（version.json 可选字段）；下载后强校验 |
+| `update_checker.dart` / `settings_page.dart` | 弹窗传入远端 `apkSha256` |
+| `Virtual_web/public/version.json` | 新增 `apkSha256` 字段（官网 APK 哈希） |
+
+### 行为细节
+
+- 校验不匹配 / 下载失败：提示后自动回退系统浏览器下载（老路径保留）；用户取消则静默关闭；
+- `apkSha256` 缺省（旧 version.json 或 `/api/app-info` 来源）时跳过强校验，只做基本安装；
+- 授权流程：`canRequestPackageInstalls()` false → `ACTION_MANAGE_UNKNOWN_APP_SOURCES` →
+  返回 onResume 自动继续安装并回调 Dart 提示「已授权，正在打开安装程序…」。
+
+### 验证（1.0.32+33）
+
+- `flutter analyze`：仅既有 baseline 1 warning；`flutter test -j 1`：**296 全过**
+  （首次全量跑 `discover_character_feed_test` loading 偶发失败，单跑通过，同既有 flake 类）；
+- 出包：**63,582,165 B（60.6MB）**，versionName `1.0.32` / versionCode `33`，V2 签名 `CN=Tav`
+  与线上一致可覆盖安装，SHA-256 `4bb247ca…bdaee6`，无 gguf、native-code 仅 arm64-v8a；
+- 真机复测点：启动弹窗 → 应用内下载进度 → 授权页 → 返回自动安装；校验失败路径；取消路径。
+
 
 
 

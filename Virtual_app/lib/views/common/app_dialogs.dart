@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../services/apk_update_installer.dart';
 import '../../theme/tavo_brand.dart';
 
 /// 用系统浏览器/下载管理器打开链接。
@@ -239,6 +244,9 @@ Future<void> showUpdateDialog(
   List<String> changes = const [],
   String? currentVersion,
   String? downloadUrl,
+
+  /// 安装包 SHA-256（version.json 提供）；非空时应用内下载后强校验
+  String? expectedSha256,
   UpdateDialogMode mode = UpdateDialogMode.changelog,
 }) async {
   await showDialog<void>(
@@ -249,6 +257,7 @@ Future<void> showUpdateDialog(
       changes: changes,
       currentVersion: currentVersion,
       downloadUrl: downloadUrl,
+      expectedSha256: expectedSha256,
       mode: mode,
     ),
   );
@@ -259,6 +268,7 @@ class _UpdateDialog extends StatelessWidget {
   final List<String> changes;
   final String? currentVersion;
   final String? downloadUrl;
+  final String? expectedSha256;
   final UpdateDialogMode mode;
 
   const _UpdateDialog({
@@ -266,6 +276,7 @@ class _UpdateDialog extends StatelessWidget {
     this.changes = const [],
     this.currentVersion,
     this.downloadUrl,
+    this.expectedSha256,
     this.mode = UpdateDialogMode.changelog,
   });
 
@@ -423,15 +434,16 @@ class _UpdateDialog extends StatelessWidget {
                   Expanded(
                     child: FilledButton(
                       onPressed: () async {
-                        final messenger = ScaffoldMessenger.maybeOf(context);
                         final nav = Navigator.of(context, rootNavigator: true);
+                        // 抓 root navigator 的 context：本弹窗关闭后原 context 已失效
+                        final rootCtx = nav.context;
                         nav.pop();
-                        final ok = await openExternalUrl(url);
-                        if (!ok && messenger != null) {
-                          messenger.showSnackBar(
-                            SnackBar(content: Text('无法打开下载页：$url')),
-                          );
-                        }
+                        await runInAppUpdate(
+                          rootCtx,
+                          url: url,
+                          expectedSha256: expectedSha256,
+                          version: version,
+                        );
                       },
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF7F77DD),
@@ -449,6 +461,211 @@ class _UpdateDialog extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 应用内更新主流程：进度弹窗下载 → SHA-256 校验 → 调起系统安装器。
+///
+/// - 失败（网络/校验/调起安装器）：提示后自动回退系统浏览器下载（旧行为）；
+/// - 用户取消：静默关闭，不回退；
+/// - 「安装未知应用」未授权：原生侧自动打开授权页，授权返回后自动继续安装。
+Future<void> runInAppUpdate(
+  BuildContext context, {
+  required String url,
+  String? expectedSha256,
+  String? version,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final nav = Navigator.of(context, rootNavigator: true);
+  final progress = ValueNotifier<double>(0); // 0..1；<0 表示总大小未知
+  final stage = ValueNotifier<String>('准备下载…');
+  final bytes = ValueNotifier<String>('');
+  final canCancel = ValueNotifier<bool>(true);
+  final cancelToken = CancelToken();
+
+  ApkUpdateInstaller.onInstallResumed = () {
+    messenger?.showSnackBar(const SnackBar(
+      content: Text('已授权，正在打开安装程序…'),
+    ));
+  };
+  ApkUpdateInstaller.ensureChannelHandler();
+
+  unawaited(_UpdateProgressDialog.show(
+    context: context,
+    version: version,
+    progress: progress,
+    stage: stage,
+    bytes: bytes,
+    canCancel: canCancel,
+    onCancel: () => cancelToken.cancel('user'),
+  ));
+
+  try {
+    stage.value = '正在下载更新包…';
+    final path = await ApkUpdateInstaller.downloadApk(
+      url: url,
+      expectedSha256: expectedSha256,
+      cancelToken: cancelToken,
+      onProgress: (received, total) {
+        if (total > 0) {
+          progress.value = received / total;
+          bytes.value =
+              '${(received / 1048576).toStringAsFixed(1)} / ${(total / 1048576).toStringAsFixed(1)} MB';
+        } else {
+          progress.value = -1;
+          bytes.value = '${(received / 1048576).toStringAsFixed(1)} MB';
+        }
+      },
+    );
+    canCancel.value = false;
+    stage.value = '校验通过，正在打开安装程序…';
+    progress.value = 1;
+    final result = await ApkUpdateInstaller.install(path);
+    if (nav.canPop()) nav.pop();
+    if (result == 'needPermission') {
+      messenger?.showSnackBar(const SnackBar(
+        content: Text('请在打开的设置页允许「Virtual」安装应用，授权返回后会自动继续安装'),
+      ));
+    } else {
+      messenger?.showSnackBar(const SnackBar(
+        content: Text('安装程序已打开，请在系统确认页点「安装」'),
+      ));
+    }
+  } on DioException catch (e) {
+    if (nav.canPop()) nav.pop();
+    if (e.type == DioExceptionType.cancel) return; // 用户取消：静默
+    messenger?.showSnackBar(SnackBar(
+      content: Text('应用内下载失败（${e.message ?? '网络异常'}），已改用浏览器下载'),
+    ));
+    await openExternalUrl(url);
+  } catch (e) {
+    if (nav.canPop()) nav.pop();
+    messenger?.showSnackBar(SnackBar(
+      content: Text('应用内更新失败（$e），已改用浏览器下载'),
+    ));
+    await openExternalUrl(url);
+  } finally {
+    ApkUpdateInstaller.onInstallResumed = null;
+    // 等弹窗完成 unmount 再释放（同帧 dispose 会与 builder 卸载竞态）
+    unawaited(Future<void>.delayed(const Duration(seconds: 3), () {
+      progress.dispose();
+      stage.dispose();
+      bytes.dispose();
+      canCancel.dispose();
+    }));
+  }
+}
+
+/// 应用内更新进度弹窗：进度条 + 阶段文案 + 取消（校验/安装阶段不可取消）。
+class _UpdateProgressDialog extends StatelessWidget {
+  final String? version;
+  final ValueListenable<double> progress;
+  final ValueListenable<String> stage;
+  final ValueListenable<String> bytes;
+  final ValueListenable<bool> canCancel;
+  final VoidCallback onCancel;
+
+  const _UpdateProgressDialog({
+    required this.version,
+    required this.progress,
+    required this.stage,
+    required this.bytes,
+    required this.canCancel,
+    required this.onCancel,
+  });
+
+  static Future<void> show({
+    required BuildContext context,
+    required String? version,
+    required ValueListenable<double> progress,
+    required ValueListenable<String> stage,
+    required ValueListenable<String> bytes,
+    required ValueListenable<bool> canCancel,
+    required VoidCallback onCancel,
+  }) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _UpdateProgressDialog(
+        version: version,
+        progress: progress,
+        stage: stage,
+        bytes: bytes,
+        canCancel: canCancel,
+        onCancel: onCancel,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              version == null ? '正在更新 Virtual' : '正在更新 Virtual · v$version',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
+            const SizedBox(height: 14),
+            ValueListenableBuilder<String>(
+              valueListenable: stage,
+              builder: (_, s, __) => Text(
+                s,
+                style: TextStyle(fontSize: 13, color: Colors.grey[650]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            ValueListenableBuilder<double>(
+              valueListenable: progress,
+              builder: (_, v, __) => ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: v < 0 ? null : v.clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: Colors.grey[200],
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(Color(0xFF7F77DD)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ValueListenableBuilder<String>(
+              valueListenable: bytes,
+              builder: (_, b, __) => Text(
+                b.isEmpty ? ' ' : b,
+                style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: canCancel,
+                builder: (_, c, __) => TextButton(
+                  onPressed: c ? onCancel : null,
+                  child: Text(
+                    '取消',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: c ? Colors.grey[600] : Colors.grey[350],
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

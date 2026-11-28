@@ -23,18 +23,20 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 
 | 项 | 值 |
 |---|---|
-| **App 版本** | **1.0.31+32**（`Virtual_app/pubspec.yaml`；`Virtual_web/public/version.json` 与线上均已同步部署） |
-| **最新 Tag** | `v1.0.31`（提交 `eff871f`） |
-| **GitHub Release** | [Virtual v1.0.31](https://github.com/literature95/Virtual/releases/tag/v1.0.31)（自 v1.0.6 起对外发版，当前 Latest） |
-| **官网 APK** | https://virtual.literature95.com/app-release.apk（当前 1.0.31+32，与 GitHub Release 同一产物） |
-| **GitHub 资产** | `Virtual-1.0.31-arm64.apk`（63,566,205 B，SHA-256 `CD2EBB96…C7689F1E`，与官网 APK 一致） |
+| **App 版本** | **1.0.32+33**（`Virtual_app/pubspec.yaml`；`Virtual_web/public/version.json` 与线上均已同步部署） |
+| **最新 Tag** | `v1.0.32`（提交 `__TAGCOMMIT__`） |
+| **GitHub Release** | [Virtual v1.0.32](https://github.com/literature95/Virtual/releases/tag/v1.0.32)（自 v1.0.6 起对外发版，当前 Latest） |
+| **官网 APK** | https://virtual.literature95.com/app-release.apk（当前 1.0.32+33，与 GitHub Release 同一产物） |
+| **GitHub 资产** | `Virtual-1.0.32-arm64.apk`（63,582,165 B，SHA-256 `4BB247CA…BDAEE6`，与官网 APK 一致） |
 | **内置模型** | MiniCPM5-2B heretic Q6_K（2,070,225,632 B，SHA-256 `1FF2BC11…7AE4A`），不随 APK 分发，官网 `models/` 在线下载（断点续传） |
 | **PackageName** | `app.bitbear.virtual` |
 | **官网** | https://virtual.literature95.com |
 
 > 历史版本说明：GitHub Releases **从 v1.0.6 起建立**，只保证「当前 Latest」可安装（当前为 v1.0.31）。中间开发包（1.0.3～1.0.5）构建产物已覆盖，不再补挂；代码演进见 `main` 提交历史。回滚需求优先用服务器保留的最近 1 份 APK 备份（见故障排查）。
 >
-> 1.0.31+32 已于 2026-11-28 发布上线：官网 APK 与 GitHub Release（`Virtual-1.0.31-arm64.apk`）为同一产物，**63,566,205 B（60.6MB，仅 arm64-v8a，不含模型）**，sha256 `CD2EBB96…C7689F1E`，`versionName=1.0.31 / versionCode=32`；内置模型 MiniCPM5-2B heretic Q6_K 改为官网 `models/` 在线下载（详见 4.1）。上一版 1.0.30+31 为 108,036,733 B（sha256 `A2836882…ADBECC310`，服务器备份 `app-release.apk.bak-20261128084857`）。
+> 1.0.32+33 已于 2026-11-28 发布上线：**应用内直接更新**——发现新版本后更新弹窗内直接下载（进度/取消），SHA-256 校验后自动调起系统安装器，不再跳浏览器；首次需授权一次「安装未知应用」。官网 APK 与 GitHub Release（`Virtual-1.0.32-arm64.apk`）同一产物，**63,582,165 B（60.6MB，仅 arm64-v8a）**，sha256 `4BB247CA…BDAEE6`，`versionName=1.0.32 / versionCode=33`。
+>
+> 1.0.31+32 发布于 2026-11-28 早间：内置模型改为官网在线下载（详见 4.1），APK 63,566,205 B（sha256 `CD2EBB96…C7689F1E`）；上一版 1.0.30+31 为 108,036,733 B（sha256 `A2836882…ADBECC310`）。
 
 ### 发版流程（每次上线固定做）
 

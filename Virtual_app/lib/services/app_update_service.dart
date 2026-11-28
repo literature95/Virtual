@@ -7,11 +7,16 @@ class RemoteAppInfo {
   final List<String> changes;
   final String? notes;
 
+  /// 安装包 SHA-256（version.json 的 `apkSha256`，可选）。
+  /// 非空时应用内更新下载完成后强校验。
+  final String? apkSha256;
+
   const RemoteAppInfo({
     required this.version,
     this.downloadUrl,
     this.changes = const [],
     this.notes,
+    this.apkSha256,
   });
 }
 
@@ -62,6 +67,9 @@ class AppUpdateService {
                 : fallbackDownloadUrl,
         changes: _asStringList(data['changes'] ?? data['notes']),
         notes: data['notes']?.toString(),
+        apkSha256: data['apkSha256']?.toString().trim().isNotEmpty == true
+            ? data['apkSha256'].toString().trim()
+            : null,
       );
     } catch (_) {
       return null;

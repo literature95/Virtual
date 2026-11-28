@@ -30,6 +30,10 @@
 > `builtin_model_service.dart`（dio 断点续传 + SHA-256 校验）+ 服务器
 > `/var/www/virtual/dist/models/` 托管；内置模型为 MiniCPM5-2B heretic
 > （Q6_K，约 1.93GB，Apache-2.0）。
+>
+> 【2026-11-28 更新】1.0.32+33 新增应用内直接更新：`apk_update_installer.dart`
+> （dio 下载 + SHA-256 强校验 + `virtual/app_update` 通道调起安装器），
+> version.json 新增 `apkSha256` 字段，失败自动回退浏览器下载。
 
 ## 当时列出的真机复测点（已无对象，仅存档）
 

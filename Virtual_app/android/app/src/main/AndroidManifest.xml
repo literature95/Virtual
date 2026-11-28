@@ -187,6 +187,17 @@
                 android:resource="@xml/filepaths" />
         </provider>
 
+        <!-- FileProvider: 应用内更新安装包（MainActivity 的 virtual/app_update 通道） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="app.bitbear.virtual.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_file_paths" />
+        </provider>
+
         <!-- Sentry -->
         <provider
             android:name="io.sentry.android.core.SentryPerformanceProvider"

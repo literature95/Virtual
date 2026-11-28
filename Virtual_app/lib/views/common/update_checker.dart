@@ -68,6 +68,7 @@ class _UpdateCheckerState extends State<UpdateChecker> {
               ]
             : remote.changes,
         downloadUrl: remote.downloadUrl ?? AppUpdateService.fallbackDownloadUrl,
+        expectedSha256: remote.apkSha256,
         mode: UpdateDialogMode.available,
       );
       // 记录「见过该远端版本」仅用于升级日志；**不阻止**下次启动再校验/再提示

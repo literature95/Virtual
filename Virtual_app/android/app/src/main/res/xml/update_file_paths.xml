@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用内更新安装包：getTemporaryDirectory()（app cache 目录）。
+     原生通道在 MainActivity.kt，authorities = app.bitbear.virtual.update。 -->
+<paths>
+    <cache-path
+        name="update_cache"
+        path="." />
+    <external-cache-path
+        name="update_external_cache"
+        path="." />
+</paths>
