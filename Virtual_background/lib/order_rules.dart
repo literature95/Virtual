@@ -48,6 +48,9 @@ enum OrderAction {
 
   /// 取消：待接单 → 已取消（买家）
   cancel,
+
+  /// 要求修改：已交付 → 进行中（买家；冻结款不动，同一创作者继续做）
+  revise,
 }
 
 /// 一次流转或一次改预算引起的金币变动（正数增加、负数减少，单位：金币）
@@ -96,7 +99,10 @@ class OrderRules {
       OrderAction.cancel: OrderStatus.cancelled,
     },
     OrderStatus.processing: {OrderAction.deliver: OrderStatus.delivered},
-    OrderStatus.delivered: {OrderAction.complete: OrderStatus.completed},
+    OrderStatus.delivered: {
+      OrderAction.complete: OrderStatus.completed,
+      OrderAction.revise: OrderStatus.processing,
+    },
   };
 
   /// 目标 `status` 对应的动作；不是合法的目标状态（含 pending 与未知值）返回 null
@@ -115,7 +121,7 @@ class OrderRules {
   /// 动作的执行者校验：
   /// - accept：任意已登录用户，但不能是买家本人（此时 creator_id 尚为空）；
   /// - deliver：该订单的创作者；
-  /// - complete / cancel：买家。
+  /// - complete / cancel / revise：买家。
   static bool canActor(
     OrderAction action, {
     required String userId,
@@ -124,12 +130,15 @@ class OrderRules {
   }) => switch (action) {
     OrderAction.accept => userId != buyerId,
     OrderAction.deliver => creatorId != null && userId == creatorId,
-    OrderAction.complete || OrderAction.cancel => userId == buyerId,
+    OrderAction.complete ||
+    OrderAction.cancel ||
+    OrderAction.revise => userId == buyerId,
   };
 
   /// 流转伴随的资金变动：
   /// - 取消（待接单 → 已取消）：冻结款退回买家可用余额；
   /// - 确认完成（已交付 → 已完成）：冻结款划给创作者；
+  /// - 要求修改（已交付 → 进行中）：**不动钱**（冻结继续保持，同一创作者重做）；
   /// - 其余流转不动钱（发委托 / 改预算的冻结见 [movementForBudgetChange]）。
   static CoinMovement movementFor(String from, OrderAction action, int budget) {
     if (from == OrderStatus.pending && action == OrderAction.cancel) {

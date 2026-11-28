@@ -11,9 +11,11 @@ import 'package:virtual_background/path_param.dart';
 ///        ① 流转状态 {"status": "processing"|"delivered"|"completed"|"cancelled"}
 ///           processing = 接单（任意已登录用户，但不能是买家本人）
 ///           delivered  = 交付（接单的创作者）
-///           completed  = 确认完成（买家；冻结款划给创作者）
+///           completed  = 确认完成 / 验收通过（买家；冻结款划给创作者）
 ///           cancelled  = 取消（买家；仅待接单，冻结款退回）
-///        ② 修改需求 {"title"?, "description"?, "targetModel"?, "isR18"?, "budget"?}
+///        ② 显式动作 {"action": "accept"|"deliver"|"complete"|"cancel"|"revise"}
+///           revise = 要求修改（买家；已交付 → 进行中，冻结款不动，同一创作者重做）
+///        ③ 修改需求 {"title"?, "description"?, "targetModel"?, "isR18"?, "budget"?}
 ///           仅买家、仅待接单；预算调高需补冻结（可用余额不足返回 402），调低退回差额。
 /// DELETE /api/orders/:id — 需登录，仅买家；待接单的订单删除前退回托管款，
 ///        已取消的订单款已退回、可直接删，其余状态返回 409。
@@ -58,14 +60,24 @@ Future<Response> _onUpdate(RequestContext context, String orderId) async {
 
   final present = _contentKeys.where(body.containsKey).toList();
   final wantsTransition = body.containsKey('status');
-  if (wantsTransition && present.isNotEmpty) {
+  final wantsAction = body.containsKey('action');
+  if ((wantsTransition || wantsAction) && present.isNotEmpty) {
     return Response.json(
       statusCode: 400,
-      body: {'error': 'status 不能与需求字段同时修改，请分两次请求'},
+      body: {'error': 'status / action 不能与需求字段同时修改，请分两次请求'},
+    );
+  }
+  if (wantsTransition && wantsAction) {
+    return Response.json(
+      statusCode: 400,
+      body: {'error': 'status 与 action 只能二选一'},
     );
   }
 
   try {
+    if (wantsAction) {
+      return await _transitionByAction(body, orderId, userId);
+    }
     if (wantsTransition) {
       return await _transition(body, orderId, userId);
     }
@@ -139,6 +151,44 @@ Future<Response> _onUpdate(RequestContext context, String orderId) async {
         orderId: orderId,
         userId: userId,
         patch: patch,
+      ),
+    );
+  } on OrderError catch (e) {
+    return orderErrorResponse(e);
+  } catch (e) {
+    return Response.json(statusCode: 500, body: {'error': e.toString()});
+  }
+}
+
+Future<Response> _transitionByAction(
+  Map<dynamic, dynamic> body,
+  String orderId,
+  String userId,
+) async {
+  final name = body['action']?.toString().trim().toLowerCase();
+  final action = switch (name) {
+    'accept' => OrderAction.accept,
+    'deliver' => OrderAction.deliver,
+    'complete' => OrderAction.complete,
+    'cancel' => OrderAction.cancel,
+    'revise' => OrderAction.revise,
+    _ => null,
+  };
+  if (action == null) {
+    return Response.json(
+      statusCode: 400,
+      body: {
+        'error': 'action 取值无效',
+        'allowed': ['accept', 'deliver', 'complete', 'cancel', 'revise'],
+      },
+    );
+  }
+  try {
+    return Response.json(
+      body: await OrderService.instance.transition(
+        orderId: orderId,
+        action: action,
+        userId: userId,
       ),
     );
   } on OrderError catch (e) {

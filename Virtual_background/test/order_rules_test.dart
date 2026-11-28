@@ -27,6 +27,10 @@ void main() {
         OrderRules.transition(OrderStatus.pending, OrderAction.cancel),
         OrderStatus.cancelled,
       );
+      expect(
+        OrderRules.transition(OrderStatus.delivered, OrderAction.revise),
+        OrderStatus.processing,
+      );
     });
 
     test('跳步流转不允许', () {
@@ -152,8 +156,12 @@ void main() {
       );
     });
 
-    test('确认完成 / 取消：只有买家', () {
-      for (final action in [OrderAction.complete, OrderAction.cancel]) {
+    test('确认完成 / 取消 / 要求修改：只有买家', () {
+      for (final action in [
+        OrderAction.complete,
+        OrderAction.cancel,
+        OrderAction.revise,
+      ]) {
         expect(
           OrderRules.canActor(
             action,
@@ -201,7 +209,7 @@ void main() {
       expect(m.creatorIncome, 300);
     });
 
-    test('接单 / 交付不动钱', () {
+    test('接单 / 交付 / 要求修改不动钱', () {
       expect(
         OrderRules.movementFor(
           OrderStatus.pending,
@@ -214,6 +222,14 @@ void main() {
         OrderRules.movementFor(
           OrderStatus.processing,
           OrderAction.deliver,
+          300,
+        ).isEmpty,
+        isTrue,
+      );
+      expect(
+        OrderRules.movementFor(
+          OrderStatus.delivered,
+          OrderAction.revise,
           300,
         ).isEmpty,
         isTrue,

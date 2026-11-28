@@ -249,4 +249,11 @@ export const api = {
       data: { status },
       auth: true,
     }),
+  // 显式动作：要求修改 {action:'revise'}（已交付 → 进行中，冻结款不动）
+  orderAction: (id, action) =>
+    requestJson(`/api/orders/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      data: { action },
+      auth: true,
+    }),
 };

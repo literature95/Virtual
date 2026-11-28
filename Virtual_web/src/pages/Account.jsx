@@ -54,6 +54,20 @@ function MenuIcon({ name }) {
         <path d="M17 7V5.5A1.5 1.5 0 0 0 15.5 4H5" />
       </>
     ),
+    order: (
+      <>
+        <path d="M9 3h6v3H9z" />
+        <path d="M9 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2" />
+        <path d="M9 12h6M9 16h4" />
+      </>
+    ),
+    briefcase: (
+      <>
+        <rect x="2.5" y="7" width="19" height="13" rx="2" />
+        <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        <path d="M2.5 12h19" />
+      </>
+    ),
   };
   return (
     <svg
@@ -481,8 +495,333 @@ function WalletPanel() {
       </div>
       {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
       <p className="wallet-note mono">
-        发布委托会把预算从可用转入托管冻结，创作者交付、你确认完成后才划给创作者；取消 / 删除待接单会退回。
+        发布委托会把预算从可用转入托管冻结，创作者交付、你确认完成后才划给创作者；要求修改会把订单退回进行中（冻结款不动）。
       </p>
+    </section>
+  );
+}
+
+/** 订单状态文案与时间 */
+const ORDER_STATUS = {
+  pending: '待接单',
+  processing: '进行中',
+  delivered: '已交付',
+  completed: '已完成',
+  cancelled: '已取消',
+};
+
+function timeAgo(iso) {
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return '刚刚';
+  if (min < 60) return `${min} 分钟前`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} 小时前`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d} 天前`;
+  return new Date(iso).toLocaleDateString('zh-CN');
+}
+
+/** 订单卡片主体（我的委托 / 我的接单共用） */
+function OrderCard({ o, role, busy, onAction, children }) {
+  const other = role === 'buyer' ? o.creator : o.buyer;
+  const otherLabel = role === 'buyer' ? '创作者' : '买家';
+  return (
+    <article className="acct-order">
+      <header className="acct-order-top">
+        <span className={`order-badge st-${o.status}`}>
+          {ORDER_STATUS[o.status] ?? o.status}
+        </span>
+        {o.isR18 && <span className="order-badge r18">R18</span>}
+        <span className="acct-order-time mono">{timeAgo(o.createdAt)}</span>
+      </header>
+      <h3 className="acct-order-title">{o.title}</h3>
+      {o.description && <p className="acct-order-desc">{o.description}</p>}
+      <footer className="acct-order-meta mono">
+        <span>预算 {o.budget} 虚拟币</span>
+        {o.targetModel && <span>模型 {o.targetModel}</span>}
+        <span>
+          {otherLabel} {other ? other.name : '—'}
+        </span>
+      </footer>
+      {(children || onAction) && (
+        <div className="acct-order-actions">{children}</div>
+      )}
+    </article>
+  );
+}
+
+/** 我的委托（买家视角）：自己发布的单子 + 验收 / 要求修改 / 取消 */
+function MyOrdersPanel() {
+  const { refresh } = useAuth();
+  const [list, setList] = useState(null);
+  const [error, setError] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [msg, setMsg] = useState(null);
+
+  const load = () => {
+    setError(null);
+    api
+      .orders({ mine: 'buyer', limit: 100 })
+      .then((d) => setList(Array.isArray(d?.items) ? d.items : []))
+      .catch((e) => setError(e.message));
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const act = async (o, patch, okText) => {
+    if (busyId) return;
+    setBusyId(o.id);
+    setMsg(null);
+    try {
+      if (patch.action) {
+        await api.orderAction(o.id, patch.action);
+      } else {
+        await api.transitionOrder(o.id, patch.status);
+      }
+      await refresh();
+      setMsg({ type: 'ok', text: okText });
+      load();
+    } catch (err) {
+      setMsg({ type: 'err', text: err.message || '操作失败' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section className="acct-panel">
+      <h2>我的委托</h2>
+      <p className="acct-panel-sub">
+        我发布的委托（买家视角）；创作者交付后在这里验收，验收通过冻结款划给创作者
+      </p>
+      {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
+      {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
+      {!error && list === null && <div className="loading mono">加载中…</div>}
+      {!error && list && list.length === 0 && (
+        <div className="char-empty mono">
+          还没有发过委托 · 顶栏「发布委托」即可发一个
+        </div>
+      )}
+      {!error && list && list.length > 0 && (
+        <div className="acct-orders">
+          {list.map((o) => (
+            <OrderCard key={o.id} o={o} role="buyer" busy={busyId === o.id}>
+              {o.status === 'pending' && (
+                <button
+                  type="button"
+                  className="order-mini-btn ghost"
+                  disabled={busyId === o.id}
+                  onClick={() => act(o, { status: 'cancelled' }, '已取消，托管款已退回')}
+                >
+                  取消委托
+                </button>
+              )}
+              {o.status === 'processing' && (
+                <span className="order-hint mono">进行中 · 等待创作者交付</span>
+              )}
+              {o.status === 'delivered' && (
+                <>
+                  <button
+                    type="button"
+                    className="order-mini-btn primary"
+                    disabled={busyId === o.id}
+                    onClick={() => act(o, { status: 'completed' }, '验收通过，冻结款已划给创作者')}
+                  >
+                    验收通过
+                  </button>
+                  <button
+                    type="button"
+                    className="order-mini-btn ghost"
+                    disabled={busyId === o.id}
+                    onClick={() => act(o, { action: 'revise' }, '已退回进行中，等待创作者修改')}
+                  >
+                    要求修改
+                  </button>
+                </>
+              )}
+              {o.status === 'completed' && (
+                <span className="order-hint mono">已完成 · 预算已划给创作者</span>
+              )}
+              {o.status === 'cancelled' && (
+                <span className="order-hint mono">已取消 · 托管款已退回</span>
+              )}
+            </OrderCard>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** 我的接单（创作者视角）：可接单 + 进行中提交交付 */
+function MyJobsPanel() {
+  const { user, refresh } = useAuth();
+  const [scope, setScope] = useState('open'); // open | active
+  const [openList, setOpenList] = useState(null);
+  const [mineList, setMineList] = useState(null);
+  const [error, setError] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [msg, setMsg] = useState(null);
+
+  const load = () => {
+    setError(null);
+    api
+      .orders({ status: 'pending', limit: 100 })
+      .then((d) => {
+        const items = Array.isArray(d?.items) ? d.items : [];
+        setOpenList(items.filter((o) => o.buyer?.id !== user?.id));
+      })
+      .catch((e) => setError(e.message));
+    api
+      .orders({ mine: 'creator', limit: 100 })
+      .then((d) => setMineList(Array.isArray(d?.items) ? d.items : []))
+      .catch(() => setMineList([]));
+  };
+
+  useEffect(() => {
+    if (user) load();
+  }, [user?.id]);
+
+  const act = async (o, patch, okText) => {
+    if (busyId) return;
+    setBusyId(o.id);
+    setMsg(null);
+    try {
+      if (patch.action) {
+        await api.orderAction(o.id, patch.action);
+      } else {
+        await api.transitionOrder(o.id, patch.status);
+      }
+      await refresh();
+      setMsg({ type: 'ok', text: okText });
+      load();
+    } catch (err) {
+      setMsg({ type: 'err', text: err.message || '操作失败' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const active = (mineList ?? []).filter((o) =>
+    ['processing', 'delivered'].includes(o.status),
+  );
+  const done = (mineList ?? []).filter((o) =>
+    ['completed', 'cancelled'].includes(o.status),
+  );
+
+  return (
+    <section className="acct-panel">
+      <h2>我的接单</h2>
+      <p className="acct-panel-sub">
+        创作者视角：接别人的 pending 单，交付后等买家验收；要求修改会退回进行中
+      </p>
+      {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
+      {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
+
+      <div className="seg order-grade-seg" role="tablist" aria-label="接单视角">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={scope === 'open'}
+          className={scope === 'open' ? 'active' : ''}
+          onClick={() => setScope('open')}
+        >
+          可接单 {openList ? openList.length : ''}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={scope === 'active'}
+          className={scope === 'active' ? 'active' : ''}
+          onClick={() => setScope('active')}
+        >
+          进行中 / 已交付 {active.length || ''}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={scope === 'done'}
+          className={scope === 'done' ? 'active' : ''}
+          onClick={() => setScope('done')}
+        >
+          历史 {done.length || ''}
+        </button>
+      </div>
+
+      {scope === 'open' && (
+        <>
+          {openList === null && !error && <div className="loading mono">加载中…</div>}
+          {openList && openList.length === 0 && (
+            <div className="char-empty mono">暂时没有可接的委托 · 去广场看看</div>
+          )}
+          {openList && openList.length > 0 && (
+            <div className="acct-orders">
+              {openList.map((o) => (
+                <OrderCard key={o.id} o={o} role="creator" busy={busyId === o.id}>
+                  <button
+                    type="button"
+                    className="order-mini-btn primary"
+                    disabled={busyId === o.id}
+                    onClick={() => act(o, { status: 'processing' }, '接单成功，开始干活吧')}
+                  >
+                    接单
+                  </button>
+                </OrderCard>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {scope === 'active' && (
+        <>
+          {mineList === null && !error && <div className="loading mono">加载中…</div>}
+          {mineList !== null && active.length === 0 && (
+            <div className="char-empty mono">还没有进行中的单子 · 去「可接单」接一个</div>
+          )}
+          {active.length > 0 && (
+            <div className="acct-orders">
+              {active.map((o) => (
+                <OrderCard key={o.id} o={o} role="creator" busy={busyId === o.id}>
+                  {o.status === 'processing' && (
+                    <button
+                      type="button"
+                      className="order-mini-btn primary"
+                      disabled={busyId === o.id}
+                      onClick={() => act(o, { status: 'delivered' }, '已提交交付，等买家验收')}
+                    >
+                      提交交付
+                    </button>
+                  )}
+                  {o.status === 'delivered' && (
+                    <span className="order-hint mono">已交付 · 等买家验收（可能被要求修改）</span>
+                  )}
+                </OrderCard>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {scope === 'done' && (
+        <>
+          {mineList === null && !error && <div className="loading mono">加载中…</div>}
+          {mineList !== null && done.length === 0 && (
+            <div className="char-empty mono">还没有已完成 / 已取消的接单</div>
+          )}
+          {done.length > 0 && (
+            <div className="acct-orders">
+              {done.map((o) => (
+                <OrderCard key={o.id} o={o} role="creator" />
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }
@@ -490,6 +829,8 @@ function WalletPanel() {
 const MENU = [
   { key: 'home', label: '我的主页', icon: 'home' },
   { key: 'wallet', label: '我的钱包', icon: 'wallet' },
+  { key: 'orders', label: '我的委托', icon: 'order' },
+  { key: 'jobs', label: '我的接单', icon: 'briefcase' },
   { key: 'cards', label: '我的角色卡', icon: 'card' },
   { key: 'follows', label: '我的关注', icon: 'follow' },
   { key: 'favorites', label: '我的收藏', icon: 'star' },
@@ -499,7 +840,7 @@ const MENU = [
   { key: 'settings', label: '账号设置', icon: 'gear' },
 ];
 
-/** 个人中心：左侧信息卡 + 菜单（8 项），右侧内容区；?tab= 直达（顶栏「账号设置」用） */
+/** 个人中心：左侧信息卡 + 常驻余额 + 菜单，右侧内容区；?tab= 直达（顶栏「账号设置」用） */
 export default function Account() {
   const { user, ready, logout } = useAuth();
   const { openAuth } = useAuthDialog();
@@ -553,12 +894,20 @@ export default function Account() {
           <div className="acct-idmeta">
             <div className="acct-nick">{name}</div>
             <div className="acct-handle mono">{user.email}</div>
-            <div className="acct-coin mono">
-              虚拟币 {user.coinBalance ?? 0}
-              {(user.coinFrozen ?? 0) > 0 ? ` · 冻结 ${user.coinFrozen}` : ''}
-            </div>
           </div>
         </div>
+
+        {/* 当前余额：侧栏常驻，点按进钱包 */}
+        <Link to="/account?tab=wallet" className="acct-balance" title="进入我的钱包">
+          <span className="acct-balance-label">当前余额</span>
+          <span className="acct-balance-num mono">{user.coinBalance ?? 0}</span>
+          <span className="acct-balance-unit">虚拟币</span>
+          {(user.coinFrozen ?? 0) > 0 ? (
+            <span className="acct-balance-frozen mono">冻结 {user.coinFrozen}</span>
+          ) : (
+            <span className="acct-balance-frozen mono">无冻结</span>
+          )}
+        </Link>
         {user.bio && <p className="acct-bio">{user.bio}</p>}
 
         <nav className="acct-menu" aria-label="个人中心菜单">
@@ -584,6 +933,8 @@ export default function Account() {
       <main className="acct-main">
         {tab === 'home' && <HomePanel me={user} />}
         {tab === 'wallet' && <WalletPanel />}
+        {tab === 'orders' && <MyOrdersPanel />}
+        {tab === 'jobs' && <MyJobsPanel />}
         {tab === 'cards' && <CardsPanel />}
         {tab === 'follows' && <FollowsPanel />}
         {tab === 'favorites' && (

@@ -258,7 +258,9 @@ RETURNING id
       final actorClause = switch (action) {
         OrderAction.accept => 'buyer_id <> @actor::uuid',
         OrderAction.deliver => 'creator_id = @actor::uuid',
-        OrderAction.complete || OrderAction.cancel => 'buyer_id = @actor::uuid',
+        OrderAction.complete ||
+        OrderAction.cancel ||
+        OrderAction.revise => 'buyer_id = @actor::uuid',
       };
       final changed = await tx.execute(
         Sql.named('''
@@ -490,5 +492,6 @@ UPDATE orders SET ${sets.join(', ')}, updated_at = NOW()
         OrderAction.deliver => '只有接单的创作者可以交付',
         OrderAction.complete => '只有买家可以确认完成',
         OrderAction.cancel => '只有买家可以取消委托',
+        OrderAction.revise => '只有买家可以要求修改',
       };
 }
