@@ -51,7 +51,7 @@ function OrderComposer({ open, onClose }) {
     if (busy) return;
     const value = parseInt(budget, 10);
     if (!Number.isInteger(value) || value <= 0) {
-      setMsg({ type: 'err', text: '预算需为正整数金币' });
+      setMsg({ type: 'err', text: '预算需为正整数虚拟币' });
       return;
     }
     setBusy(true);
@@ -66,9 +66,9 @@ function OrderComposer({ open, onClose }) {
       });
       setMsg({
         type: 'ok',
-        text: `委托已发布（${r.order?.id ?? ''}），预算 ${value} 金币已转入托管冻结`,
+        text: `委托已发布（${r.order?.id ?? ''}），预算 ${value} 虚拟币已转入托管冻结`,
       });
-      await refresh(); // 刷新登录态里的金币余额
+      await refresh(); // 刷新登录态里的虚拟币余额
       // 广场页可能已经打开（同路由导航不会重挂载），广播事件让它重新拉列表
       window.dispatchEvent(new CustomEvent('virtual:orders-changed'));
       setTimeout(() => {
@@ -81,7 +81,8 @@ function OrderComposer({ open, onClose }) {
         const need = err.payload?.required ?? value;
         setMsg({
           type: 'err',
-          text: `金币余额不足：当前可用 ${cur}，本次需 ${need}。请先充值（充值通道开发中，敬请期待）。`,
+          needRecharge: true,
+          text: `虚拟币余额不足：当前可用 ${cur}，本次需 ${need}。请先到「我的钱包」充值。`,
         });
       } else {
         setMsg({ type: 'err', text: err.message || '发布失败，请稍后重试' });
@@ -140,7 +141,7 @@ function OrderComposer({ open, onClose }) {
               step="1"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
-              placeholder={`可用 ${user.coinBalance ?? 0} 金币`}
+              placeholder={`可用 ${user.coinBalance ?? 0} 虚拟币`}
               required
             />
           </label>
@@ -180,11 +181,33 @@ function OrderComposer({ open, onClose }) {
           </div>
 
           {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
+          {msg?.needRecharge && (
+            <button
+              type="button"
+              className="auth-btn wallet-go"
+              onClick={() => {
+                onClose();
+                nav('/account?tab=wallet');
+              }}
+            >
+              去充值
+            </button>
+          )}
           <button type="submit" className="auth-btn" disabled={busy}>
-            {busy ? '发布中…' : `发布委托 · 冻结 ${budget && parseInt(budget, 10) > 0 ? parseInt(budget, 10) : '—'} 金币`}
+            {busy ? '发布中…' : `发布委托 · 冻结 ${budget && parseInt(budget, 10) > 0 ? parseInt(budget, 10) : '—'} 虚拟币`}
           </button>
           <p className="order-wallet mono">
-            我的金币：可用 {user.coinBalance ?? 0} · 托管冻结 {user.coinFrozen ?? 0}
+            我的虚拟币：可用 {user.coinBalance ?? 0} · 托管冻结 {user.coinFrozen ?? 0}
+            <button
+              type="button"
+              className="wallet-link"
+              onClick={() => {
+                onClose();
+                nav('/account?tab=wallet');
+              }}
+            >
+              充值
+            </button>
           </p>
         </form>
       </div>

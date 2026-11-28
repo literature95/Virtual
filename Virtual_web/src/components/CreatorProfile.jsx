@@ -156,6 +156,12 @@ export default function CreatorProfile({ id, embedded = false }) {
                 <div className="profile-meta mono">
                   虚拟号：{(data.id || '').slice(0, 8)}
                 </div>
+                {isMe && data.coinBalance != null && (
+                  <div className="profile-meta mono profile-coin">
+                    虚拟币：{data.coinBalance}
+                    {(data.coinFrozen ?? 0) > 0 ? ` · 冻结 ${data.coinFrozen}` : ''}
+                  </div>
+                )}
                 {data.bio && <p className="profile-bio">{data.bio}</p>}
               </div>
 

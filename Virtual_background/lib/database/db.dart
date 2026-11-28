@@ -186,11 +186,12 @@ class AppDatabase {
     await conn.execute('''
       ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT
     ''');
-    // --- 交易底座：用户金币余额（可用 / 托管冻结）---
-    // coin_balance 可花余额，注册默认赠送 1000；coin_frozen 是发委托时从可用划入的托管冻结。
-    // 两列都带 DEFAULT：新用户走默认值，老用户由 ADD COLUMN 的默认值一次性补齐（同样赠 1000）。
+    // --- 交易底座：用户虚拟币余额（可用 / 托管冻结）---
+    // coin_balance 可花余额，注册自动赠送 100（与「虚拟号」同级的用户自带属性）；
+    // coin_frozen 是发委托时从可用划入的托管冻结。
+    // 两列都带 DEFAULT：新用户走默认值，老用户由 ADD COLUMN 的默认值一次性补齐（同样赠 100）。
     await conn.execute('''
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS coin_balance INTEGER NOT NULL DEFAULT 1000
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS coin_balance INTEGER NOT NULL DEFAULT 100
     ''');
     await conn.execute('''
       ALTER TABLE users ADD COLUMN IF NOT EXISTS coin_frozen INTEGER NOT NULL DEFAULT 0

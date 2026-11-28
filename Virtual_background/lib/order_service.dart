@@ -120,7 +120,7 @@ RETURNING coin_balance, coin_frozen
         final current = await _walletRow(tx, buyerId);
         throw OrderError(
           402,
-          '金币余额不足，无法发布委托',
+          '虚拟币余额不足，无法发布委托',
           code: 'INSUFFICIENT_BALANCE',
           extra: {'coinBalance': current['coin_balance'], 'required': budget},
         );
@@ -371,7 +371,7 @@ RETURNING coin_balance
           final wallet = await _walletRow(tx, buyerId);
           throw OrderError(
             402,
-            '金币余额不足，无法上调预算',
+            '虚拟币余额不足，无法上调预算',
             code: 'INSUFFICIENT_BALANCE',
             extra: {'coinBalance': wallet['coin_balance'], 'required': delta},
           );

@@ -380,7 +380,7 @@ export default function Orders() {
                     onClick={() => (user ? accept() : openAuth('login'))}
                     disabled={acceptBusy}
                   >
-                    {acceptBusy ? '接单中…' : `接单 · 托管预算 ${selected.budget} 金币`}
+                    {acceptBusy ? '接单中…' : `接单 · 托管预算 ${selected.budget} 虚拟币`}
                   </button>
                   <p className="order-foot-hint mono">
                     接单后进入「进行中」，交付并经买家确认后预算划入你的余额

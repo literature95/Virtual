@@ -127,7 +127,7 @@ Future<Response> _onUpdate(RequestContext context, String orderId) async {
             return Response.json(
               statusCode: 400,
               body: {
-                'error': '预算需为 1 ~ ${OrderRules.maxBudget} 的整数金币',
+                'error': '预算需为 1 ~ ${OrderRules.maxBudget} 的整数虚拟币',
               },
             );
           }

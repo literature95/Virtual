@@ -158,13 +158,13 @@ Future<Response> _onCreate(RequestContext context) async {
   }
   // 内容分级：SFW / R18，缺省 SFW
   final isR18 = body['isR18'] == true;
-  // 预算必须是正整数金币（接受 "300" 这类整数字符串）
+  // 预算必须是正整数虚拟币（接受 "300" 这类整数字符串）
   final budget = OrderRules.parseBudget(body['budget']);
   if (budget == null) {
     return Response.json(
       statusCode: 400,
       body: {
-        'error': '预算需为 1 ~ ${OrderRules.maxBudget} 的整数金币',
+        'error': '预算需为 1 ~ ${OrderRules.maxBudget} 的整数虚拟币',
       },
     );
   }

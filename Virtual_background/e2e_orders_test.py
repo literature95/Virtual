@@ -85,8 +85,8 @@ tokA, idA, userA = register("buyer_a")
 tokB, idB, _ = register("creator_b")
 tokC, idC, _ = register("creator_c")
 check("注册返回 token + id", bool(tokA and idA and tokB and idB and tokC and idC))
-check("新用户默认赠送 1000 金币、冻结 0",
-      userA.get("coinBalance") == 1000 and userA.get("coinFrozen") == 0,
+check("新用户自动赠送 100 虚拟币、冻结 0",
+      userA.get("coinBalance") == 100 and userA.get("coinFrozen") == 0,
       f"balance={userA.get('coinBalance')} frozen={userA.get('coinFrozen')}")
 
 # ── 发委托：鉴权与入参 ─────────────────────────────────────────
@@ -103,12 +103,12 @@ s, r = req("POST", "/api/orders", tokA,
            {"title": "太贵的委托", "budget": 2000})
 check("余额不足 → 402 + INSUFFICIENT_BALANCE", s == 402 and (r or {}).get("code") == "INSUFFICIENT_BALANCE",
       f"status={s} body={r}")
-check("余额不足时不产生任何扣款", is_wallet(tokA, 1000, 0), f"wallet={wallet(tokA)}")
+check("余额不足时不产生任何扣款", is_wallet(tokA, 100, 0), f"wallet={wallet(tokA)}")
 
 # ── 发委托：成功，余额划入冻结 ─────────────────────────────────
 s, r = req("POST", "/api/orders", tokA,
            {"title": "写一首关于深夜便利店的歌", "description": "两分钟，温暖一点",
-            "budget": 300, "targetModel": "suno-v5"})
+            "budget": 30, "targetModel": "suno-v5"})
 o1 = (r or {}).get("order") or {}
 check("发委托成功 → 201", s == 201, f"status={s} body={r}")
 check("订单号格式 VDyyyymmdd-6 位序号", bool(ORDER_ID_RE.match(o1.get("id", ""))), o1.get("id"))
@@ -116,9 +116,9 @@ check("初始状态 pending、creator 为空", o1.get("status") == "pending" and
 check("买家 / 预算 / 目标模型回显正确",
       (o1.get("buyer") or {}).get("id") == idA and o1.get("budget") == 300 and o1.get("targetModel") == "suno-v5")
 check("缺省内容分级为 SFW（isR18=false）", o1.get("isR18") is False, f"isR18={o1.get('isR18')}")
-check("响应带调用者最新余额：可用 700 / 冻结 300",
-      r.get("myCoinBalance") == 700 and r.get("myCoinFrozen") == 300)
-check("/api/auth/me 反映扣除与冻结", is_wallet(tokA, 700, 300), f"wallet={wallet(tokA)}")
+check("响应带调用者最新余额：可用 70 / 冻结 30",
+      r.get("myCoinBalance") == 70 and r.get("myCoinFrozen") == 30)
+check("/api/auth/me 反映扣除与冻结", is_wallet(tokA, 70, 30), f"wallet={wallet(tokA)}")
 
 # ── 查询：列表 / 过滤 / 详情 / 入参 ────────────────────────────
 oid1 = o1["id"]
@@ -172,7 +172,7 @@ s, r = req("PATCH", f"/api/orders/{oid1}", tokA, {"status": "bogus"})
 check("目标 status 非法 → 400", s == 400, f"status={s}")
 s, r = req("PATCH", f"/api/orders/{oid1}", tokB, {"status": "completed"})
 check("旁人试图确认完成 → 403（只有买家可以确认）", s == 403, f"status={s}")
-check("以上失败操作都没有动钱", is_wallet(tokA, 700, 300) and is_wallet(tokB, 1000, 0))
+check("以上失败操作都没有动钱", is_wallet(tokA, 70, 30) and is_wallet(tokB, 100, 0))
 
 # ── 接单 ──────────────────────────────────────────────────────
 s, r = req("PATCH", f"/api/orders/{oid1}", tokB, {"status": "processing"})
@@ -180,7 +180,7 @@ o = (r or {}).get("order") or {}
 check("创作者接单 → 200，状态 processing，creator 回填",
       s == 200 and o.get("status") == "processing" and (o.get("creator") or {}).get("id") == idB,
       f"status={s} body={r}")
-check("接单不动钱", is_wallet(tokA, 700, 300) and is_wallet(tokB, 1000, 0))
+check("接单不动钱", is_wallet(tokA, 70, 30) and is_wallet(tokB, 100, 0))
 s, r = req("GET", "/api/orders?mine=creator", tokB)
 check("接单后 ?mine=creator 能查到", any(i["id"] == oid1 for i in (r or {}).get("items", [])))
 
@@ -199,12 +199,12 @@ s, r = req("PATCH", f"/api/orders/{oid1}", tokB, {"status": "delivered"})
 check("创作者交付 → delivered", s == 200 and (r or {}).get("order", {}).get("status") == "delivered")
 s, r = req("PATCH", f"/api/orders/{oid1}", tokB, {"status": "completed"})
 check("创作者替买家确认 → 403", s == 403, f"status={s}")
-check("确认完成前钱仍在冻结", is_wallet(tokA, 700, 300) and is_wallet(tokB, 1000, 0))
+check("确认完成前钱仍在冻结", is_wallet(tokA, 70, 30) and is_wallet(tokB, 100, 0))
 s, r = req("PATCH", f"/api/orders/{oid1}", tokA, {"status": "completed"})
 check("买家确认完成 → completed",
       s == 200 and (r or {}).get("order", {}).get("status") == "completed", f"status={s} body={r}")
-check("完成后买家：可用 700 不变、冻结清零", is_wallet(tokA, 700, 0), f"wallet={wallet(tokA)}")
-check("完成后创作者入账 300", is_wallet(tokB, 1300, 0), f"wallet={wallet(tokB)}")
+check("完成后买家：可用 70 不变、冻结清零", is_wallet(tokA, 70, 0), f"wallet={wallet(tokA)}")
+check("完成后创作者入账 30", is_wallet(tokB, 130, 0), f"wallet={wallet(tokB)}")
 s, r = req("PATCH", f"/api/orders/{oid1}", tokC, {"status": "processing"})
 check("终态不能再流转（旁人接单）→ 409 INVALID_TRANSITION",
       s == 409 and (r or {}).get("code") == "INVALID_TRANSITION", f"status={s} body={r}")
@@ -215,21 +215,21 @@ s, r = req("DELETE", f"/api/orders/{oid1}", tokA)
 check("已完成的订单不能删 → 409", s == 409, f"status={s}")
 
 # ── 改预算：补冻结 / 退回差额 ─────────────────────────────────
-s, r = req("POST", "/api/orders", tokA, {"title": "改预算测试", "budget": 100})
+s, r = req("POST", "/api/orders", tokA, {"title": "改预算测试", "budget": 10})
 o2 = (r or {}).get("order") or {}
 oid2 = o2.get("id")
-check("再发一笔 100 → 600 / 100", s == 201 and is_wallet(tokA, 600, 100), f"wallet={wallet(tokA)}")
-s, r = req("PATCH", f"/api/orders/{oid2}", tokA, {"budget": 250})
-check("预算 100 → 250：再冻结 150 → 450 / 250",
-      s == 200 and (r or {}).get("order", {}).get("budget") == 250 and is_wallet(tokA, 450, 250),
+check("再发一笔 10 → 60 / 10", s == 201 and is_wallet(tokA, 60, 10), f"wallet={wallet(tokA)}")
+s, r = req("PATCH", f"/api/orders/{oid2}", tokA, {"budget": 25})
+check("预算 10 → 25：再冻结 15 → 45 / 25",
+      s == 200 and (r or {}).get("order", {}).get("budget") == 25 and is_wallet(tokA, 45, 25),
       f"status={s} wallet={wallet(tokA)}")
 s, r = req("PATCH", f"/api/orders/{oid2}", tokA, {"budget": 5000})
 check("预算上调超过可用余额 → 402，账目不变",
       s == 402 and (r or {}).get("code") == "INSUFFICIENT_BALANCE" and is_wallet(tokA, 450, 250),
       f"status={s} wallet={wallet(tokA)}")
-s, r = req("PATCH", f"/api/orders/{oid2}", tokA, {"budget": 80})
-check("预算 250 → 80：退回 170 → 620 / 80",
-      s == 200 and (r or {}).get("order", {}).get("budget") == 80 and is_wallet(tokA, 620, 80),
+s, r = req("PATCH", f"/api/orders/{oid2}", tokA, {"budget": 8})
+check("预算 25 → 8：退回 17 → 62 / 8",
+      s == 200 and (r or {}).get("order", {}).get("budget") == 8 and is_wallet(tokA, 62, 8),
       f"wallet={wallet(tokA)}")
 s, r = req("PATCH", f"/api/orders/{oid2}", tokA,
            {"title": "新标题", "description": "新描述", "targetModel": ""})
@@ -244,8 +244,8 @@ check("空请求体 → 400", s == 400, f"status={s}")
 
 # ── 取消：冻结款退回 ──────────────────────────────────────────
 s, r = req("PATCH", f"/api/orders/{oid2}", tokA, {"status": "cancelled"})
-check("买家取消 → cancelled，冻结款退回 → 700 / 0",
-      s == 200 and (r or {}).get("order", {}).get("status") == "cancelled" and is_wallet(tokA, 700, 0),
+check("买家取消 → cancelled，冻结款退回 → 70 / 0",
+      s == 200 and (r or {}).get("order", {}).get("status") == "cancelled" and is_wallet(tokA, 70, 0),
       f"status={s} wallet={wallet(tokA)}")
 s, r = req("PATCH", f"/api/orders/{oid2}", tokA, {"title": "取消了还想改"})
 check("已取消后改需求 → 409", s == 409, f"status={s}")
@@ -253,18 +253,18 @@ s, r = req("PATCH", f"/api/orders/{oid2}", tokB, {"status": "processing"})
 check("已取消的订单不能再接 → 409", s == 409, f"status={s}")
 
 # ── 删除：待接单删除先退款，已取消直接删 ──────────────────────
-s, r = req("POST", "/api/orders", tokA, {"title": "待接单即删", "budget": 50})
+s, r = req("POST", "/api/orders", tokA, {"title": "待接单即删", "budget": 5})
 oid3 = (r or {}).get("order", {}).get("id")
-check("再发一笔 50 → 650 / 50", s == 201 and is_wallet(tokA, 650, 50), f"wallet={wallet(tokA)}")
+check("再发一笔 5 → 65 / 5", s == 201 and is_wallet(tokA, 65, 5), f"wallet={wallet(tokA)}")
 s, r = req("DELETE", f"/api/orders/{oid3}", tokA)
-check("删除待接单订单 → 200，托管款退回 → 700 / 0",
-      s == 200 and (r or {}).get("deleted") is True and is_wallet(tokA, 700, 0),
+check("删除待接单订单 → 200，托管款退回 → 70 / 0",
+      s == 200 and (r or {}).get("deleted") is True and is_wallet(tokA, 70, 0),
       f"status={s} wallet={wallet(tokA)}")
 s, r = req("GET", f"/api/orders/{oid3}")
 check("删除后查询 → 404", s == 404, f"status={s}")
 s, r = req("DELETE", f"/api/orders/{oid2}", tokA)
 check("删除已取消订单 → 200", s == 200, f"status={s}")
-check("删除已取消订单不影响余额", is_wallet(tokA, 700, 0), f"wallet={wallet(tokA)}")
+check("删除已取消订单不影响余额", is_wallet(tokA, 70, 0), f"wallet={wallet(tokA)}")
 
 # ── 并发接单：只有一个赢家 ────────────────────────────────────
 s, r = req("POST", "/api/orders", tokA, {"title": "抢单", "budget": 10})
@@ -329,9 +329,9 @@ check("待接单可改分级 R18 → SFW",
 s, r = req("PATCH", f"/api/orders/{oid_r18}", tokA, {"isR18": "yes"})
 check("分级传非布尔 → 400", s == 400, f"status={s}")
 
-# ── 收尾：买家可用 + 冻结 = 1000 − 已完成支出 − 仍冻结的订单 ────
-# 已完成 300（o1）；仍在冻结的：抢单 10 + 分页 3 + R18 1 = 14
-check("全程账目守恒：可用 686 + 冻结 14 = 700", is_wallet(tokA, 686, 14), f"wallet={wallet(tokA)}")
+# ── 收尾：买家可用 + 冻结 = 100 − 已完成支出 − 仍冻结的订单 ────
+# 已完成 30（o1）；仍在冻结的：抢单 10 + 分页 3 + R18 1 = 14
+check("全程账目守恒：可用 56 + 冻结 14 = 70", is_wallet(tokA, 56, 14), f"wallet={wallet(tokA)}")
 
 # ── 汇总 ──────────────────────────────────────────────────────
 passed = sum(1 for s, _, _ in results if s == "PASS")

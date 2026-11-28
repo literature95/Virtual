@@ -47,6 +47,13 @@ function MenuIcon({ name }) {
         <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
       </>
     ),
+    wallet: (
+      <>
+        <path d="M20 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z" />
+        <path d="M16 13.5h4" />
+        <path d="M17 7V5.5A1.5 1.5 0 0 0 15.5 4H5" />
+      </>
+    ),
   };
   return (
     <svg
@@ -412,8 +419,77 @@ function SettingsPanel({ me }) {
   );
 }
 
+/** 我的钱包面板：虚拟币余额 + 充值档位（支付通道接入中） */
+function WalletPanel() {
+  const { user, refresh } = useAuth();
+  const [msg, setMsg] = useState(null);
+  const [busyPack, setBusyPack] = useState(null);
+
+  const packs = [100, 500, 1000];
+
+  const recharge = async (amount) => {
+    if (busyPack) return;
+    setBusyPack(amount);
+    setMsg(null);
+    try {
+      await api.recharge(amount);
+      await refresh();
+      setMsg({ type: 'ok', text: `充值 ${amount} 虚拟币成功` });
+    } catch (err) {
+      setMsg({ type: 'err', text: err.message || '充值失败，请稍后重试' });
+    } finally {
+      setBusyPack(null);
+    }
+  };
+
+  return (
+    <section className="acct-panel">
+      <h2>我的钱包</h2>
+      <p className="acct-panel-sub">
+        虚拟币与「虚拟号」一样是账号自带属性；注册自动赠送 100，发委托等消费不够时在这里充值
+      </p>
+
+      <div className="wallet-cards">
+        <div className="wallet-card">
+          <span className="wallet-label">可用虚拟币</span>
+          <span className="wallet-num mono">{user.coinBalance ?? 0}</span>
+        </div>
+        <div className="wallet-card frozen">
+          <span className="wallet-label">托管冻结</span>
+          <span className="wallet-num mono">{user.coinFrozen ?? 0}</span>
+        </div>
+      </div>
+
+      <h3 className="mono acct-subtag">// 充值</h3>
+      <p className="acct-panel-sub">选择档位，支付成功后虚拟币实时到账</p>
+      <div className="wallet-packs">
+        {packs.map((n) => (
+          <button
+            key={n}
+            type="button"
+            className="wallet-pack"
+            onClick={() => recharge(n)}
+            disabled={!!busyPack}
+          >
+            <b className="mono">{n}</b>
+            <span>虚拟币</span>
+            <span className="wallet-pack-cta">
+              {busyPack === n ? '处理中…' : '充值'}
+            </span>
+          </button>
+        ))}
+      </div>
+      {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
+      <p className="wallet-note mono">
+        发布委托会把预算从可用转入托管冻结，创作者交付、你确认完成后才划给创作者；取消 / 删除待接单会退回。
+      </p>
+    </section>
+  );
+}
+
 const MENU = [
   { key: 'home', label: '我的主页', icon: 'home' },
+  { key: 'wallet', label: '我的钱包', icon: 'wallet' },
   { key: 'cards', label: '我的角色卡', icon: 'card' },
   { key: 'follows', label: '我的关注', icon: 'follow' },
   { key: 'favorites', label: '我的收藏', icon: 'star' },
@@ -477,6 +553,10 @@ export default function Account() {
           <div className="acct-idmeta">
             <div className="acct-nick">{name}</div>
             <div className="acct-handle mono">{user.email}</div>
+            <div className="acct-coin mono">
+              虚拟币 {user.coinBalance ?? 0}
+              {(user.coinFrozen ?? 0) > 0 ? ` · 冻结 ${user.coinFrozen}` : ''}
+            </div>
           </div>
         </div>
         {user.bio && <p className="acct-bio">{user.bio}</p>}
@@ -503,6 +583,7 @@ export default function Account() {
 
       <main className="acct-main">
         {tab === 'home' && <HomePanel me={user} />}
+        {tab === 'wallet' && <WalletPanel />}
         {tab === 'cards' && <CardsPanel />}
         {tab === 'follows' && <FollowsPanel />}
         {tab === 'favorites' && (

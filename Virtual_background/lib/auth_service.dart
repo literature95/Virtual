@@ -225,6 +225,10 @@ RETURNING *'''),
     return rows.first.toColumnMap();
   }
 
+  /// 注册自动赠送的虚拟币（与 users.coin_balance 的 DEFAULT 保持一致）。
+  /// 与「虚拟号」同级：账号天生自带，消费（发委托等）不够时走充值。
+  static const int registrationCoinGift = 100;
+
   /// 对外输出的用户字段（绝不含 password_hash）
   static Map<String, dynamic> publicUser(Map<String, dynamic> row) => {
     'id': row['id'].toString(),
@@ -232,8 +236,8 @@ RETURNING *'''),
     'nickname': row['nickname'],
     'avatarUrl': row['avatar_url'],
     'bio': row['bio'],
-    // 交易底座：金币余额（可用 / 托管冻结）。行里没有这两列时按默认值兜底
-    'coinBalance': row['coin_balance'] ?? 1000,
+    // 交易底座：虚拟币余额（可用 / 托管冻结）。行里没有这两列时按注册赠送兜底
+    'coinBalance': row['coin_balance'] ?? registrationCoinGift,
     'coinFrozen': row['coin_frozen'] ?? 0,
     'createdAt': (row['created_at'] as DateTime?)?.toIso8601String(),
   };

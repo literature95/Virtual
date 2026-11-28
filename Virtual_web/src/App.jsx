@@ -99,6 +99,10 @@ function NavAuth() {
             <div className="nav-user-headmeta">
               <div className="nav-user-nick">{name}</div>
               <div className="nav-user-handle mono">{user.email}</div>
+              <div className="nav-user-coin mono">
+                虚拟币 {user.coinBalance ?? 0}
+                {(user.coinFrozen ?? 0) > 0 ? ` · 冻结 ${user.coinFrozen}` : ''}
+              </div>
             </div>
           </div>
           <Link to="/account" onClick={() => setOpen(false)}>

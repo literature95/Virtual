@@ -29,7 +29,8 @@ Future<Response> onRequest(RequestContext context, String id) async {
   try {
     final uRows = await conn.execute(
       Sql.named(
-          'SELECT id, nickname, avatar_url, bio FROM users WHERE id = @uid::uuid'),
+        'SELECT id, nickname, avatar_url, bio, coin_balance, coin_frozen FROM users WHERE id = @uid::uuid',
+      ),
       parameters: {'uid': userId},
     );
     if (uRows.isEmpty) {
@@ -37,25 +38,29 @@ Future<Response> onRequest(RequestContext context, String id) async {
     }
     final u = uRows.first.toColumnMap();
 
-    final counts = await conn.execute(Sql.named('''
+    final counts = await conn.execute(
+      Sql.named('''
 SELECT
   (SELECT COUNT(*) FROM community_posts p WHERE p.user_id = @uid::uuid)::int AS post_count,
   (SELECT COUNT(*) FROM follows f WHERE f.followee_id = @uid::uuid)::int AS follower_count,
   (SELECT COUNT(*) FROM follows f WHERE f.follower_id = @uid::uuid)::int AS following_count
-'''), parameters: {'uid': userId});
+'''),
+      parameters: {'uid': userId},
+    );
     final c = counts.first.toColumnMap();
 
-    final isFollowing = me != null &&
+    final isFollowing =
+        me != null &&
         (await conn.execute(
-              Sql.named('''
+          Sql.named('''
 SELECT 1 FROM follows
  WHERE follower_id = @me::uuid AND followee_id = @uid::uuid
 '''),
-              parameters: {'me': me, 'uid': userId},
-            ))
-            .isNotEmpty;
+          parameters: {'me': me, 'uid': userId},
+        )).isNotEmpty;
 
-    final pRows = await conn.execute(Sql.named('''
+    final pRows = await conn.execute(
+      Sql.named('''
 SELECT p.id, p.user_id, p.type, p.title, p.content, p.community, p.tags,
        p.character_id, p.dialogue, p.location, p.location_lat, p.location_lng,
        p.created_at,
@@ -68,10 +73,12 @@ SELECT p.id, p.user_id, p.type, p.title, p.content, p.community, p.tags,
  WHERE p.user_id = @uid::uuid
  ORDER BY p.created_at DESC
  LIMIT 50
-'''), parameters: {
-      'uid': userId,
-      'me': me ?? '00000000-0000-0000-0000-000000000000',
-    });
+'''),
+      parameters: {
+        'uid': userId,
+        'me': me ?? '00000000-0000-0000-0000-000000000000',
+      },
+    );
 
     final posts = pRows.map((r) {
       final m = r.toColumnMap();
@@ -95,6 +102,12 @@ SELECT p.id, p.user_id, p.type, p.title, p.content, p.community, p.tags,
       'isFollowing': isFollowing,
       'posts': posts,
     };
+    // 虚拟币仅本人可见（公开主页不泄露钱包）；与「虚拟号」一样是用户自带属性，
+    // 但余额属于隐私，只有查自己时才回传。
+    if (me != null && u['id'].toString() == me) {
+      body['coinBalance'] = u['coin_balance'];
+      body['coinFrozen'] = u['coin_frozen'];
+    }
     return Response.json(body: body);
   } catch (e) {
     return Response.json(statusCode: 500, body: {'error': e.toString()});

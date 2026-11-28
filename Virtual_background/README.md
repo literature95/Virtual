@@ -67,9 +67,9 @@ curl.exe -X POST -F "card=<card.json>" -F "avatar=@avatar.png" http://localhost:
 `imageUrl` 以相对路径 `/avatars/xxx.jpg` 存储，响应时由 `lib/avatar_url.dart`
 按**请求来源**补全为绝对 URL —— App / Web 端零改动，真机调试自动适配局域网 IP。
 
-### 委托订单与金币托管（交易底座，2026-11-28）
+### 委托订单与虚拟币托管（交易底座，2026-11-28）
 
-`users` 新增 `coin_balance`（可用余额，注册默认赠送 1000）/ `coin_frozen`（托管冻结），
+`users` 新增 `coin_balance`（可用余额，注册自动赠送 100，与「虚拟号」同级）/ `coin_frozen`（托管冻结），
 `orders` 委托订单表（订单号 `VDyyyymmdd-序号` 由数据库默认值生成，含内容分级 `is_r18`）。
 状态机与资金流转规则集中在 `lib/order_rules.dart`（纯函数 + `test/order_rules_test.dart` 钉死），
 读写入口 `lib/order_service.dart` —— **每个写操作都是单事务 + 条件 UPDATE**：

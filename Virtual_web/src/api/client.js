@@ -209,6 +209,12 @@ export const api = {
       data: { email, code, newPassword },
     }),
 
+  // ── 钱包（虚拟币，与「虚拟号」同级）──
+  wallet: () => requestJson('/api/wallet', { auth: true }),
+  // 充值：支付通道未接入时后端回 501 RECHARGE_UNAVAILABLE
+  recharge: (amount) =>
+    requestJson('/api/wallet', { method: 'POST', data: { amount }, auth: true }),
+
   // ── 社区 ──
   posts: (params = {}) => {
     const q = new URLSearchParams(params).toString();
