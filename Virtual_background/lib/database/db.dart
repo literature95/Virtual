@@ -87,6 +87,8 @@ class AppDatabase {
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS nickname TEXT',
     // 发布者关联：带登录态发布时回填（「我的角色卡」数据源；旧数据为 NULL）
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS author_user_id UUID',
+    // 发布状态：TRUE=已发布到社区（默认）；FALSE=草稿（仅作者可见，不进社区列表）
+    'ALTER TABLE characters ADD COLUMN IF NOT EXISTS published BOOLEAN NOT NULL DEFAULT TRUE',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS personality TEXT',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS scenario TEXT',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS example_messages JSONB',

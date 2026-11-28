@@ -80,6 +80,7 @@ export default function Characters() {
   const [editVersion, setEditVersion] = useState(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
+  const [upPublish, setUpPublish] = useState(true); // 上传弹层：发布到社区（false = 草稿）
 
   function normalize(list) {
     const arr = Array.isArray(list) ? list : list?.value ?? [];
@@ -278,6 +279,7 @@ export default function Characters() {
     const form = new FormData();
     form.append('card', JSON.stringify(cardObj));
     if (upAvatar) form.append('avatar', upAvatar);
+    form.append('published', upPublish ? '1' : '0');
     // 编辑模式：锁定原卡 id + 版本，走后端 upsert 覆盖更新
     if (editId) {
       form.append('character_id', editId);
@@ -289,7 +291,10 @@ export default function Characters() {
       await api.uploadCharacter(form);
       setEditId(null);
       setEditVersion(null);
-      setUpMsg({ type: 'ok', text: '上传成功，已加入角色库' });
+      setUpMsg({
+        type: 'ok',
+        text: upPublish ? '已发布到社区' : '已保存为草稿（仅自己可见）',
+      });
       // 重置筛选条件，确保新卡可见并置顶（最新）
       setActiveTags([]);
       setQuery('');
@@ -641,6 +646,14 @@ export default function Characters() {
                   accept="image/*"
                   onChange={(e) => setUpAvatar(e.target.files?.[0] ?? null)}
                 />
+              </label>
+              <label className="upload-publish">
+                <input
+                  type="checkbox"
+                  checked={upPublish}
+                  onChange={(e) => setUpPublish(e.target.checked)}
+                />
+                <span>发布到社区（取消勾选则存为草稿，仅自己可见）</span>
               </label>
               {upName && <div className="upload-name mono">解析到：{upName}</div>}
               {upMsg && <div className={`upload-msg ${upMsg.type}`}>{upMsg.text}</div>}

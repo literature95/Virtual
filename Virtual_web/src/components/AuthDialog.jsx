@@ -122,6 +122,17 @@ function RegisterPanel({ onDone, goTab }) {
   return (
     <>
       <form className="auth-form" onSubmit={submit}>
+        <label className="auth-field">
+          <span className="auth-label">昵称</span>
+          <input
+            type="text"
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            placeholder="社区里展示的名字"
+            maxLength={24}
+            required
+          />
+        </label>
         <div className="auth-field auth-code-row">
           <label className="auth-field-inner">
             <span className="auth-label">邮箱</span>
@@ -174,16 +185,6 @@ function RegisterPanel({ onDone, goTab }) {
             placeholder="再输入一次"
             autoComplete="new-password"
             required
-          />
-        </label>
-        <label className="auth-field">
-          <span className="auth-label">昵称（可选）</span>
-          <input
-            type="text"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            placeholder="社区里展示的名字"
-            maxLength={24}
           />
         </label>
         {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}

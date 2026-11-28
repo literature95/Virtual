@@ -104,68 +104,120 @@ function HomePanel({ me }) {
   );
 }
 
-/** 我的角色卡面板：GET /api/characters?mine=1（发布时记录了作者的卡） */
+/** 我的角色卡面板：GET /api/characters?mine=1，按发布状态分「已发布 / 未发布」 */
 function CardsPanel() {
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
+  const [pubBusy, setPubBusy] = useState(null); // 正在切换发布状态的卡 id
 
-  useEffect(() => {
-    let alive = true;
+  const load = () => {
     api
       .charactersMine()
-      .then((d) => {
-        if (alive) setList(Array.isArray(d) ? d : []);
-      })
-      .catch((e) => {
-        if (alive) setError(e.message);
-      });
-    return () => {
-      alive = false;
-    };
+      .then((d) => setList(Array.isArray(d) ? d : []))
+      .catch((e) => setError(e.message));
+  };
+
+  useEffect(() => {
+    load();
   }, []);
+
+  const publishDraft = async (id) => {
+    if (pubBusy) return;
+    setPubBusy(id);
+    try {
+      await api.setCharacterPublished(id, true);
+      load();
+    } catch (e) {
+      window.alert(e.message || '发布失败');
+    } finally {
+      setPubBusy(null);
+    }
+  };
+
+  const published = (list ?? []).filter((c) => c.published);
+  const drafts = (list ?? []).filter((c) => !c.published);
 
   return (
     <section className="acct-panel">
       <h2>我的角色卡</h2>
       <p className="acct-panel-sub">
-        我发布到社区的角色卡；在角色卡页上传后自动归到这里
+        已发布进社区列表；草稿只有自己可见，随时可发布
       </p>
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
       {!error && list === null && <div className="loading mono">加载中…</div>}
-      {!error && list && list.length === 0 && (
-        <div className="char-empty mono">
-          还没有发布的角色卡 · 去「角色卡」页上传一张吧
-        </div>
-      )}
-      {!error && list && list.length > 0 && (
-        <div className="char-grid mine-grid">
-          {list.map((c) => (
-            <div key={`${c.id}-${c.characterVersion ?? ''}`} className="char-tile" title={c.name}>
-              <span className="fallback-cover" aria-hidden="true">
-                {c.name?.charAt(0)}
-              </span>
-              {c.avatarUrl && (
-                <img
-                  className="char-cover"
-                  src={c.avatarUrl}
-                  alt={c.name}
-                  loading="lazy"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-              )}
-              <span className="tile-shade" />
-              {(c.tags ?? []).length > 0 && (
-                <span className="tile-chip">{c.tags[0]}</span>
-              )}
-              <span className="tile-body">
-                <h3>{c.name}</h3>
-                <p className="mono">{c.characterVersion ? `v${c.characterVersion}` : ''}</p>
-              </span>
+      {!error && list && (
+        <>
+          <h3 className="mono section-tag acct-subtag">
+            // 已发布 · {published.length}
+          </h3>
+          {published.length === 0 && (
+            <div className="char-empty mono">还没有发布到社区的角色卡</div>
+          )}
+          {published.length > 0 && (
+            <div className="char-grid mine-grid">
+              {published.map((c) => (
+                <div key={`${c.id}-${c.characterVersion ?? ''}`} className="char-tile" title={c.name}>
+                  <span className="fallback-cover" aria-hidden="true">
+                    {c.name?.charAt(0)}
+                  </span>
+                  {c.avatarUrl && (
+                    <img
+                      className="char-cover"
+                      src={c.avatarUrl}
+                      alt={c.name}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  )}
+                  <span className="tile-shade" />
+                  {(c.tags ?? []).length > 0 && (
+                    <span className="tile-chip">{c.tags[0]}</span>
+                  )}
+                  <span className="tile-body">
+                    <h3>{c.name}</h3>
+                    <p className="mono">{c.characterVersion ? `v${c.characterVersion}` : ''}</p>
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+
+          <h3 className="mono section-tag acct-subtag">
+            // 未发布 · {drafts.length}
+          </h3>
+          {drafts.length === 0 && (
+            <div className="char-empty mono">
+              没有草稿 · 上传时取消「发布到社区」即可存为草稿
+            </div>
+          )}
+          {drafts.length > 0 && (
+            <ul className="draft-list">
+              {drafts.map((c) => (
+                <li key={`${c.id}-${c.characterVersion ?? ''}`} className="draft-row">
+                  <span className="bubble-avatar sm">
+                    <span>{(c.name || '?').charAt(0)}</span>
+                  </span>
+                  <span className="draft-meta">
+                    <span className="draft-name">{c.name}</span>
+                    <span className="draft-sub mono">
+                      草稿 · v{c.characterVersion ?? '1.0'} · 仅自己可见
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="draft-publish-btn"
+                    onClick={() => publishDraft(c.id)}
+                    disabled={pubBusy === c.id}
+                  >
+                    {pubBusy === c.id ? '发布中…' : '发布'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );

@@ -112,6 +112,39 @@ export const api = {
     return body;
   },
 
+  // 切换发布状态（草稿⇄已发布，仅发布者本人；POST /api/characters/[id]/publish）
+  setCharacterPublished: async (id, published) => {
+    const res = await fetch(
+      `${BASE_URL}/api/characters/${encodeURIComponent(id)}/publish`,
+      {
+        method: 'POST',
+        headers: headersWithAuth({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ published }),
+      },
+    );
+    if (!res.ok) {
+      let msg = '';
+      try {
+        const b = await res.json();
+        msg = b?.error ?? b?.message ?? '';
+      } catch {
+        /* 非 JSON 错误响应走下面映射 */
+      }
+      if (!msg) {
+        msg =
+          res.status === 401
+            ? '登录已过期，请重新登录'
+            : res.status === 403
+              ? '只能管理自己发布的角色卡'
+              : res.status === 404
+                ? '角色卡不存在'
+                : `操作失败（HTTP ${res.status}）`;
+      }
+      throw new Error(msg);
+    }
+    return res.json().catch(() => ({}));
+  },
+
   // 删除角色卡（仅发布者本人；DELETE /api/characters/[id]）
   deleteCharacter: async (id) => {
     const res = await fetch(`${BASE_URL}/api/characters/${encodeURIComponent(id)}`, {

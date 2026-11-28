@@ -62,16 +62,18 @@ Future<Response> _onGet(RequestContext context) async {
           ? await conn!.execute(
               Sql.named(
                 'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
-                'greeting, persona, creator, character_version, updated_at, popularity '
-                'FROM characters WHERE author_user_id = @me::uuid '
+                'greeting, persona, creator, character_version, updated_at, popularity, '
+                'published FROM characters WHERE author_user_id = @me::uuid '
                 'ORDER BY id, updated_at DESC',
               ),
               parameters: {'me': me},
             )
           : await conn!.execute(
+              // 社区列表只出已发布（草稿仅作者在「我的角色卡」可见）
               'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
               'greeting, persona, creator, character_version, updated_at, popularity '
-              'FROM characters ORDER BY id, updated_at DESC',
+              'FROM characters WHERE COALESCE(published, TRUE) '
+              'ORDER BY id, updated_at DESC',
             );
       chars = rows.map((row) {
         final r = row.toColumnMap();
@@ -90,6 +92,7 @@ Future<Response> _onGet(RequestContext context) async {
           'character_version': r['character_version'],
           'updated_at': r['updated_at']?.toIso8601String(),
           'popularity': (r['popularity'] as num?)?.toInt() ?? 0,
+          if (onlyMine) 'published': r['published'] == true,
         };
       }).toList();
     } catch (e) {
@@ -101,10 +104,12 @@ Future<Response> _onGet(RequestContext context) async {
 
   final summary = chars.map((c) {
     final raw = (c['avatar_url'] ?? c['avatarUrl'])?.toString();
-    return CharacterCardMapper.toSummaryJson(
+    final json = CharacterCardMapper.toSummaryJson(
       c,
       avatarUrl: raw == null || raw.isEmpty ? null : resolveAvatarUrl(raw, uri),
     );
+    // mine=1 额外带发布状态（前端据此分「已发布 / 未发布」）
+    return onlyMine ? {...json, 'published': c['published'] == true} : json;
   }).toList();
 
   return Response.json(body: summary);
@@ -240,6 +245,13 @@ Future<Response> _onPost(RequestContext context) async {
   final id = row['id'] as String;
   final version = row['character_version'] as String;
 
+  // 发布状态：App 旧客户端不带该字段 → 默认发布（true）；网页端显式传 0/1 支持草稿
+  final pubField = form.fields['published']?.trim();
+  final wantPublished = pubField == null ||
+      pubField.isEmpty ||
+      pubField == '1' ||
+      pubField.toLowerCase() == 'true';
+
   final conn = (await db.connection)!;
   try {
     // 存在性判定决定 action（避免依赖 xmax 等驱动相关的 RETURNING 技巧）。
@@ -259,16 +271,28 @@ Future<Response> _onPost(RequestContext context) async {
       parameters: row,
     );
 
-    // 发布者回填：新发布的卡（非更新）且带登录态时记 author_user_id（「我的角色卡」）
+    // 发布者回填与发布状态（带登录态才写，避免无主脏数据）：
+    // - 新卡：记 author_user_id 并落 published
+    // - 更新：仅在显式携带 published 字段时改发布状态（App 老版本不带字段则不动）
     final me = AuthService.userIdFromHeaders(context.request.headers);
-    if (!existed && me != null) {
-      await conn.execute(
-        Sql.named(
-          'UPDATE characters SET author_user_id = @me::uuid '
-          'WHERE id = @id AND character_version = @v',
-        ),
-        parameters: {'me': me, 'id': id, 'v': version},
-      );
+    if (me != null) {
+      if (!existed) {
+        await conn.execute(
+          Sql.named(
+            'UPDATE characters SET author_user_id = @me::uuid, published = @pub '
+            'WHERE id = @id AND character_version = @v',
+          ),
+          parameters: {'me': me, 'pub': wantPublished, 'id': id, 'v': version},
+        );
+      } else if (pubField != null) {
+        await conn.execute(
+          Sql.named(
+            'UPDATE characters SET published = @pub '
+            'WHERE id = @id AND character_version = @v',
+          ),
+          parameters: {'pub': wantPublished, 'id': id, 'v': version},
+        );
+      }
     }
 
     return Response.json(

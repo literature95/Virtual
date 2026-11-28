@@ -1913,3 +1913,41 @@ button { font-family: inherit; }
   object-fit: cover;
   border-radius: 50%;
 }
+/* 上传弹层：发布/草稿勾选 */
+.upload-publish {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-faint);
+  cursor: pointer;
+  margin: 2px 0 4px;
+}
+.upload-publish input { accent-color: var(--accent, #7e4df1); }
+.upload-publish:hover { color: var(--text); }
+
+/* 我的角色卡：草稿列表 */
+.draft-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.draft-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+}
+.draft-meta { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; flex: 1; }
+.draft-name { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-sub { font-size: 11px; color: var(--text-faint); }
+.draft-publish-btn {
+  border: 1px solid var(--line-strong);
+  background: rgba(126, 77, 241, 0.18);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 16px;
+  font-size: 12.5px;
+  cursor: pointer;
+  flex: none;
+}
+.draft-publish-btn:hover:not(:disabled) { background: rgba(126, 77, 241, 0.3); }
+.draft-publish-btn:disabled { opacity: 0.55; cursor: not-allowed; }

@@ -127,6 +127,17 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                   const SizedBox(height: 28),
                   TextFormField(
+                    controller: _nicknameCtrl,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: '昵称',
+                      prefixIcon: Icon(Icons.badge_outlined, size: 20),
+                    ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? '请输入昵称' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
@@ -174,6 +185,8 @@ class _RegisterPageState extends State<RegisterPage> {
                   TextFormField(
                     controller: _passwordCtrl,
                     obscureText: true,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _submit(),
                     autofillHints: const [AutofillHints.newPassword],
                     decoration: const InputDecoration(
                       labelText: '密码（至少 6 位）',
@@ -181,16 +194,6 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                     validator: (v) =>
                         (v == null || v.length < 6) ? '密码至少 6 位' : null,
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _nicknameCtrl,
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(
-                      labelText: '昵称（可选）',
-                      prefixIcon: Icon(Icons.badge_outlined, size: 20),
-                    ),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
