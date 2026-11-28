@@ -46,6 +46,7 @@ Future<Response> _onGet(RequestContext context) async {
   // ?mine=1：只看「我的角色卡」（登录后带 Authorization；旧数据未记作者不会出现）
   final uri = context.request.uri;
   final onlyMine = uri.queryParameters['mine'] == '1';
+  final authorFilter = uri.queryParameters['author'];
   final me = onlyMine
       ? AuthService.userIdFromHeaders(context.request.headers)
       : null;
@@ -67,6 +68,18 @@ Future<Response> _onGet(RequestContext context) async {
                 'ORDER BY id, updated_at DESC',
               ),
               parameters: {'me': me},
+            )
+          : (authorFilter != null && authorFilter.isNotEmpty)
+          ? await conn!.execute(
+              // 按作者查已发布卡（公开创作者主页「角色卡」tab；草稿不外泄）
+              Sql.named(
+                'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
+                'greeting, persona, creator, character_version, updated_at, popularity '
+                'FROM characters WHERE author_user_id = @a::uuid '
+                'AND COALESCE(published, TRUE) '
+                'ORDER BY id, updated_at DESC',
+              ),
+              parameters: {'a': authorFilter},
             )
           : await conn!.execute(
               // 社区列表只出已发布（草稿仅作者在「我的角色卡」可见）

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
+import CreatorProfile from '../components/CreatorProfile';
 import PostList from '../components/PostList';
 
 /** 侧栏菜单图标（统一 1.9 描边风格） */
@@ -64,42 +65,15 @@ function MenuIcon({ name }) {
   );
 }
 
-/** 我的主页面板：统计 + 动态流（数据同 /u/:id） */
+/** 我的主页面板：与 /u/:id 创作者主页同一视图（动态 + 角色卡 tab） */
 function HomePanel({ me }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    let alive = true;
-    api
-      .user(me.id)
-      .then((d) => {
-        if (alive) setData(d);
-      })
-      .catch((e) => {
-        if (alive) setError(e.message);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [me.id]);
-
-  if (error) return <div className="error-tip mono">LOAD FAILED · {error}</div>;
-  if (!data) return <div className="loading mono">加载中…</div>;
-
   return (
     <section className="acct-panel">
       <h2>我的主页</h2>
       <p className="acct-panel-sub">
-        这就是别人访问 /u/{me.id.slice(0, 8)}… 时看到的页面
+        与别人访问 /u/{me.id.slice(0, 8)}… 看到的页面完全一致
       </p>
-      <div className="user-stats mono acct-stats">
-        <span>动态 {data.postCount ?? 0}</span>
-        <span>粉丝 {data.followerCount ?? 0}</span>
-        <span>关注 {data.followingCount ?? 0}</span>
-      </div>
-      <h3 className="mono section-tag acct-subtag">// POSTS</h3>
-      <PostList posts={data.posts} />
+      <CreatorProfile id={me.id} embedded />
     </section>
   );
 }
