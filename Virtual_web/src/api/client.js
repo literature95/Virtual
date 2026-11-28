@@ -1,14 +1,72 @@
-// API 客户端 — 默认走相对路径（Vite proxy 到 Virtual_background:8080）
-// 生产部署时可改为绝对 URL
+// API 客户端 —— 默认走相对路径（Vite proxy → Virtual_background:8080）。
+// 生产部署与后端同域（nginx /api 反代），无跨域问题。
 const BASE_URL = import.meta.env.VITE_API_BASE || '';
 
-async function request(path) {
-  const res = await fetch(`${BASE_URL}${path}`);
+// 登录态（JWT）：localStorage 持久化，静态官网标准做法。
+const TOKEN_KEY = 'virtual_token';
+
+export function getToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* 隐私模式等场景静默 */
+  }
+}
+
+function headersWithAuth(extra = {}) {
+  const headers = { ...extra };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+async function request(path, { method = 'GET', body, headers = {}, auth = false } = {}) {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers: auth ? headersWithAuth(headers) : headers,
+    body,
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
+// JSON 请求：自动序列化；后端 `{"error": "..."}` 约定统一转 Error 抛出。
+async function requestJson(path, { method = 'GET', data, auth = false } = {}) {
+  const headers = {};
+  if (data !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers: auth ? headersWithAuth(headers) : headers,
+    body: data !== undefined ? JSON.stringify(data) : undefined,
+  });
+  let payload = null;
+  try {
+    payload = await res.json();
+  } catch {
+    /* 网关 HTML 错误页等非 JSON 响应 */
+  }
+  if (!res.ok) {
+    const msg =
+      (payload && (payload.error || payload.message)) ||
+      `请求失败（HTTP ${res.status}）`;
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
+  return payload;
+}
+
 export const api = {
+  // ── 公共 ──
   health: () => request('/api/health'),
   metadata: (params = {}) => {
     const q = new URLSearchParams(params).toString();
@@ -17,29 +75,32 @@ export const api = {
   characters: () => request('/api/characters'),
   character: (id) => request(`/api/characters/${id}`),
   appInfo: () => request('/api/app-info'),
-  // 发布角色卡：multipart/form-data，body 为 FormData（card=JSON 串，avatar=可选文件）
+
+  // 发布角色卡：multipart/form-data，body 为 FormData（card=JSON 串，avatar=可选文件）。
+  // 登录后自动带 Authorization（后端当前为可选鉴权，带上以备后续收紧）。
   uploadCharacter: async (formData) => {
     const res = await fetch(`${BASE_URL}/api/characters`, {
       method: 'POST',
+      headers: headersWithAuth(),
       body: formData,
     });
     let body = null;
     try {
       body = await res.json();
     } catch {
-      /* 非 JSON 响应（如文本错误）交下面处理 */
+      /* 非 JSON 响应（如网关 HTML 错误页）走下面处理 */
     }
     if (!res.ok) {
       let msg =
         (body && (body.body || body.message)) ||
         (typeof body === 'string' ? body : '');
       if (!msg) {
-        // nginx 等网关层直接返回 HTML 错误页（非 JSON）时，映射成可读提示。
-        // 413 = 请求体超出 nginx client_max_body_size（默认 1MB，已放宽到 32MB）。
         if (res.status === 413) {
           msg = '文件过大，服务器拒绝了本次上传（超出 32MB 上限）。请压缩立绘图片后重试。';
         } else if (res.status === 502 || res.status === 504) {
-          msg = `后端服务无响应（HTTP ${res.status}），请稍后重试。`;
+          msg = `后端服务无响应（HTTP ${res.status}），请稍后重试`;
+        } else if (res.status === 401) {
+          msg = '登录已过期，请重新登录后再发布';
         } else {
           msg = `上传失败（HTTP ${res.status}）`;
         }
@@ -48,4 +109,43 @@ export const api = {
     }
     return body;
   },
+
+  // ── 账号（与 App 同一后端 / 同一账号库）──
+  // sendCode：purpose='register'|'reset'；SMTP 未配置的降级模式响应带 devCode
+  sendCode: (email, purpose = 'register') =>
+    requestJson('/api/auth/send-code', { method: 'POST', data: { email, purpose } }),
+  register: (email, code, password, nickname) =>
+    requestJson('/api/auth/register', {
+      method: 'POST',
+      data: {
+        email,
+        code,
+        password,
+        ...(nickname ? { nickname } : {}),
+      },
+    }),
+  login: (email, password) =>
+    requestJson('/api/auth/login', { method: 'POST', data: { email, password } }),
+  me: () => requestJson('/api/auth/me', { auth: true }),
+  updateProfile: (patch) =>
+    requestJson('/api/users/me', { method: 'PATCH', data: patch, auth: true }),
+  changePassword: (oldPassword, newPassword) =>
+    requestJson('/api/auth/change-password', {
+      method: 'POST',
+      data: { oldPassword, newPassword },
+      auth: true,
+    }),
+  resetPassword: (email, code, newPassword) =>
+    requestJson('/api/auth/reset-password', {
+      method: 'POST',
+      data: { email, code, newPassword },
+    }),
+
+  // ── 社区 ──
+  posts: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/api/posts${q ? '?' + q : ''}`);
+  },
+  // 用户主页（含动态流）：未登录也可看，带 token 时返回 isFollowing/likedByMe
+  user: (id) => requestJson(`/api/users/${id}`, { auth: true }),
 };

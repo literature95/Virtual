@@ -18,20 +18,37 @@ Virtual 官网与角色卡浏览站（React + Vite），生产地址 https://vir
 
 ```text
 src/
-  App.jsx            # 应用壳：顶栏（GitHub 图标 + 「下载 App」按钮）、路由出口
+  App.jsx            # 应用壳：顶栏（GitHub 图标 + 下载 App + 登录态）、路由出口
   App.css            # 深空设计系统（近黑 #0e0e0e + 三色渐变 + 玻璃拟态）
   main.jsx           # 入口
-  api/client.js      # 后端 API 封装
+  api/client.js      # 后端 API 封装（含 JWT token 管理）
+  state/auth.jsx     # 登录态（AuthProvider：token + user，/api/auth/me 启动校验）
   lib/charaCard.js   # 角色卡解析/导出复用逻辑
   pages/
     Home.jsx         # 首页：Hero + 角色卡预览 + 应用介绍
-    Characters.jsx   # 角色卡浏览页（后端 /api/characters + 详情弹窗）
+    Characters.jsx   # 角色卡浏览页（后端 /api/characters + 详情弹窗 + 登录后发布）
+    Login.jsx        # 登录（邮箱 + 密码）/ 忘记密码（邮箱验证码重置）
+    Register.jsx     # 注册（邮箱验证码，注册即登录，与 App 同一账号库）
+    Account.jsx      # 个人中心（改昵称/简介/密码、退出登录）
+    UserProfile.jsx  # 用户主页 /u/:id（资料 + 统计 + 动态流，后端 /api/users/[id]）
   assets/            # 品牌图标、hero 图等静态资源
 ```
 
 顶栏右上角除「下载 App」（`/app-release.apk`）外，左侧相邻的 **GitHub 图标**为内联 SVG，
 链接 `https://github.com/literature95/Virtual`，`target="_blank"` + `rel="noopener noreferrer"`，
 `aria-label="GitHub 仓库"`；窄屏同样可见，不抢「下载 App」的视觉权重。
+
+## 登录 / 注册与账号互通（2026-11-28）
+
+官网登录注册与 App **共用同一后端 / 同一账号库**（`/api/auth/*`，JWT，SMTP 验证码真发信）：
+
+- 路由：`/login`（含忘记密码：邮箱验证码重置）、`/register`（验证码注册，成功即登录）、
+  `/account`（改昵称/简介/密码、退出）、`/u/:id`（用户主页 + 动态流）；
+- 登录态：JWT 存 `localStorage`（`virtual_token`），`AuthProvider` 启动时用 `/api/auth/me`
+  校验有效性；请求封装自动带 `Authorization: Bearer`；
+- 角色卡「上传」按钮接登录态：未登录先跳登录页，登录后带身份发布（后端当前为可选鉴权）；
+- 部署：`bash deploy/push_web_dist.sh`（三步法：tar 打包 → scp → 远端解压，保留 APK/
+  备份/models/，见 `deploy/push_web_remote.sh`）。
 
 ## 本地开发
 

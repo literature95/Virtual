@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import { useAuth } from '../state/auth';
 import { extractCharaFromPng, stripDataAvatar } from '../lib/charaCard';
 
 // 每页 30 张（一行 6 个 × 5 行）；列数由 CSS 控制，随屏宽自适应。
@@ -52,6 +54,8 @@ function hasAnyTag(c, tags) {
 }
 
 export default function Characters() {
+  const { user } = useAuth();
+  const nav = useNavigate();
   const [chars, setChars] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -281,7 +285,14 @@ export default function Characters() {
           </button>
         </div>
         <div className="toolbar-spacer" />
-        <button type="button" className="upload-btn" onClick={() => setShowUpload(true)}>
+        <button
+          type="button"
+          className="upload-btn"
+          onClick={() =>
+            user ? setShowUpload(true) : nav('/login', { state: { from: '/characters' } })
+          }
+          title={user ? '发布角色卡到社区' : '登录后可发布角色卡'}
+        >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 16V4M7 9l5-5 5 5" />
             <path d="M5 20h14" />
@@ -466,6 +477,11 @@ export default function Characters() {
               ×
             </button>
             <h2 className="upload-title">上传角色卡</h2>
+            {user && (
+              <p className="upload-hint mono">
+                以身份 {user.nickname || user.email} 发布
+              </p>
+            )}
             <form className="upload-form" onSubmit={onUpload}>
               <label className="upload-field">
                 <span className="upload-label">角色卡文件（.json 或 .png 立绘卡）</span>

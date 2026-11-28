@@ -58,3 +58,6 @@ detail*.txt
 # æ‰“åŒ…æ—¶éœ€è¦è¯¥æ–‡ä»¶å­˜åœ¨ï¼Œä½†ç”±å¼€å‘è€…æœ¬åœ°æ”¾ç½®/ä¸‹è½½ï¼Œä¸å…¥åº“ï¼ˆå¦åˆ™ä»“åº“è†¨èƒ€ 500MB+ï¼‰
 Virtual_app/android/app/src/main/assets/models/*.gguf
 *.gguf
+
+# web ²¿ÊğÁÙÊ±²úÎï£¨push_web_dist.sh Èı²½·¨ÖĞ×ªÎÄ¼ş£©
+webdist.tgz

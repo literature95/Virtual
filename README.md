@@ -69,7 +69,7 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 |---|---|---|---|
 | **Virtual_app** | Flutter / Dart | Flutter 3.47.1 · Dart 3.13.1 | 聊天客户端，功能主体（占约 92% 代码量） |
 | **Virtual_background** | Dart Frog（shelf） | dart_frog 1.2.6 · shelf 1.4.2 | 本地 API 服务，端口 `:8080` |
-| **Virtual_web** | React + Vite | React 19 · Vite 8 | 官网 + 角色卡浏览，端口 `:5173` |
+| **Virtual_web** | React + Vite | React 19 · Vite 8 | 官网（首页 + 角色卡 + 登录注册/个人中心/个人主页），端口 `:5173` |
 
 关键依赖：
 
@@ -166,10 +166,11 @@ d:\Documents\Desktop\Virtual\
 │
 ├── Virtual_web/                 # React 官网（端口 5173）
 │   └── src/
-│       ├── api/client.js        # API 封装
+│       ├── api/client.js        # API 封装（含 JWT token 管理）
+│       ├── state/auth.jsx       # 登录态（AuthProvider，/api/auth/me 启动校验）
 │       ├── lib/charaCard.js     # 角色卡解析/导出复用逻辑
-│       ├── pages/               # Home.jsx（首页）+ Characters.jsx（角色卡浏览）
-│       ├── App.jsx / App.css    # 入口（含顶栏 GitHub 入口）+ 深空设计系统
+│       ├── pages/               # Home / Characters / Login / Register / Account / UserProfile
+│       ├── App.jsx / App.css    # 入口（顶栏登录态 + GitHub 入口）+ 深空设计系统
 │       └── assets/              # 静态资源
 │
 ├── docs/                        # 项目分析与战略评估文档
@@ -383,7 +384,8 @@ dart run tool/import_cards.dart "/路径/卡库" --recursive
 **已实现：**
 
 - 官网首页：Hero 区（左文右机不对称布局 + 漂浮玻璃胶囊 + CSS 手机 mockup）+ 角色卡预览 + 应用介绍
-- 角色卡浏览页：后端 `/api/characters` 拉取 + 沉浸式图片卡 + 详情弹窗
+- 角色卡浏览页：后端 `/api/characters` 拉取 + 沉浸式图片卡 + 详情弹窗；上传按钮接登录态（未登录先跳登录）
+- 账号体系（2026-11-28 起）：登录 / 注册（邮箱验证码，与 App 同一账号库）/ 个人中心 / 用户主页（动态流），见 `Virtual_web/README.md`
 - 深空设计系统：近黑深空 `#0e0e0e` + 星空闪烁 + 三色签名渐变 + 楷体 display 字体
 - 顶栏「下载 App」左侧 GitHub 图标入口（`App.jsx` 内联 SVG，链接 `https://github.com/literature95/Virtual`，新窗口打开；移动端同样可见）
 - `/api` 代理到后端 `:8080`
