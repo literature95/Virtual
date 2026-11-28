@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:postgres/postgres.dart';
 
-import 'package:virtual_background/avatar_url.dart';
 import 'package:virtual_background/auth_service.dart';
+import 'package:virtual_background/avatar_url.dart';
 import 'package:virtual_background/character_card_mapper.dart';
 import 'package:virtual_background/config.dart';
 import 'package:virtual_background/database/db.dart';

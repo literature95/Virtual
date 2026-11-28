@@ -1,6 +1,7 @@
 import 'package:dart_frog/dart_frog.dart';
 import 'package:postgres/postgres.dart';
 
+import 'package:virtual_background/auth_service.dart';
 import 'package:virtual_background/avatar_url.dart';
 import 'package:virtual_background/character_card_mapper.dart';
 import 'package:virtual_background/database/db.dart';
@@ -17,6 +18,10 @@ import 'package:virtual_background/path_param.dart';
 /// 与 App lorebook.dart 的双向映射兼容）。`rawCard` 不下发（体积大且
 /// App 无消费方，导出走 /api/characters/[id]/export）。
 Future<Response> onRequest(RequestContext context, String id) async {
+  // DELETE：删除角色卡（仅发布者本人，见 _onDelete）
+  if (context.request.method == HttpMethod.delete) {
+    return _onDelete(context, decodePathParam(id));
+  }
   if (context.request.method != HttpMethod.get) {
     return Response(statusCode: 405, body: 'Method Not Allowed');
   }
@@ -32,6 +37,9 @@ Future<Response> onRequest(RequestContext context, String id) async {
   // jsonb 列在 postgres 驱动下可能返回 Map 或 String，统一用 dynamic 接住，
   // 交由 CharacterCardMapper.decodeJson 归一化。
   dynamic characterBookRaw;
+  String? authorUserId;
+  String? authorNickname;
+  String? authorAvatar;
 
   if (db.isAvailable) {
     try {
@@ -39,14 +47,19 @@ Future<Response> onRequest(RequestContext context, String id) async {
       // execute 直接接收 SQL 字符串 + parameters（与既有路由写法保持一致）
       final rows = await conn!.execute(
         // postgres 3.5：@命名参数必须经 Sql.named 解析（同 index.dart / seed.dart）。
+        // LEFT JOIN users：带出发布者昵称/头像（author_user_id 为 NULL 时三者为 null）
         Sql.named('''
-SELECT id, name, nickname, description, personality, scenario, avatar_url, tags,
-       greeting, first_message, persona, example_messages, system_prompt,
-       post_history_instructions, creator_notes, creator, character_version,
-       source, alternate_greetings, group_only_greetings, extensions,
-       creator_notes_multilingual, character_book
-  FROM characters WHERE id = @id
-  ORDER BY updated_at DESC
+SELECT c.id, c.name, c.nickname, c.description, c.personality, c.scenario,
+       c.avatar_url, c.tags, c.greeting, c.first_message, c.persona,
+       c.example_messages, c.system_prompt, c.post_history_instructions,
+       c.creator_notes, c.creator, c.character_version, c.source,
+       c.alternate_greetings, c.group_only_greetings, c.extensions,
+       c.creator_notes_multilingual, c.character_book,
+       u.id AS author_user_id, u.nickname AS author_nickname,
+       u.avatar_url AS author_avatar
+  FROM characters c LEFT JOIN users u ON u.id = c.author_user_id
+  WHERE c.id = @id
+  ORDER BY c.updated_at DESC
   LIMIT 1'''),
         parameters: {'id': characterId},
       );
@@ -55,6 +68,9 @@ SELECT id, name, nickname, description, personality, scenario, avatar_url, tags,
         // 原样保留驱动返回值：jsonb 列可能已是 Map，直接 toString() 会得到
         // Dart 风格字符串（键无引号），后续 jsonDecode 必然失败 → 世界书变空。
         characterBookRaw = r['character_book'];
+        authorUserId = r['author_user_id']?.toString();
+        authorNickname = r['author_nickname']?.toString();
+        authorAvatar = r['author_avatar']?.toString();
         result = {
           'id': r['id'],
           'name': r['name'],
@@ -133,5 +149,55 @@ SELECT id, name, nickname, description, personality, scenario, avatar_url, tags,
         );
   body['characterBook'] = book;
 
+  // 作者信息（发布者；旧数据/种子卡为 null → 前端不渲染作者条）
+  body['authorUserId'] = authorUserId;
+  body['authorNickname'] = authorNickname;
+  body['authorAvatar'] = (authorAvatar == null || authorAvatar.isEmpty)
+      ? null
+      : resolveAvatarUrl(authorAvatar, context.request.uri);
+
   return Response.json(body: body);
+}
+
+/// DELETE /api/characters/{id} — 删除角色卡（仅发布者本人；删除该 id 全部版本）
+Future<Response> _onDelete(RequestContext context, String characterId) async {
+  final userId = AuthService.userIdFromHeaders(context.request.headers);
+  if (userId == null) {
+    return Response.json(statusCode: 401, body: {'error': '请先登录后再管理角色卡'});
+  }
+
+  final db = AppDatabase.instance;
+  if (!db.isAvailable) await db.init();
+  if (!db.isAvailable) {
+    return Response.json(statusCode: 503, body: {'error': '数据库不可用'});
+  }
+
+  final conn = (await db.connection)!;
+  final rows = await conn.execute(
+    Sql.named(
+      'SELECT author_user_id FROM characters WHERE id = @id LIMIT 1',
+    ),
+    parameters: {'id': characterId},
+  );
+  if (rows.isEmpty) {
+    return Response.json(statusCode: 404, body: {'error': '角色卡不存在'});
+  }
+  final owner = rows.first.toColumnMap()['author_user_id']?.toString();
+  if (owner == null || owner.isEmpty) {
+    return Response.json(
+      statusCode: 403,
+      body: {'error': '该卡未关联发布者，暂不支持在网页端管理'},
+    );
+  }
+  if (owner != userId) {
+    return Response.json(statusCode: 403, body: {'error': '只能管理自己发布的角色卡'});
+  }
+
+  final deleted = await conn.execute(
+    Sql.named('DELETE FROM characters WHERE id = @id'),
+    parameters: {'id': characterId},
+  );
+  return Response.json(
+    body: {'deleted': characterId, 'rows': deleted.affectedRows},
+  );
 }

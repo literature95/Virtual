@@ -112,6 +112,35 @@ export const api = {
     return body;
   },
 
+  // 删除角色卡（仅发布者本人；DELETE /api/characters/[id]）
+  deleteCharacter: async (id) => {
+    const res = await fetch(`${BASE_URL}/api/characters/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: headersWithAuth(),
+    });
+    if (!res.ok) {
+      let msg = '';
+      try {
+        const b = await res.json();
+        msg = b?.error ?? b?.message ?? '';
+      } catch {
+        /* 非 JSON 错误响应走下面映射 */
+      }
+      if (!msg) {
+        msg =
+          res.status === 401
+            ? '登录已过期，请重新登录'
+            : res.status === 403
+              ? '只能管理自己发布的角色卡'
+              : res.status === 404
+                ? '角色卡不存在'
+                : `删除失败（HTTP ${res.status}）`;
+      }
+      throw new Error(msg);
+    }
+    return res.json().catch(() => ({}));
+  },
+
   // ── 账号（与 App 同一后端 / 同一账号库）──
   // sendCode：purpose='register'|'reset'；SMTP 未配置的降级模式响应带 devCode
   sendCode: (email, purpose = 'register') =>

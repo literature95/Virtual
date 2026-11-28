@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
@@ -75,6 +76,10 @@ export default function Characters() {
   const [upName, setUpName] = useState('');
   const [upBusy, setUpBusy] = useState(false);
   const [upMsg, setUpMsg] = useState(null); // { type: 'ok' | 'err', text }
+  const [editId, setEditId] = useState(null); // 编辑模式：目标卡 id（null = 新发布）
+  const [editVersion, setEditVersion] = useState(null);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
 
   function normalize(list) {
     const arr = Array.isArray(list) ? list : list?.value ?? [];
@@ -113,6 +118,11 @@ export default function Characters() {
     document.body.style.overflow = selected || showUpload ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
   }, [selected, showUpload]);
+
+  // 切换选中卡时收起管理面板
+  useEffect(() => {
+    setManageOpen(false);
+  }, [selected?.id]);
 
   // 标签词表（按出现频次降序，再按名称）
   const allTags = useMemo(() => {
@@ -174,6 +184,62 @@ export default function Characters() {
   }, [totalPages, current]);
 
   // ── 上传相关 ──
+  // 关闭上传弹层并清空编辑态（否则下次点「上传」会残留编辑模式与旧 JSON）
+  const closeUpload = () => {
+    setShowUpload(false);
+    setEditId(null);
+    setEditVersion(null);
+    setUpText('');
+    setUpName('');
+    setUpMsg(null);
+    setUpAvatar(null);
+    setUpFile(null);
+  };
+
+  // 编辑模式：导出原卡 JSON 预填（export 接口吐 raw_card 原样），提交时锁定 id+version 覆盖更新
+  const startEdit = async () => {
+    if (!selected?.id) return;
+    const id = String(selected.id);
+    const version = String(selected.characterVersion ?? selected.character_version ?? '1.0');
+    setEditId(id);
+    setEditVersion(version);
+    setUpText('');
+    setUpName('');
+    setUpMsg({ type: 'ok', text: '正在载入原卡…' });
+    setShowUpload(true);
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_API_BASE || ''}/api/characters/${encodeURIComponent(id)}/export`,
+      );
+      const raw = await res.json();
+      setUpText(JSON.stringify(raw, null, 2));
+      setUpName(raw?.data?.name ?? raw?.name ?? selected.name ?? '');
+      setUpMsg({
+        type: 'ok',
+        text: `已载入原卡（v${version}），可修改后重新发布，同版本将覆盖更新`,
+      });
+    } catch {
+      setUpMsg({ type: 'err', text: '原卡载入失败，可手动粘贴角色卡 JSON 后重新发布' });
+    }
+  };
+
+  // 删除自己的角色卡（后端校验发布者身份）
+  const onDelete = async () => {
+    if (!selected?.id || delBusy) return;
+    if (!window.confirm(`确定删除角色卡「${selected.name}」？该操作不可恢复。`)) return;
+    setDelBusy(true);
+    try {
+      await api.deleteCharacter(String(selected.id));
+      setManageOpen(false);
+      setSelected(null);
+      await load();
+    } catch (err) {
+      window.alert(err.message || '删除失败');
+    } finally {
+      setDelBusy(false);
+    }
+  };
+
   const onPickCard = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -212,10 +278,17 @@ export default function Characters() {
     const form = new FormData();
     form.append('card', JSON.stringify(cardObj));
     if (upAvatar) form.append('avatar', upAvatar);
+    // 编辑模式：锁定原卡 id + 版本，走后端 upsert 覆盖更新
+    if (editId) {
+      form.append('character_id', editId);
+      form.append('character_version', editVersion ?? '1.0');
+    }
     setUpBusy(true);
     setUpMsg(null);
     try {
       await api.uploadCharacter(form);
+      setEditId(null);
+      setEditVersion(null);
       setUpMsg({ type: 'ok', text: '上传成功，已加入角色库' });
       // 重置筛选条件，确保新卡可见并置顶（最新）
       setActiveTags([]);
@@ -224,7 +297,7 @@ export default function Characters() {
       setSort('new');
       setPage(1);
       await load();
-      setTimeout(() => setShowUpload(false), 900);
+      setTimeout(() => closeUpload(), 900);
     } catch (err) {
       setUpMsg({ type: 'err', text: err.message || '上传失败' });
     } finally {
@@ -433,6 +506,68 @@ export default function Characters() {
               </div>
             </header>
 
+            {/* 作者条：昵称+头像跳转创作者主页；自己的卡显示 编辑/管理 */}
+            {(selected.authorUserId || (user && selected.authorUserId === user.id)) && (
+              <section className="sheet-sec char-authorbar">
+                <div className="char-author-row">
+                  {selected.authorUserId && (
+                    <Link
+                      className="char-author-chip"
+                      to={`/u/${selected.authorUserId}`}
+                      onClick={() => setSelected(null)}
+                      title="查看创作者主页"
+                    >
+                      <span className="bubble-avatar sm">
+                        {selected.authorAvatar ? (
+                          <img
+                            src={selected.authorAvatar}
+                            alt=""
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <span>{(selected.authorNickname || '?').charAt(0).toUpperCase()}</span>
+                        )}
+                      </span>
+                      <span className="char-author-meta">
+                        <span className="char-author-label mono">创作者</span>
+                        <span className="char-author-name">{selected.authorNickname || '匿名'}</span>
+                      </span>
+                      <span className="char-author-arrow">→</span>
+                    </Link>
+                  )}
+                  {user && selected.authorUserId === user.id && (
+                    <div className="char-owner-actions">
+                      <button type="button" className="btn-ghost" onClick={startEdit}>
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => setManageOpen((v) => !v)}
+                      >
+                        管理
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {manageOpen && user && selected.authorUserId === user.id && (
+                  <div className="char-manage-row">
+                    <span className="char-manage-hint mono">删除后不可恢复，App 端同步消失</span>
+                    <button
+                      type="button"
+                      className="char-danger-btn"
+                      onClick={onDelete}
+                      disabled={delBusy}
+                    >
+                      {delBusy ? '删除中…' : '删除此角色卡'}
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+
             {selected.description && (
               <section className="sheet-sec">
                 <h4 className="mono">// INTRO</h4>
@@ -467,16 +602,16 @@ export default function Characters() {
 
       {/* 上传角色卡弹层 */}
       {showUpload && (
-        <div className="veil" onClick={() => !upBusy && setShowUpload(false)}>
+        <div className="veil" onClick={() => !upBusy && closeUpload()}>
           <div className="sheet upload-sheet" onClick={(e) => e.stopPropagation()}>
             <button
               className="sheet-close"
-              onClick={() => !upBusy && setShowUpload(false)}
+              onClick={() => !upBusy && closeUpload()}
               aria-label="关闭"
             >
               ×
             </button>
-            <h2 className="upload-title">上传角色卡</h2>
+            <h2 className="upload-title">{editId ? '编辑角色卡' : '上传角色卡'}</h2>
             {user && (
               <p className="upload-hint mono">
                 以身份 {user.nickname || user.email} 发布
@@ -513,7 +648,7 @@ export default function Characters() {
                 <button
                   type="button"
                   className="btn-ghost"
-                  onClick={() => setShowUpload(false)}
+                  onClick={() => closeUpload()}
                   disabled={upBusy}
                 >
                   取消

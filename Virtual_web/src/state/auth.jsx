@@ -17,7 +17,11 @@ export function AuthProvider({ children }) {
     api
       .me()
       .then((d) => setUser(d.user ?? null))
-      .catch(() => setToken(null)) // token 失效：清除本地登录态
+      .catch((err) => {
+        // 仅服务端明确判定登录失效（401）才清 token；
+        // 网络抖动 / 后端重启空窗（502/503）不清，避免误杀登录态
+        if (err?.status === 401) setToken(null);
+      })
       .finally(() => setReady(true));
   }, []);
 
