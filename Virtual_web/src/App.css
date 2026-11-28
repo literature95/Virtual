@@ -145,7 +145,7 @@ button { font-family: inherit; }
   -webkit-text-fill-color: transparent;
   letter-spacing: 0.02em;
 }
-.nav-right { display: flex; align-items: center; gap: 26px; flex-shrink: 0; }
+.nav-left { display: flex; align-items: center; gap: 30px; }
 .nav-links { display: flex; gap: 22px; }
 /* GitHub 图标 + 下载 App：同一行相邻，图标用无边框圆角块，不抢 CTA 权重 */
 .nav-actions { display: flex; align-items: center; gap: 10px; }
@@ -177,8 +177,13 @@ button { font-family: inherit; }
 }
 .nav-links a:hover { color: var(--text); }
 .nav-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  line-height: 1;
   font-size: 13.5px;
-  padding: 7px 18px;
+  padding: 0 18px;
   border-radius: 999px;
   border: 1px solid transparent;
   background:
@@ -1935,3 +1940,208 @@ button { font-family: inherit; }
 }
 .draft-publish-btn:hover:not(:disabled) { background: rgba(126, 77, 241, 0.3); }
 .draft-publish-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+/* ============ 创作者主页（抖音风） ============ */
+.profile-page { max-width: 980px; margin: 0 auto; padding: 26px 20px 60px; }
+.profile-hero {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+}
+.profile-banner {
+  height: 138px;
+  background:
+    radial-gradient(620px 220px at 88% -30%, rgba(255, 107, 149, 0.4), transparent 62%),
+    radial-gradient(560px 240px at 12% -20%, rgba(126, 77, 241, 0.55), transparent 58%),
+    radial-gradient(460px 200px at 55% 130%, rgba(80, 200, 255, 0.16), transparent 62%);
+}
+.profile-hero-in { padding: 0 26px 22px; }
+.profile-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 92px;
+  margin-top: -46px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--grad);
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  font-size: 38px;
+  font-weight: 800;
+  color: #fff;
+  flex: none;
+}
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-id { display: flex; align-items: baseline; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.profile-id h1 { margin: 0; font-size: 24px; letter-spacing: 0.5px; }
+.profile-uid { font-size: 11.5px; color: var(--text-faint); }
+.profile-stats { display: flex; gap: 26px; margin-top: 10px; font-size: 13px; color: var(--text-dim); }
+.profile-stats b { color: var(--text); font-size: 15.5px; margin-right: 5px; }
+.profile-bio { margin: 12px 0 0; font-size: 13.5px; color: var(--text-dim); line-height: 1.6; max-width: 640px; }
+.profile-actions { display: flex; gap: 10px; margin-top: 16px; }
+.profile-follow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--grad);
+  transition: filter 0.2s, transform 0.2s;
+}
+.profile-follow:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+.profile-follow.following {
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.profile-follow.following:hover:not(:disabled) { color: var(--text); border-color: var(--text-faint); transform: none; }
+.profile-follow:disabled { opacity: 0.6; cursor: wait; }
+
+.profile-tabs {
+  display: flex;
+  gap: 28px;
+  margin: 26px 2px 0;
+  border-bottom: 1px solid var(--line);
+}
+.profile-tabs button {
+  padding: 12px 2px;
+  font-size: 15px;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.profile-tabs button.active {
+  color: var(--text);
+  font-weight: 700;
+  border-bottom-color: #a06bff;
+}
+
+.profile-works { padding-top: 18px; }
+.works-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.work-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+.work-tile:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(126, 77, 241, 0.14);
+}
+.work-top { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--text-faint); }
+.work-type {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(126, 77, 241, 0.16);
+  color: #b79bff;
+}
+.work-title {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.work-excerpt {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.work-foot { display: flex; gap: 16px; margin-top: auto; padding-top: 6px; font-size: 11.5px; color: var(--text-faint); }
+
+@media (max-width: 560px) {
+  .profile-hero-in { padding: 0 18px 18px; }
+  .profile-stats { gap: 18px; }
+  .works-grid { grid-template-columns: 1fr; }
+}
+
+/* ============ 角色卡详情（App 风：立绘封面 + 信息列 + 正文区） ============ */
+.char-detail-sheet { width: min(880px, 94vw); padding: 26px 26px 20px; }
+.char-detail-hero {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+.char-detail-cover {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgba(126, 77, 241, 0.4), rgba(255, 107, 149, 0.22));
+  border: 1px solid var(--line-strong);
+  flex: none;
+}
+.char-detail-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.char-detail-letter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 72px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.9);
+}
+.char-detail-version {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(10, 10, 12, 0.66);
+  color: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(4px);
+}
+.char-detail-info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.char-detail-info h2 { margin: 4px 0 0; font-size: 26px; letter-spacing: 0.5px; }
+.char-detail-brief {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-dim);
+  line-height: 1.7;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.char-detail-info .char-authorbar { margin-top: 4px; }
+.char-detail-body {
+  margin-top: 20px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 680px) {
+  .char-detail-hero { grid-template-columns: 1fr; }
+  .char-detail-cover { max-width: 240px; }
+}

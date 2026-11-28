@@ -214,4 +214,9 @@ export const api = {
   user: (id) => requestJson(`/api/users/${id}`, { auth: true }),
   // 我的关注列表（[{id, name, avatarUrl}]，需登录）
   follows: () => requestJson('/api/follows', { auth: true }),
+  // 关注 / 取关（POST /api/follows/[userId] 是切换；取消用 DELETE）
+  followUser: (id) =>
+    requestJson(`/api/follows/${encodeURIComponent(id)}`, { method: 'POST', auth: true }),
+  unfollowUser: (id) =>
+    requestJson(`/api/follows/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true }),
 };

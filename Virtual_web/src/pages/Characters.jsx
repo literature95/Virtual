@@ -494,22 +494,33 @@ export default function Characters() {
 
       {selected && (
         <div className="veil" onClick={() => setSelected(null)}>
-          <article className="sheet" onClick={(e) => e.stopPropagation()}>
+          <article className="sheet char-detail-sheet" onClick={(e) => e.stopPropagation()}>
             <button className="sheet-close" onClick={() => setSelected(null)} aria-label="关闭">×</button>
-
-            <header className="sheet-head">
-              <span className="bubble-avatar lg">
-                <span>{selected.name.charAt(0)}</span>
-              </span>
-              <div>
+            <div className="char-detail-hero">
+              <div className="char-detail-cover">
+                {selected.avatarUrl ? (
+                  <img
+                    src={selected.avatarUrl}
+                    alt={selected.name}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : null}
+                <span className="char-detail-letter" aria-hidden="true">
+                  {selected.name.charAt(0)}
+                </span>
+                <span className="char-detail-version mono">
+                  v{selected.characterVersion ?? '1.0'}
+                </span>
+              </div>
+              <div className="char-detail-info">
                 <h2>{selected.name}</h2>
                 <div className="peek-tags">
                   {(selected.tags ?? []).map((t) => (
                     <span key={t} className="mono">{t}</span>
                   ))}
                 </div>
-              </div>
-            </header>
 
             {/* 作者条：昵称+头像跳转创作者主页；自己的卡显示 编辑/管理 */}
             {(selected.authorUserId || (user && selected.authorUserId === user.id)) && (
@@ -573,12 +584,13 @@ export default function Characters() {
               </section>
             )}
 
-            {selected.description && (
-              <section className="sheet-sec">
-                <h4 className="mono">// INTRO</h4>
-                <p>{selected.description}</p>
-              </section>
-            )}
+                {selected.description && (
+                  <p className="char-detail-brief">{selected.description}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="char-detail-body">
             {selected.persona && (
               <section className="sheet-sec">
                 <h4 className="mono">// PERSONA</h4>
@@ -601,6 +613,7 @@ export default function Characters() {
             <footer className="sheet-foot mono">
               在 App 中导入该角色卡即可开始对话
             </footer>
+            </div>
           </article>
         </div>
       )}

@@ -136,16 +136,17 @@ function App() {
           </div>
 
           <nav className="nav">
-            <Link to="/" className="nav-brand">
-              <BrandMark size={28} />
-              <span className="nav-word">Virtual</span>
-            </Link>
-            <div className="nav-right">
+            <div className="nav-left">
+              <Link to="/" className="nav-brand">
+                <BrandMark size={28} />
+                <span className="nav-word">Virtual</span>
+              </Link>
               <div className="nav-links">
                 <Link to="/">首页</Link>
                 <Link to="/characters">角色卡</Link>
               </div>
-              <div className="nav-actions">
+            </div>
+            <div className="nav-actions">
                 <a
                   className="nav-github"
                   href="https://github.com/literature95/Virtual"
@@ -175,7 +176,6 @@ function App() {
                   下载 App
                 </a>
                 <NavAuth />
-              </div>
             </div>
           </nav>
 
