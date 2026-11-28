@@ -1630,3 +1630,169 @@ button { font-family: inherit; }
     margin-top: 10px;
   }
 }
+/* ============ 个人中心（侧栏 + 内容区，参考 SkillPay 式布局） ============ */
+.acct-layout {
+  width: min(980px, 100%);
+  margin: 0 auto;
+  padding: 42px 20px 80px;
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+.acct-side {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 22px 16px 16px;
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 84px;
+}
+.acct-idcard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.acct-idmeta { min-width: 0; }
+.acct-nick {
+  font-size: 15.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct-handle {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  margin-top: 2px;
+}
+.acct-bio {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.acct-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.acct-menu button {
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.acct-menu button:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+.acct-menu button.active {
+  color: #cfc3f8;
+  background: rgba(126, 77, 241, 0.16);
+  font-weight: 600;
+}
+.acct-spacer { flex: 1; }
+.acct-logout {
+  text-align: left;
+  background: none;
+  border: 1px solid rgba(227, 117, 110, 0.35);
+  color: #f2b1ad;
+  font-size: 13.5px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.acct-logout:hover { background: rgba(227, 117, 110, 0.1); }
+
+.acct-main {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 26px 28px 28px;
+  backdrop-filter: blur(14px);
+  min-height: 420px;
+}
+.acct-panel h2 {
+  font-size: 21px;
+  font-family: var(--font-display);
+}
+.acct-panel-sub {
+  color: var(--text-dim);
+  font-size: 13px;
+  margin-top: 6px;
+  margin-bottom: 18px;
+}
+.acct-stats { margin-bottom: 6px; }
+.acct-subtag { margin-top: 18px; margin-bottom: 4px; }
+.acct-divider {
+  border-top: 1px solid var(--line);
+  margin: 22px 0;
+}
+.follow-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.follow-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  transition: background 0.15s;
+}
+.follow-row:hover { background: rgba(255, 255, 255, 0.05); }
+.follow-name {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.follow-arrow {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+.post-author {
+  margin-left: auto;
+  color: #b9a5f5;
+  font-size: 11.5px;
+}
+.post-author:hover { text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .acct-layout {
+    grid-template-columns: 1fr;
+    padding-top: 24px;
+  }
+  .acct-side {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .acct-idcard { flex: 1 1 100%; }
+  .acct-menu {
+    flex: 1;
+    flex-direction: row;
+    border-top: none;
+    padding-top: 4px;
+  }
+  .acct-menu button { padding: 8px 12px; font-size: 13px; }
+  .acct-bio, .acct-spacer { display: none; }
+  .acct-logout { margin-left: auto; }
+}

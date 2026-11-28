@@ -89,9 +89,6 @@ function NavAuth() {
       </button>
       {open && (
         <div className="nav-user-menu">
-          <Link to={`/u/${user.id}`} onClick={() => setOpen(false)}>
-            我的主页
-          </Link>
           <Link to="/account" onClick={() => setOpen(false)}>
             个人中心
           </Link>

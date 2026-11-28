@@ -43,7 +43,8 @@ src/
 官网登录注册与 App **共用同一后端 / 同一账号库**（`/api/auth/*`，JWT，SMTP 验证码真发信）：
 
 - 路由：`/login`（含忘记密码：邮箱验证码重置）、`/register`（验证码注册，成功即登录）、
-  `/account`（改昵称/简介/密码、退出）、`/u/:id`（用户主页 + 动态流）；
+  `/account`（个人中心：左侧信息卡 + 菜单【我的主页 / 我的关注 / 账号设置】+ 退出登录）、
+  `/u/:id`（用户主页 + 动态流，后端 `/api/users/[id]`）；
 - 登录态：JWT 存 `localStorage`（`virtual_token`），`AuthProvider` 启动时用 `/api/auth/me`
   校验有效性；请求封装自动带 `Authorization: Bearer`；
 - 角色卡「上传」按钮接登录态：未登录先跳登录页，登录后带身份发布（后端当前为可选鉴权）；

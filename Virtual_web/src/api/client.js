@@ -148,4 +148,6 @@ export const api = {
   },
   // 用户主页（含动态流）：未登录也可看，带 token 时返回 isFollowing/likedByMe
   user: (id) => requestJson(`/api/users/${id}`, { auth: true }),
+  // 我的关注列表（[{id, name, avatarUrl}]，需登录）
+  follows: () => requestJson('/api/follows', { auth: true }),
 };
