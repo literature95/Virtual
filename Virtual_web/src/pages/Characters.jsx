@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
@@ -106,6 +106,16 @@ export default function Characters() {
 
   useEffect(() => {
     load();
+  }, []);
+
+  // /characters?upload=1：创作者中心「创建角色卡」直达上传弹层
+  const [params] = useSearchParams();
+  useEffect(() => {
+    if (params.get('upload') === '1') {
+      if (user) setShowUpload(true);
+      else openAuth('login');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

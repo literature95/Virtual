@@ -256,4 +256,8 @@ export const api = {
       data: { action },
       auth: true,
     }),
+
+  // ── 动态（创作者中心 / 社区）──
+  createPost: (data) =>
+    requestJson('/api/posts', { method: 'POST', data, auth: true }),
 };

@@ -5,6 +5,7 @@ import Characters from './pages/Characters';
 import Orders from './pages/Orders';
 import Account from './pages/Account';
 import UserProfile from './pages/UserProfile';
+import Studio from './pages/Studio';
 import { AuthProvider, useAuth } from './state/auth';
 import { AuthDialogProvider, useAuthDialog } from './components/AuthDialog';
 import { OrderComposerProvider, useOrderComposer } from './components/OrderComposer';
@@ -184,6 +185,7 @@ function App() {
                 <Link to="/">首页</Link>
                 <Link to="/characters">角色卡</Link>
                 <Link to="/orders">委托广场</Link>
+                <Link to="/studio">创作者中心</Link>
               </div>
             </div>
             <div className="nav-actions">
@@ -227,6 +229,8 @@ function App() {
               <Route path="/characters" element={<Characters />} />
               <Route path="/orders" element={<Orders />} />
               <Route path="/account" element={<Account />} />
+              <Route path="/u/:id" element={<UserProfile />} />
+              <Route path="/studio" element={<Studio />} />
               <Route path="/u/:id" element={<UserProfile />} />
             </Routes>
           </main>

@@ -2560,6 +2560,160 @@ button { font-family: inherit; }
   line-height: 1.6;
 }
 
+/* ── 创作者中心 /studio（类比猫箱：开始创作 + 我的作品 + 草稿箱）── */
+.studio-page {
+  max-width: var(--page-max, 1240px);
+  margin: 0 auto;
+  padding: 28px var(--nav-pad, 20px) 48px;
+}
+.studio-h1 {
+  font-size: 22px;
+  font-weight: 800;
+  margin: 0 0 16px;
+  font-family: var(--font-display, inherit);
+}
+.studio-create {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.studio-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 168px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  cursor: pointer;
+  transition: filter 0.2s, transform 0.2s, box-shadow 0.25s, border-color 0.2s;
+}
+.studio-card:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(126, 77, 241, 0.18);
+}
+.studio-card.c-role { background: linear-gradient(160deg, rgba(255, 138, 76, 0.12), rgba(255, 138, 76, 0.03)); border-color: rgba(255, 138, 76, 0.22); }
+.studio-card.c-post { background: linear-gradient(160deg, rgba(126, 77, 241, 0.14), rgba(80, 160, 255, 0.06)); border-color: rgba(126, 77, 241, 0.24); }
+.studio-card.c-order { background: linear-gradient(160deg, rgba(94, 220, 160, 0.10), rgba(94, 220, 160, 0.03)); border-color: rgba(94, 220, 160, 0.20); }
+.studio-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.studio-icon.i-role { background: rgba(255, 138, 76, 0.18); color: #ffa066; }
+.studio-icon.i-post { background: rgba(126, 77, 241, 0.20); color: #cfc3f8; }
+.studio-icon.i-order { background: rgba(94, 220, 160, 0.16); color: #7fe8b4; }
+.studio-card-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.studio-card-extra {
+  font-size: 12px;
+  font-weight: 500;
+  color: #cfc3f8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.studio-works-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-top: 28px;
+}
+.studio-h2 { font-size: 18px; font-weight: 800; margin: 0; }
+.studio-draft-toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-faint);
+  font-size: 13px;
+  cursor: pointer;
+}
+.studio-draft-toggle:hover { color: var(--text); }
+.studio-draft-toggle.active { color: #cfc3f8; font-weight: 700; }
+.studio-chips {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.studio-chip {
+  height: 30px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-faint);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.studio-chip:hover { color: var(--text); border-color: rgba(126, 77, 241, 0.4); }
+.studio-chip.active {
+  background: linear-gradient(135deg, #7e4df1, #ff7a59);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+}
+.studio-sec {
+  margin: 18px 0 10px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.studio-cards-grid { margin-top: 4px; }
+.studio-draft-hint {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.studio-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 56px 16px 40px;
+  text-align: center;
+}
+.studio-empty-mark {
+  width: 72px;
+  height: 72px;
+  opacity: 0.9;
+  filter: drop-shadow(0 8px 20px rgba(126, 77, 241, 0.35));
+}
+.studio-empty-title { font-size: 15px; font-weight: 700; margin-top: 8px; }
+.studio-empty-hint { font-size: 12px; color: var(--text-faint); margin-bottom: 10px; }
+.tile-chip.draft { background: rgba(255, 176, 82, 0.85); color: #1a1a1a; }
+.studio-publish-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7e4df1, #ff7a59);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  z-index: 2;
+}
+.studio-publish-btn:disabled { opacity: 0.6; }
+
+@media (max-width: 720px) {
+  .studio-create { grid-template-columns: 1fr; gap: 10px; }
+  .studio-card { min-height: 120px; flex-direction: row; }
+}
+
 /* ── 侧栏常驻余额 ── */
 .acct-balance {
   display: flex;
