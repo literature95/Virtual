@@ -151,18 +151,70 @@ class OnlineCharacterService {
   ));
 
   /// 拉取在线角色卡列表；[backendBaseUrl] 为空时返回空
-  Future<List<OnlineCharacter>> fetchCharacters(String backendBaseUrl) async {
+  Future<List<OnlineCharacter>> fetchCharacters(
+    String backendBaseUrl, {
+    int? limit,
+    int? offset,
+  }) async {
     final base = _normalizeBase(backendBaseUrl);
     if (base.isEmpty) return const [];
-    final res = await _dio.get<List<dynamic>>(
+    final q = <String, dynamic>{
+      if (limit != null) 'limit': limit,
+      if (offset != null) 'offset': offset,
+    };
+    final res = await _dio.get<dynamic>(
       '$base/api/characters',
+      queryParameters: q.isNotEmpty ? q : null,
       options: Options(responseType: ResponseType.json),
     );
-    final data = res.data ?? const [];
-    return data
+    final dynamic data = res.data;
+    final List<dynamic> list;
+    if (data is List) {
+      list = data;
+    } else if (data is Map && data['items'] is List) {
+      list = data['items'] as List;
+    } else {
+      list = const [];
+    }
+    return list
         .map((e) => OnlineCharacter.fromJson(
             e is Map<String, dynamic> ? e : jsonDecode(jsonEncode(e))))
         .toList();
+  }
+
+  /// 分页拉取在线角色卡列表，返回 items、total 和 hasMore
+  Future<({List<OnlineCharacter> items, int total, bool hasMore})> fetchCharactersPaged(
+    String backendBaseUrl, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final base = _normalizeBase(backendBaseUrl);
+    if (base.isEmpty) {
+      return (items: const <OnlineCharacter>[], total: 0, hasMore: false);
+    }
+    final res = await _dio.get<dynamic>(
+      '$base/api/characters',
+      queryParameters: {'limit': limit, 'offset': offset},
+      options: Options(responseType: ResponseType.json),
+    );
+    final dynamic data = res.data;
+    if (data is Map) {
+      final itemsRaw = data['items'] as List<dynamic>? ?? const [];
+      final total = (data['total'] as num?)?.toInt() ?? itemsRaw.length;
+      final hasMore = data['hasMore'] == true;
+      final items = itemsRaw
+          .map((e) => OnlineCharacter.fromJson(
+              e is Map<String, dynamic> ? e : jsonDecode(jsonEncode(e))))
+          .toList();
+      return (items: items, total: total, hasMore: hasMore);
+    } else if (data is List) {
+      final items = data
+          .map((e) => OnlineCharacter.fromJson(
+              e is Map<String, dynamic> ? e : jsonDecode(jsonEncode(e))))
+          .toList();
+      return (items: items, total: items.length, hasMore: false);
+    }
+    return (items: const <OnlineCharacter>[], total: 0, hasMore: false);
   }
 
   /// 拉取单张完整角色卡（`/api/characters/:id`）

@@ -47,72 +47,187 @@ Future<Response> _onGet(RequestContext context) async {
   final uri = context.request.uri;
   final onlyMine = uri.queryParameters['mine'] == '1';
   final authorFilter = uri.queryParameters['author'];
+  final limitParam = uri.queryParameters['limit'];
+  final offsetParam = uri.queryParameters['offset'];
+  final hasPagination = limitParam != null || offsetParam != null;
+  final limit = int.tryParse(limitParam ?? '') ?? 20;
+  final offset = int.tryParse(offsetParam ?? '') ?? 0;
+
+  if (hasPagination && (limit <= 0 || offset < 0)) {
+    return Response.json(
+      statusCode: 400,
+      body: {'error': 'limit 须为正整数，offset 须为非负整数'},
+    );
+  }
+
   final me = onlyMine
       ? AuthService.userIdFromHeaders(context.request.headers)
       : null;
   if (onlyMine && me == null) {
+    if (hasPagination) {
+      return Response.json(body: {
+        'items': <Map<String, dynamic>>[],
+        'total': 0,
+        'limit': limit,
+        'offset': offset,
+        'hasMore': false,
+      });
+    }
     return Response.json(body: <Map<String, dynamic>>[]);
   }
 
   List<Map<String, dynamic>> chars;
+  int total = 0;
 
   if (db.isAvailable) {
     try {
       final conn = await db.connection;
-      final rows = onlyMine
-          ? await conn!.execute(
-              Sql.named(
-                'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
-                'greeting, persona, creator, character_version, updated_at, popularity, '
-                'published FROM characters WHERE author_user_id = @me::uuid '
-                'ORDER BY id, updated_at DESC',
-              ),
-              parameters: {'me': me},
-            )
-          : (authorFilter != null && authorFilter.isNotEmpty)
-          ? await conn!.execute(
-              // 按作者查已发布卡（公开创作者主页「角色卡」tab；草稿不外泄）
-              Sql.named(
-                'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
-                'greeting, persona, creator, character_version, updated_at, popularity '
-                'FROM characters WHERE author_user_id = @a::uuid '
-                'AND COALESCE(published, TRUE) '
-                'ORDER BY id, updated_at DESC',
-              ),
-              parameters: {'a': authorFilter},
-            )
-          : await conn!.execute(
-              // 社区列表只出已发布（草稿仅作者在「我的角色卡」可见）
-              'SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
-              'greeting, persona, creator, character_version, updated_at, popularity '
-              'FROM characters WHERE COALESCE(published, TRUE) '
-              'ORDER BY id, updated_at DESC',
-            );
-      chars = rows.map((row) {
-        final r = row.toColumnMap();
-        return {
-          'id': r['id'],
-          'name': r['name'],
-          'description': r['description'],
-          'avatar_url': r['avatar_url'],
-          'tags': CharacterCardMapper.decodeJson<List<String>>(
-            r['tags'],
-            const [],
+      if (onlyMine) {
+        if (hasPagination) {
+          final countRes = await conn!.execute(
+            Sql.named('SELECT COUNT(DISTINCT id) FROM characters WHERE author_user_id = @me::uuid'),
+            parameters: {'me': me},
+          );
+          total = (countRes.first[0] as num?)?.toInt() ?? 0;
+        }
+        final rows = await conn!.execute(
+          Sql.named(
+            'SELECT * FROM ('
+            '  SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
+            '  greeting, persona, creator, character_version, updated_at, popularity, '
+            '  published FROM characters WHERE author_user_id = @me::uuid '
+            '  ORDER BY id, updated_at DESC'
+            ') sub ORDER BY updated_at DESC NULLS LAST'
+            '${hasPagination ? ' LIMIT @limit OFFSET @offset' : ''}',
           ),
-          'greeting': r['greeting'],
-          'persona': r['persona'],
-          'creator': r['creator'],
-          'character_version': r['character_version'],
-          'updated_at': r['updated_at']?.toIso8601String(),
-          'popularity': (r['popularity'] as num?)?.toInt() ?? 0,
-          if (onlyMine) 'published': r['published'] == true,
-        };
-      }).toList();
+          parameters: {
+            'me': me,
+            if (hasPagination) 'limit': limit,
+            if (hasPagination) 'offset': offset,
+          },
+        );
+        chars = rows.map((row) {
+          final r = row.toColumnMap();
+          return {
+            'id': r['id'],
+            'name': r['name'],
+            'description': r['description'],
+            'avatar_url': r['avatar_url'],
+            'tags': CharacterCardMapper.decodeJson<List<String>>(
+              r['tags'],
+              const [],
+            ),
+            'greeting': r['greeting'],
+            'persona': r['persona'],
+            'creator': r['creator'],
+            'character_version': r['character_version'],
+            'updated_at': r['updated_at']?.toIso8601String(),
+            'popularity': (r['popularity'] as num?)?.toInt() ?? 0,
+            'published': r['published'] == true,
+          };
+        }).toList();
+        if (!hasPagination) total = chars.length;
+      } else if (authorFilter != null && authorFilter.isNotEmpty) {
+        if (hasPagination) {
+          final countRes = await conn!.execute(
+            Sql.named(
+              'SELECT COUNT(DISTINCT id) FROM characters WHERE author_user_id = @a::uuid AND COALESCE(published, TRUE)',
+            ),
+            parameters: {'a': authorFilter},
+          );
+          total = (countRes.first[0] as num?)?.toInt() ?? 0;
+        }
+        final rows = await conn!.execute(
+          Sql.named(
+            'SELECT * FROM ('
+            '  SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
+            '  greeting, persona, creator, character_version, updated_at, popularity '
+            '  FROM characters WHERE author_user_id = @a::uuid '
+            '  AND COALESCE(published, TRUE) '
+            '  ORDER BY id, updated_at DESC'
+            ') sub ORDER BY updated_at DESC NULLS LAST'
+            '${hasPagination ? ' LIMIT @limit OFFSET @offset' : ''}',
+          ),
+          parameters: {
+            'a': authorFilter,
+            if (hasPagination) 'limit': limit,
+            if (hasPagination) 'offset': offset,
+          },
+        );
+        chars = rows.map((row) {
+          final r = row.toColumnMap();
+          return {
+            'id': r['id'],
+            'name': r['name'],
+            'description': r['description'],
+            'avatar_url': r['avatar_url'],
+            'tags': CharacterCardMapper.decodeJson<List<String>>(
+              r['tags'],
+              const [],
+            ),
+            'greeting': r['greeting'],
+            'persona': r['persona'],
+            'creator': r['creator'],
+            'character_version': r['character_version'],
+            'updated_at': r['updated_at']?.toIso8601String(),
+            'popularity': (r['popularity'] as num?)?.toInt() ?? 0,
+          };
+        }).toList();
+        if (!hasPagination) total = chars.length;
+      } else {
+        if (hasPagination) {
+          final countRes = await conn!.execute(
+            'SELECT COUNT(DISTINCT id) FROM characters WHERE COALESCE(published, TRUE)',
+          );
+          total = (countRes.first[0] as num?)?.toInt() ?? 0;
+        }
+        final rows = await conn!.execute(
+          Sql.named(
+            'SELECT * FROM ('
+            '  SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
+            '  greeting, persona, creator, character_version, updated_at, popularity '
+            '  FROM characters WHERE COALESCE(published, TRUE) '
+            '  ORDER BY id, updated_at DESC'
+            ') sub ORDER BY updated_at DESC NULLS LAST'
+            '${hasPagination ? ' LIMIT @limit OFFSET @offset' : ''}',
+          ),
+          parameters: {
+            if (hasPagination) 'limit': limit,
+            if (hasPagination) 'offset': offset,
+          },
+        );
+        chars = rows.map((row) {
+          final r = row.toColumnMap();
+          return {
+            'id': r['id'],
+            'name': r['name'],
+            'description': r['description'],
+            'avatar_url': r['avatar_url'],
+            'tags': CharacterCardMapper.decodeJson<List<String>>(
+              r['tags'],
+              const [],
+            ),
+            'greeting': r['greeting'],
+            'persona': r['persona'],
+            'creator': r['creator'],
+            'character_version': r['character_version'],
+            'updated_at': r['updated_at']?.toIso8601String(),
+            'popularity': (r['popularity'] as num?)?.toInt() ?? 0,
+          };
+        }).toList();
+        if (!hasPagination) total = chars.length;
+      }
     } catch (e) {
-      chars = SeedData.characters;
+      total = SeedData.characters.length;
+      chars = hasPagination
+          ? SeedData.characters.skip(offset).take(limit).toList()
+          : SeedData.characters;
     }
   } else {
-    chars = SeedData.characters;
+    total = SeedData.characters.length;
+    chars = hasPagination
+        ? SeedData.characters.skip(offset).take(limit).toList()
+        : SeedData.characters;
   }
 
   final summary = chars.map((c) {
@@ -124,6 +239,16 @@ Future<Response> _onGet(RequestContext context) async {
     // mine=1 额外带发布状态（前端据此分「已发布 / 未发布」）
     return onlyMine ? {...json, 'published': c['published'] == true} : json;
   }).toList();
+
+  if (hasPagination) {
+    return Response.json(body: {
+      'items': summary,
+      'total': total,
+      'limit': limit,
+      'offset': offset,
+      'hasMore': offset + summary.length < total,
+    });
+  }
 
   return Response.json(body: summary);
 }

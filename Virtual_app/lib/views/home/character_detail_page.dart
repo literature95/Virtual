@@ -10,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../providers/character_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/avatar_storage_service.dart';
 import '../../services/online_character_service.dart';
 import '../../theme/tavo_brand.dart';
 import '../common/cosmos_background.dart';
@@ -178,6 +179,26 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
       }
     }
 
+    // 立绘完全离线化：将在线立绘持久化下载到本地应用存储目录（README #308）
+    // 离线/断网时角色库仍能正常展示高清立绘；同时保留原网络 URL 作为远端来源追溯。
+    String? localAvatar = full.avatarUrl;
+    if (full.avatarUrl != null && full.avatarUrl!.isNotEmpty) {
+      try {
+        final saved = await AvatarStorageService.instance.ensureLocalAvatar(
+          full.avatarUrl,
+          targetId: full.id,
+        );
+        if (saved != null) localAvatar = saved;
+      } catch (_) {
+        // 网络或 IO 异常降级使用原 URL
+      }
+    }
+
+    final extensions = Map<String, dynamic>.from(full.importExtensions);
+    if (full.avatarUrl != null) {
+      extensions['remoteAvatarUrl'] = full.avatarUrl;
+    }
+
     return characters.createCharacter(
       name: full.name,
       nickname: full.nickname,
@@ -185,7 +206,7 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
       personality: full.personality,
       scenario: full.scenario,
       firstMessage: full.firstMessage,
-      avatarPath: full.avatarUrl,
+      avatarPath: localAvatar,
       creatorNotes: full.creatorNotes,
       systemPrompt: full.systemPrompt,
       postHistoryInstructions: full.postHistoryInstructions,
@@ -197,7 +218,7 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
       exampleMessages: full.exampleMessages,
       groupOnlyGreetings: full.groupOnlyGreetings,
       creatorNotesMultilingual: full.creatorNotesMultilingual,
-      extensions: full.importExtensions,
+      extensions: extensions,
       lorebookId: lorebookId,
     );
   }

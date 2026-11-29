@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:convert';
@@ -13,20 +13,40 @@ import '../models/regex_rule.dart';
 import '../models/chat_theme.dart';
 import '../models/persona.dart';
 import '../models/plugin.dart';
+import 'sqlite_storage.dart';
 
-/// 本地数据库（基于 SharedPreferences + JSON）
-/// 确保项目开箱即用，后续可平滑迁移到 ObjectBox / Hive
+/// 本地数据库（支持 SQLite 高性能引擎 + SharedPreferences 平滑降级）
+/// 确保超长会话（数千条消息）在移动端秒级读写且具备断网韧性
 class AppDatabase extends ChangeNotifier {
   static AppDatabase? _instance;
   final SharedPreferences _prefs;
   final _uuid = const Uuid();
+  AppSqliteStorage? _sqlite;
 
-  AppDatabase._(this._prefs);
+  AppDatabase._(this._prefs, [this._sqlite]);
 
-  static Future<AppDatabase> init() async {
+  /// 底层 SQLite 存储引擎（当前平台支持并初始化成功时非空）
+  AppSqliteStorage? get sqlite => _sqlite;
+
+  static Future<AppDatabase> init({AppSqliteStorage? sqliteStorage}) async {
     if (_instance != null) return _instance!;
     final prefs = await SharedPreferences.getInstance();
-    final db = AppDatabase._(prefs);
+    
+    AppSqliteStorage? sqlite = sqliteStorage;
+    if (sqlite == null) {
+      try {
+        final storage = AppSqliteStorage();
+        final success = await storage.init();
+        if (success) {
+          sqlite = storage;
+          await storage.migrateFromPrefs(prefs);
+        }
+      } catch (e) {
+        debugPrint('SQLite 引擎暂不可用，保持 SharedPreferences 运行: $e');
+      }
+    }
+
+    final db = AppDatabase._(prefs, sqlite);
     db._migrateLegacyMessages();
     _instance = db;
     return _instance!;
@@ -234,12 +254,18 @@ class AppDatabase extends ChangeNotifier {
       cached.add(msg);
       cached.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     }
+    if (_sqlite?.isOpen == true) {
+      await _sqlite!.saveMessage(conversationId, msg);
+    }
     _prefs.setString(_msgKey(conversationId, msg.id), jsonEncode(msg.toJson()));
     notifyListeners();
   }
 
   Future<void> deleteMessage(String conversationId, String messageId) async {
     _msgCache[conversationId]?.removeWhere((m) => m.id == messageId);
+    if (_sqlite?.isOpen == true) {
+      await _sqlite!.deleteMessage(conversationId, messageId);
+    }
     _prefs.remove(_msgKey(conversationId, messageId));
     notifyListeners();
   }
@@ -247,6 +273,9 @@ class AppDatabase extends ChangeNotifier {
   /// 清空指定对话的所有消息（含旧版整表 key，幂等）
   Future<void> clearMessages(String conversationId) async {
     _msgCache[conversationId] = [];
+    if (_sqlite?.isOpen == true) {
+      await _sqlite!.clearMessages(conversationId);
+    }
     final prefix = '$_kMessagesOne${conversationId}_';
     final keys = _prefs.getKeys().where((k) => k.startsWith(prefix)).toList();
     for (final key in keys) {

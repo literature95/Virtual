@@ -73,7 +73,10 @@ export const api = {
     const q = new URLSearchParams(params).toString();
     return request(`/api/metadata${q ? '?' + q : ''}`);
   },
-  characters: () => request('/api/characters'),
+  characters: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/api/characters${q ? '?' + q : ''}`);
+  },
   character: (id) => request(`/api/characters/${id}`),
   // 我的角色卡（?mine=1，需登录；发布时记录了作者的卡）
   charactersMine: () => requestJson('/api/characters?mine=1', { auth: true }),

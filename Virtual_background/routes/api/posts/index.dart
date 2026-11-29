@@ -31,11 +31,45 @@ Future<Response> _onGet(RequestContext context) async {
   final community = uri.queryParameters['community'];
   final onlyFollowing = uri.queryParameters['following'] == '1';
   final me = AuthService.userIdFromHeaders(context.request.headers);
+  final onlyLiked = uri.queryParameters['liked'] == '1';
+
+  final limitParam = uri.queryParameters['limit'];
+  final offsetParam = uri.queryParameters['offset'];
+  final hasPagination = limitParam != null || offsetParam != null;
+  final limit = int.tryParse(limitParam ?? '') ?? (hasPagination ? 20 : 100);
+  final offset = int.tryParse(offsetParam ?? '') ?? 0;
+
+  if (hasPagination && (limit <= 0 || offset < 0)) {
+    return Response.json(
+      statusCode: 400,
+      body: {'error': 'limit 须为正整数，offset 须为非负整数'},
+    );
+  }
 
   // ?liked=1：我点赞过的动态（按点赞时间倒序，需登录）
-  final onlyLiked = uri.queryParameters['liked'] == '1';
   if (onlyLiked) {
-    if (me == null) return Response.json(body: <Map<String, dynamic>>[]);
+    if (me == null) {
+      if (hasPagination) {
+        return Response.json(body: {
+          'items': <Map<String, dynamic>>[],
+          'total': 0,
+          'limit': limit,
+          'offset': offset,
+          'hasMore': false,
+        });
+      }
+      return Response.json(body: <Map<String, dynamic>>[]);
+    }
+
+    int total = 0;
+    if (hasPagination) {
+      final countRes = await conn.execute(
+        Sql.named('SELECT COUNT(*)::int FROM post_likes pl WHERE pl.user_id = @me::uuid'),
+        parameters: {'me': me},
+      );
+      total = (countRes.first[0] as num?)?.toInt() ?? 0;
+    }
+
     final likedRows = await conn.execute(Sql.named('''
 SELECT p.id, p.user_id, p.type, p.title, p.content, p.community, p.tags,
        p.character_id, p.dialogue, p.location, p.location_lat, p.location_lng,
@@ -47,11 +81,39 @@ SELECT p.id, p.user_id, p.type, p.title, p.content, p.community, p.tags,
 FROM community_posts p JOIN users u ON u.id = p.user_id
 JOIN post_likes pl ON pl.post_id = p.id AND pl.user_id = @me::uuid
 ORDER BY pl.created_at DESC
-LIMIT 100
-'''), parameters: {'me': me});
-    return Response.json(
-      body: likedRows.map((r) => postJsonFromRow(r.toColumnMap())).toList(),
-    );
+LIMIT @limit OFFSET @offset
+'''), parameters: {
+      'me': me,
+      'limit': limit,
+      'offset': offset,
+    });
+
+    final items = likedRows.map((r) => postJsonFromRow(r.toColumnMap())).toList();
+    if (hasPagination) {
+      return Response.json(body: {
+        'items': items,
+        'total': total,
+        'limit': limit,
+        'offset': offset,
+        'hasMore': offset + items.length < total,
+      });
+    }
+    return Response.json(body: items);
+  }
+
+  int total = 0;
+  if (hasPagination) {
+    final countRes = await conn.execute(Sql.named('''
+SELECT COUNT(*)::int FROM community_posts p
+WHERE (@community::text IS NULL OR p.community = @community)
+  AND (@only_following = false OR p.user_id IN (
+        SELECT followee_id FROM follows WHERE follower_id = @me::uuid))
+'''), parameters: {
+      'community': (community == null || community.isEmpty) ? null : community,
+      'only_following': onlyFollowing,
+      'me': me ?? '00000000-0000-0000-0000-000000000000',
+    });
+    total = (countRes.first[0] as num?)?.toInt() ?? 0;
   }
 
   final rows = await conn.execute(Sql.named('''
@@ -69,17 +131,28 @@ WHERE (@community::text IS NULL OR p.community = @community)
   AND (@only_following = false OR p.user_id IN (
         SELECT followee_id FROM follows WHERE follower_id = @me::uuid))
 ORDER BY p.created_at DESC
-LIMIT 100
+LIMIT @limit OFFSET @offset
 '''), parameters: {
     'community': (community == null || community.isEmpty) ? null : community,
     'only_following': onlyFollowing,
     'me': me ?? '00000000-0000-0000-0000-000000000000',
+    'limit': limit,
+    'offset': offset,
   });
 
+  final items = rows.map((r) => postJsonFromRow(r.toColumnMap())).toList();
+  if (hasPagination) {
+    return Response.json(body: {
+      'items': items,
+      'total': total,
+      'limit': limit,
+      'offset': offset,
+      'hasMore': offset + items.length < total,
+    });
+  }
+
   // 行 → JSON 的唯一映射入口（见 lib/community_mapper.dart）
-  return Response.json(
-    body: rows.map((r) => postJsonFromRow(r.toColumnMap())).toList(),
-  );
+  return Response.json(body: items);
 }
 
 Future<Response> _onPost(RequestContext context) async {

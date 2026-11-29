@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../data/app_database.dart';
 import '../../models/character.dart';
 import '../../providers/character_provider.dart';
+import '../../services/avatar_storage_service.dart';
 import '../../services/character_import_service.dart';
 import '../../utils/png_card_extractor.dart' show hasPngSignature;
 
@@ -54,6 +55,17 @@ class CharacterImportFlow {
     }
 
     final c = bundle.character;
+    String? finalAvatar = avatarOverride ?? c.avatarPath;
+    if (finalAvatar != null && finalAvatar.isNotEmpty) {
+      try {
+        final saved = await AvatarStorageService.instance.ensureLocalAvatar(
+          finalAvatar,
+          targetId: c.id,
+        );
+        if (saved != null) finalAvatar = saved;
+      } catch (_) {}
+    }
+
     final created =
         await context.read<CharacterProvider>().createCharacter(
               name: c.name,
@@ -62,7 +74,7 @@ class CharacterImportFlow {
               personality: c.personality,
               scenario: c.scenario,
               firstMessage: c.firstMessage,
-              avatarPath: avatarOverride ?? c.avatarPath,
+              avatarPath: finalAvatar,
               creatorNotes: c.creatorNotes,
               systemPrompt: c.systemPrompt,
               postHistoryInstructions: c.postHistoryInstructions,
@@ -103,10 +115,17 @@ class CharacterImportFlow {
       final service = CharacterImportService(_dio());
       final bundle = service.importBundleFromBytes(bytes, sourceName: '角色卡文件');
 
-      // PNG 卡：整张卡图就是立绘，转 data URL 随角色落库
+      // PNG 卡：整张卡图就是立绘，写入本地持久化目录（避免巨型 data URL 撑爆 SharedPreferences）
       String? avatar;
       if (hasPngSignature(bytes)) {
-        avatar = 'data:image/png;base64,${base64Encode(bytes)}';
+        try {
+          avatar = await AvatarStorageService.instance.saveAvatarBytes(
+            bytes,
+            targetId: bundle.character.id,
+            extension: 'png',
+          );
+        } catch (_) {}
+        avatar ??= 'data:image/png;base64,${base64Encode(bytes)}';
       }
 
       if (!context.mounted) return;

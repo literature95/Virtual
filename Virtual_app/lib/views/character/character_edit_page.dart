@@ -1,11 +1,15 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_database.dart';
 import '../../models/character.dart';
 import '../../models/lorebook.dart';
 import '../../models/persona.dart';
+import 'dart:io' show File;
+import 'package:file_picker/file_picker.dart';
 import '../../providers/character_provider.dart';
+import '../../services/app_image_cache.dart';
+import '../../services/avatar_storage_service.dart';
 
 /// 角色编辑页
 ///
@@ -377,13 +381,39 @@ class _CharacterEditPageState extends State<CharacterEditPage>
 
   // ==================== 头像选择 ====================
 
-  void _onAvatarTap() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('暂无图片，后续版本支持'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+  Future<void> _onAvatarTap() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.first;
+      final bytes = file.bytes ??
+          (file.path != null && file.path!.isNotEmpty
+              ? await File(file.path!).readAsBytes()
+              : null);
+      if (bytes == null || bytes.isEmpty) return;
+
+      final ext = file.extension ?? 'png';
+      final savedPath = await AvatarStorageService.instance.saveAvatarBytes(
+        bytes,
+        targetId: widget.characterId,
+        extension: ext,
+      );
+      if (savedPath != null && mounted) {
+        setState(() {
+          _avatarPath = savedPath;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('选择头像失败: $e')),
+        );
+      }
+    }
   }
 
   // ==================== 删除角色 ====================
@@ -477,20 +507,17 @@ class _CharacterEditPageState extends State<CharacterEditPage>
             child: CircleAvatar(
               radius: 48,
               backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: _avatarPath != null
-                  ? ClipOval(
-                      child: Image.asset(
-                        _avatarPath!,
-                        fit: BoxFit.cover,
-                        width: 96,
-                        height: 96,
-                      ),
-                    )
-                  : Icon(
+              backgroundImage: AppImageCache.providerFor(
+                _avatarPath,
+                decodeWidth: 192,
+              ),
+              child: _avatarPath == null
+                  ? Icon(
                       Icons.add_a_photo,
                       size: 32,
                       color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
+                    )
+                  : null,
             ),
           ),
         ),
