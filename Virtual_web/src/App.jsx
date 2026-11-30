@@ -278,7 +278,6 @@ function AppContent() {
               <span className="nav-word">Virtual</span>
             </Link>
             <div className="nav-links">
-              <Link to="/">{t('nav.home')}</Link>
               <Link to="/characters">{t('nav.characters')}</Link>
               <Link to="/orders">{t('nav.orders')}</Link>
               <Link to="/studio">{t('nav.studio')}</Link>
