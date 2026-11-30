@@ -1,15 +1,19 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:io' show File;
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_database.dart';
 import '../../models/character.dart';
 import '../../models/lorebook.dart';
 import '../../models/persona.dart';
-import 'dart:io' show File;
-import 'package:file_picker/file_picker.dart';
 import '../../providers/character_provider.dart';
 import '../../services/app_image_cache.dart';
 import '../../services/avatar_storage_service.dart';
+import '../../services/character_import_service.dart';
+import '../../utils/png_card_extractor.dart' show hasPngSignature;
+import 'character_import_flow.dart';
 
 /// 角色编辑页
 ///
@@ -31,6 +35,9 @@ class _CharacterEditPageState extends State<CharacterEditPage>
   // 基本信息
   final _nameController = TextEditingController();
   final _nicknameController = TextEditingController();
+  final _creatorController = TextEditingController();
+  final _characterVersionController = TextEditingController(text: '1.0');
+  final _sourceController = TextEditingController();
   final _tagController = TextEditingController();
   List<String> _tags = [];
   String? _avatarPath;
@@ -48,6 +55,8 @@ class _CharacterEditPageState extends State<CharacterEditPage>
   List<CharacterExampleMessage> _exampleMessages = [];
 
   // 高级
+  final _systemPromptController = TextEditingController();
+  final _postHistoryInstructionsController = TextEditingController();
   String? _selectedLorebookId;
   String? _selectedPersonaId;
   CharacterBubbleStyle _bubbleStyle = CharacterBubbleStyle.standard;
@@ -76,12 +85,17 @@ class _CharacterEditPageState extends State<CharacterEditPage>
     _tabController.dispose();
     _nameController.dispose();
     _nicknameController.dispose();
+    _creatorController.dispose();
+    _characterVersionController.dispose();
+    _sourceController.dispose();
     _descriptionController.dispose();
     _personalityController.dispose();
     _scenarioController.dispose();
     _firstMessageController.dispose();
     _creatorNotesController.dispose();
     _tagController.dispose();
+    _systemPromptController.dispose();
+    _postHistoryInstructionsController.dispose();
     for (final ctrl in _alternateGreetingControllers) {
       ctrl.dispose();
     }
@@ -113,11 +127,17 @@ class _CharacterEditPageState extends State<CharacterEditPage>
   void _populateFromCharacter(Character character) {
     _nameController.text = character.name;
     _nicknameController.text = character.nickname ?? '';
+    _creatorController.text = character.creator ?? '';
+    _characterVersionController.text = character.characterVersion ?? '1.0';
+    _sourceController.text = character.source ?? '';
     _descriptionController.text = character.description ?? '';
     _personalityController.text = character.personality ?? '';
     _scenarioController.text = character.scenario ?? '';
     _firstMessageController.text = character.firstMessage ?? '';
     _creatorNotesController.text = character.creatorNotes ?? '';
+    _systemPromptController.text = character.systemPrompt ?? '';
+    _postHistoryInstructionsController.text =
+        character.postHistoryInstructions ?? '';
     _tags = List.from(character.tags);
     _avatarPath = character.avatarPath;
     _bubbleStyle = character.bubbleStyle;
@@ -127,6 +147,9 @@ class _CharacterEditPageState extends State<CharacterEditPage>
     _exampleMessages = List.from(character.exampleMessages);
 
     // 填充替代问候
+    for (final ctrl in _alternateGreetingControllers) {
+      ctrl.dispose();
+    }
     _alternateGreetingControllers.clear();
     if (character.alternateGreetings.isNotEmpty) {
       for (final greeting in character.alternateGreetings) {
@@ -179,6 +202,22 @@ class _CharacterEditPageState extends State<CharacterEditPage>
           creatorNotes: _creatorNotesController.text.trim().isEmpty
               ? null
               : _creatorNotesController.text.trim(),
+          systemPrompt: _systemPromptController.text.trim().isEmpty
+              ? null
+              : _systemPromptController.text.trim(),
+          postHistoryInstructions:
+              _postHistoryInstructionsController.text.trim().isEmpty
+                  ? null
+                  : _postHistoryInstructionsController.text.trim(),
+          creator: _creatorController.text.trim().isEmpty
+              ? null
+              : _creatorController.text.trim(),
+          characterVersion: _characterVersionController.text.trim().isEmpty
+              ? '1.0'
+              : _characterVersionController.text.trim(),
+          source: _sourceController.text.trim().isEmpty
+              ? null
+              : _sourceController.text.trim(),
           avatarPath: _avatarPath,
           tags: _tags,
           alternateGreetings: alternateGreetings,
@@ -211,6 +250,22 @@ class _CharacterEditPageState extends State<CharacterEditPage>
         creatorNotes: _creatorNotesController.text.trim().isEmpty
             ? null
             : _creatorNotesController.text.trim(),
+        systemPrompt: _systemPromptController.text.trim().isEmpty
+            ? null
+            : _systemPromptController.text.trim(),
+        postHistoryInstructions:
+            _postHistoryInstructionsController.text.trim().isEmpty
+                ? null
+                : _postHistoryInstructionsController.text.trim(),
+        creator: _creatorController.text.trim().isEmpty
+            ? null
+            : _creatorController.text.trim(),
+        characterVersion: _characterVersionController.text.trim().isEmpty
+            ? '1.0'
+            : _characterVersionController.text.trim(),
+        source: _sourceController.text.trim().isEmpty
+            ? null
+            : _sourceController.text.trim(),
         avatarPath: _avatarPath,
         tags: _tags,
         alternateGreetings: alternateGreetings,
@@ -379,6 +434,72 @@ class _CharacterEditPageState extends State<CharacterEditPage>
     });
   }
 
+  // ==================== 角色卡导入与自动提取 ====================
+
+  Future<void> _importCardIntoEditor() async {
+    try {
+      final bytes =
+          await CharacterImportFlow.pickCardBytes(const ['png', 'json']);
+      if (bytes == null) return;
+
+      String? autoAvatarPath;
+      final isPng = hasPngSignature(bytes);
+      if (isPng) {
+        autoAvatarPath = await AvatarStorageService.instance.saveAvatarBytes(
+          bytes,
+          targetId: widget.characterId,
+          extension: 'png',
+        );
+      }
+
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
+        ),
+      );
+      final service = CharacterImportService(dio);
+      final bundle =
+          service.importBundleFromBytes(bytes, sourceName: '导入的角色卡');
+
+      // 若卡内附带世界书，自动落库并关联
+      if (bundle.hasLorebook) {
+        try {
+          await AppDatabase.instance.saveLorebook(bundle.lorebook!);
+          _selectedLorebookId = bundle.lorebook!.id;
+        } catch (_) {}
+      }
+
+      setState(() {
+        _populateFromCharacter(bundle.character);
+        if (autoAvatarPath != null && autoAvatarPath.isNotEmpty) {
+          _avatarPath = autoAvatarPath;
+        }
+      });
+
+      if (mounted) {
+        final tip = isPng
+            ? '已解析「${bundle.character.name}」，已自动将 PNG 设为角色立绘'
+            : '已解析「${bundle.character.name}」卡片数据并填充字段';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tip),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('导入角色卡失败: $e'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
+  }
+
   // ==================== 头像选择 ====================
 
   Future<void> _onAvatarTap() async {
@@ -466,6 +587,11 @@ class _CharacterEditPageState extends State<CharacterEditPage>
         title: Text(_isEditing ? '编辑角色' : '新角色'),
         centerTitle: true,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.file_upload_outlined),
+            tooltip: '导入角色卡 (PNG / JSON)',
+            onPressed: _importCardIntoEditor,
+          ),
           TextButton(
             onPressed: _saveCharacter,
             child: const Text('保存'),
@@ -500,6 +626,66 @@ class _CharacterEditPageState extends State<CharacterEditPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // 导入角色卡快捷卡片
+        Card(
+          margin: const EdgeInsets.only(bottom: 20),
+          elevation: 0,
+          color: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest
+              .withValues(alpha: 0.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: Theme.of(context)
+                  .colorScheme
+                  .outlineVariant
+                  .withValues(alpha: 0.5),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.auto_awesome,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '导入角色卡 (PNG / JSON)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '自动提取设定并使用 PNG 作为角色立绘',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(
+                  onPressed: _importCardIntoEditor,
+                  icon: const Icon(Icons.file_open, size: 16),
+                  label: const Text('导入'),
+                ),
+              ],
+            ),
+          ),
+        ),
+
         // 头像
         Center(
           child: GestureDetector(
@@ -550,6 +736,45 @@ class _CharacterEditPageState extends State<CharacterEditPage>
             border: OutlineInputBorder(),
             hintText: '可选，角色的称呼或小名',
           ),
+        ),
+        const SizedBox(height: 16),
+        // 创作者
+        TextFormField(
+          controller: _creatorController,
+          decoration: const InputDecoration(
+            labelText: '创作者',
+            border: OutlineInputBorder(),
+            hintText: '可选，角色创作者署名',
+          ),
+        ),
+        const SizedBox(height: 16),
+        // 版本与出处
+        Row(
+          children: [
+            Expanded(
+              flex: 1,
+              child: TextFormField(
+                controller: _characterVersionController,
+                decoration: const InputDecoration(
+                  labelText: '版本号',
+                  border: OutlineInputBorder(),
+                  hintText: '如 1.0',
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: TextFormField(
+                controller: _sourceController,
+                decoration: const InputDecoration(
+                  labelText: '出处 / 来源',
+                  border: OutlineInputBorder(),
+                  hintText: '如 原创、Tavern',
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 24),
         // 标签
@@ -938,6 +1163,36 @@ class _CharacterEditPageState extends State<CharacterEditPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // 系统提示词
+        const _SectionTitle('系统提示词 (System Prompt)'),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _systemPromptController,
+          maxLines: 4,
+          minLines: 2,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            hintText: '覆盖默认系统提示词，用于注入核心系统指令...',
+            alignLabelWithHint: true,
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // 历史后置指令
+        const _SectionTitle('历史后置指令 (Post-History Instructions)'),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _postHistoryInstructionsController,
+          maxLines: 3,
+          minLines: 2,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            hintText: '插入在最后几条历史对话之后的指令，用于强化语气...',
+            alignLabelWithHint: true,
+          ),
+        ),
+        const SizedBox(height: 24),
+
         // 关联 Lorebook
         const _SectionTitle('关联 Lorebook'),
         const SizedBox(height: 8),

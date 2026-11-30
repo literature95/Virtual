@@ -26,6 +26,7 @@ class Character {
   final String? creatorNotes; // 证据：pp.txt [pp+0x37f8]
   final String? systemPrompt; // 证据：pp.txt [pp+0x3828]
   final String? postHistoryInstructions; // 证据：pp.txt [pp+0x3838]
+  final String? thoughtPattern; // CCv3 思考模式与 <think> 协议
   final List<String> tags; // 证据：pp+0x3858
   final List<String> alternateGreetings; // 证据：pp+0x3848
   final List<CharacterExampleMessage> exampleMessages; // 对应 mesExample
@@ -75,6 +76,7 @@ class Character {
     this.creatorNotes,
     this.systemPrompt,
     this.postHistoryInstructions,
+    this.thoughtPattern,
     this.tags = const [],
     this.alternateGreetings = const [],
     this.exampleMessages = const [],
@@ -114,6 +116,7 @@ class Character {
     String? creatorNotes,
     String? systemPrompt,
     String? postHistoryInstructions,
+    String? thoughtPattern,
     List<String>? tags,
     List<String>? alternateGreetings,
     List<CharacterExampleMessage>? exampleMessages,
@@ -147,6 +150,7 @@ class Character {
       systemPrompt: systemPrompt ?? this.systemPrompt,
       postHistoryInstructions:
           postHistoryInstructions ?? this.postHistoryInstructions,
+      thoughtPattern: thoughtPattern ?? this.thoughtPattern,
       tags: tags ?? this.tags,
       alternateGreetings: alternateGreetings ?? this.alternateGreetings,
       exampleMessages: exampleMessages ?? this.exampleMessages,
@@ -182,6 +186,8 @@ class Character {
         'creatorNotes': creatorNotes,
         'systemPrompt': systemPrompt,
         'postHistoryInstructions': postHistoryInstructions,
+        'thoughtPattern': thoughtPattern,
+        'thought_pattern': thoughtPattern,
         'tags': tags,
         'alternateGreetings': alternateGreetings,
         'exampleMessages': exampleMessages.map((e) => e.toJson()).toList(),
@@ -207,10 +213,17 @@ class Character {
       name: name,
         nickname: json['nickname'],
         description: json['description'],
-        personality: json['personality'],
+        personality: json['personality'] ?? json['persona'],
         scenario: json['scenario'],
-        firstMessage: json['firstMessage'] ?? json['firstMes'],
-        avatarPath: json['avatarPath'] ?? json['avatar'],
+        firstMessage: json['first_mes'] ??
+            json['first_message'] ??
+            json['firstMessage'] ??
+            json['firstMes'] ??
+            json['greeting'],
+        avatarPath: json['avatar_url'] ??
+            json['avatarUrl'] ??
+            json['avatarPath'] ??
+            json['avatar'],
         avatarStyle: CharacterAvatarStyle.values.firstWhere(
           (e) => e.name == json['avatarStyle'],
           orElse: () => CharacterAvatarStyle.circle,
@@ -223,25 +236,42 @@ class Character {
           (e) => e.name == json['bubbleFontStyle'],
           orElse: () => CharacterBubbleFontStyle.normal,
         ),
-        creatorNotes: json['creatorNotes'],
-        systemPrompt: json['systemPrompt'],
-        postHistoryInstructions: json['postHistoryInstructions'],
+        creatorNotes: json['creator_notes'] ?? json['creatorNotes'],
+        systemPrompt: json['system_prompt'] ?? json['systemPrompt'],
+        postHistoryInstructions: json['post_history_instructions'] ??
+            json['postHistoryInstructions'],
+        thoughtPattern: json['thought_pattern'] ?? json['thoughtPattern'],
         tags: List<String>.from(json['tags'] ?? []),
-        alternateGreetings:
-            List<String>.from(json['alternateGreetings'] ?? []),
-        exampleMessages: (json['exampleMessages'] as List?)
-                ?.map((e) => CharacterExampleMessage.fromJson(e))
-                .toList() ??
-            // 兼容 mesExample 字段（CCv3 格式）
-            parseMesExample(json['mesExample'], charName: name),
-        groupOnlyGreetings:
-            List<String>.from(json['groupOnlyGreetings'] ?? []),
+        alternateGreetings: List<String>.from(
+            json['alternate_greetings'] ?? json['alternateGreetings'] ?? []),
+        exampleMessages: json['example_messages'] is List
+            ? (json['example_messages'] as List)
+                .map((e) => CharacterExampleMessage.fromJson(
+                    e is Map<String, dynamic>
+                        ? e
+                        : Map<String, dynamic>.from(e as Map)))
+                .toList()
+            : json['exampleMessages'] is List
+                ? (json['exampleMessages'] as List)
+                    .map((e) => CharacterExampleMessage.fromJson(
+                        e is Map<String, dynamic>
+                            ? e
+                            : Map<String, dynamic>.from(e as Map)))
+                    .toList()
+                : parseMesExample(
+                    json['mes_example'] ?? json['mesExample'],
+                    charName: name),
+        groupOnlyGreetings: List<String>.from(
+            json['group_only_greetings'] ?? json['groupOnlyGreetings'] ?? []),
         creator: json['creator'],
-        characterVersion: json['characterVersion'],
+        characterVersion:
+            json['character_version'] ?? json['characterVersion'],
         source: json['source'],
         extensions: Map<String, dynamic>.from(json['extensions'] ?? {}),
         creatorNotesMultilingual: Map<String, String>.from(
-            json['creatorNotesMultilingual'] ?? {}),
+            json['creator_notes_multilingual'] ??
+                json['creatorNotesMultilingual'] ??
+                {}),
         lorebookId: json['lorebookId'],
         personaId: json['personaId'],
         isPinned: json['isPinned'] ?? json['pinned'] ?? false,

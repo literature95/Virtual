@@ -10,6 +10,9 @@ class AuthUser {
   final String? nickname;
   final String? avatarUrl;
   final String? bio;
+  final int coinBalance;
+  final int coinFrozen;
+  final String? createdAt;
 
   const AuthUser({
     required this.id,
@@ -17,6 +20,9 @@ class AuthUser {
     this.nickname,
     this.avatarUrl,
     this.bio,
+    this.coinBalance = 100,
+    this.coinFrozen = 0,
+    this.createdAt,
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
@@ -25,6 +31,13 @@ class AuthUser {
         nickname: j['nickname']?.toString(),
         avatarUrl: j['avatarUrl']?.toString(),
         bio: j['bio']?.toString(),
+        coinBalance: (j['coinBalance'] is num)
+            ? (j['coinBalance'] as num).toInt()
+            : 100,
+        coinFrozen: (j['coinFrozen'] is num)
+            ? (j['coinFrozen'] as num).toInt()
+            : 0,
+        createdAt: j['createdAt']?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -33,7 +46,31 @@ class AuthUser {
         'nickname': nickname,
         'avatarUrl': avatarUrl,
         'bio': bio,
+        'coinBalance': coinBalance,
+        'coinFrozen': coinFrozen,
+        'createdAt': createdAt,
       };
+
+  AuthUser copyWith({
+    String? id,
+    String? email,
+    String? nickname,
+    String? avatarUrl,
+    String? bio,
+    int? coinBalance,
+    int? coinFrozen,
+    String? createdAt,
+  }) =>
+      AuthUser(
+        id: id ?? this.id,
+        email: email ?? this.email,
+        nickname: nickname ?? this.nickname,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
+        bio: bio ?? this.bio,
+        coinBalance: coinBalance ?? this.coinBalance,
+        coinFrozen: coinFrozen ?? this.coinFrozen,
+        createdAt: createdAt ?? this.createdAt,
+      );
 }
 
 class AuthException implements Exception {

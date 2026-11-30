@@ -4,27 +4,23 @@ import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
 import { useOrderComposer } from '../components/OrderComposer';
+import { useI18n } from '../i18n';
 
 // ── 委托广场：全部待接单（pending）订单的暗黑卡片流 ──
-//
-// 数据：GET /api/orders?status=pending（一次拉 100 条，搜索 / 模型 / 分级在
-// 客户端过滤——委托量到千级再切换服务端分页 + 过滤参数）。
-// 接单：PATCH /api/orders/:id {status:'processing'}（后端校验：不能接自己的单，
-// 并发抢单只有一个赢家）。
 
 const FETCH_LIMIT = 100;
 
-function timeAgo(iso) {
+function formatTimeAgo(iso, t, locale) {
   const ms = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ms) || ms < 0) return '';
   const min = Math.floor(ms / 60000);
-  if (min < 1) return '刚刚';
-  if (min < 60) return `${min} 分钟前`;
+  if (min < 1) return t('common.timeJustNow');
+  if (min < 60) return t('common.timeMinutesAgo', { n: min });
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h} 小时前`;
+  if (h < 24) return t('common.timeHoursAgo', { n: h });
   const d = Math.floor(h / 24);
-  if (d < 30) return `${d} 天前`;
-  return new Date(iso).toLocaleDateString('zh-CN');
+  if (d < 30) return t('common.timeDaysAgo', { n: d });
+  return new Date(iso).toLocaleDateString(locale === 'ja' ? 'ja-JP' : locale === 'en' ? 'en-US' : 'zh-CN');
 }
 
 function matchesQuery(o, q) {
@@ -45,6 +41,7 @@ export default function Orders() {
   const { user } = useAuth();
   const { openAuth } = useAuthDialog();
   const { openComposer } = useOrderComposer();
+  const { t, locale } = useI18n();
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -133,7 +130,7 @@ export default function Orders() {
       setOrders((prev) => prev.filter((o) => o.id !== selected.id));
       setSelected(null);
     } catch (err) {
-      setAcceptMsg({ type: 'err', text: err.message || '接单失败' });
+      setAcceptMsg({ type: 'err', text: err.message || t('orders.acceptFailed') });
       // 大概率是并发抢单输了（409）或已被接走：刷新列表
       load();
     } finally {
@@ -147,8 +144,8 @@ export default function Orders() {
     <div className="orders-page">
       <header className="page-head">
         <span className="mono section-tag">// ORDERS</span>
-        <h1>委托广场</h1>
-        <p>发布你的需求，让创作者接单交付；预算由平台托管，交付确认后才划出</p>
+        <h1>{t('orders.title')}</h1>
+        <p>{t('orders.headerDesc')}</p>
       </header>
 
       {/* 顶部居中搜索栏 */}
@@ -164,10 +161,10 @@ export default function Orders() {
             type="search"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="搜索委托标题 / 描述 / 模型 / 发布人"
-            aria-label="搜索委托"
+            placeholder={t('orders.searchPlaceholder')}
+            aria-label={t('orders.searchPlaceholder')}
           />
-          <button type="submit" className="search-btn">搜索</button>
+          <button type="submit" className="search-btn">{t('orders.searchBtn')}</button>
         </form>
       </div>
 
@@ -181,7 +178,7 @@ export default function Orders() {
             className={grade === 'all' ? 'active' : ''}
             onClick={() => setGrade('all')}
           >
-            全部
+            {t('orders.gradeAll')}
           </button>
           <button
             type="button"
@@ -190,7 +187,7 @@ export default function Orders() {
             className={grade === 'sfw' ? 'active' : ''}
             onClick={() => setGrade('sfw')}
           >
-            SFW
+            {t('orders.gradeSfw')}
           </button>
           <button
             type="button"
@@ -199,7 +196,7 @@ export default function Orders() {
             className={grade === 'r18' ? 'active' : ''}
             onClick={() => setGrade('r18')}
           >
-            R18
+            {t('orders.gradeR18')}
           </button>
         </div>
         <div className="toolbar-spacer" />
@@ -207,13 +204,13 @@ export default function Orders() {
           type="button"
           className="upload-btn"
           onClick={() => (user ? openComposer() : openAuth('login'))}
-          title={user ? '发布一个委托，预算冻结托管' : '登录后可发布委托'}
+          title={user ? t('orders.postOrderTip') : t('orders.postOrderLoginTip')}
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 16V4M7 9l5-5 5 5" />
             <path d="M5 20h14" />
           </svg>
-          发布委托
+          {t('orders.postOrder')}
         </button>
       </div>
 
@@ -225,7 +222,7 @@ export default function Orders() {
             className={`tag-chip ${model === '' ? 'active' : ''}`}
             onClick={() => setModel('')}
           >
-            全部模型
+            {t('orders.allModels')}
           </button>
           {models.map((m) => (
             <button
@@ -242,7 +239,7 @@ export default function Orders() {
 
       {loading && (
         <div className="loading mono">
-          <span className="live-dot on" /> 正在加载委托…
+          <span className="live-dot on" /> {t('orders.loadingOrders')}
         </div>
       )}
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
@@ -251,13 +248,13 @@ export default function Orders() {
         <>
           <div className="char-count mono">
             {query.trim() || model || grade !== 'all'
-              ? `命中 ${filtered.length} / ${orders.length} 个待接单委托`
-              : `共 ${orders.length} 个待接单委托`}
+              ? t('orders.matchCount', { match: filtered.length, total: orders.length })
+              : t('orders.totalCount', { total: orders.length })}
           </div>
 
           {filtered.length === 0 ? (
             <div className="char-empty mono">
-              还没有待接单的委托 · 点右上角「发布委托」发一个
+              {t('orders.emptyNotice')}
             </div>
           ) : (
             <div className="order-grid">
@@ -281,22 +278,22 @@ export default function Orders() {
                   <div className="order-meta mono">
                     {o.targetModel
                       ? <span className="order-model">◇ {o.targetModel}</span>
-                      : <span className="order-model none">未指定模型</span>}
-                    <span className="order-time">{timeAgo(o.createdAt)}</span>
+                      : <span className="order-model none">{t('orders.unspecifiedModel')}</span>}
+                    <span className="order-time">{formatTimeAgo(o.createdAt, t, locale)}</span>
                   </div>
                   <div className="order-foot">
-                    <Link to={`/u/${o.buyer?.id ?? ''}`} className="order-buyer" title="查看发布者主页">
+                    <Link to={`/u/${o.buyer?.id ?? ''}`} className="order-buyer" title={t('orders.viewPublisher')}>
                       <span className="bubble-avatar sm">
                         <span>{(o.buyer?.name || '?').charAt(0).toUpperCase()}</span>
                       </span>
-                      <span className="order-buyer-name">{o.buyer?.name || '匿名'}</span>
+                      <span className="order-buyer-name">{o.buyer?.name || t('orders.anonymous')}</span>
                     </Link>
                     <button
                       type="button"
                       className={`order-view ${isMine(o) ? 'mine' : ''}`}
                       onClick={() => setSelected(o)}
                     >
-                      {isMine(o) ? '查看详情 · 等待接单' : '查看详情 / 接单'}
+                      {isMine(o) ? t('orders.viewMine') : t('orders.viewAndAccept')}
                     </button>
                   </div>
                 </article>
@@ -313,7 +310,7 @@ export default function Orders() {
             className="sheet order-detail-sheet"
             onClick={(e) => e.stopPropagation()}
           >
-            <button className="sheet-close" onClick={() => setSelected(null)} aria-label="关闭">
+            <button className="sheet-close" onClick={() => setSelected(null)} aria-label={t('common.close')}>
               ×
             </button>
 
@@ -327,15 +324,15 @@ export default function Orders() {
                   {selected.isR18 ? 'R18' : 'SFW'}
                 </span>
                 <span className="order-status-chip mono">
-                  {selected.status === 'pending' ? '待接单' : selected.status}
+                  {selected.status === 'pending' ? t('orders.statusPending') : selected.status}
                 </span>
               </div>
               <h2>{selected.title}</h2>
               <div className="order-detail-meta mono">
                 {selected.targetModel
-                  ? <span>◇ 目标模型：{selected.targetModel}</span>
-                  : <span>◇ 未指定模型</span>}
-                <span>◷ {timeAgo(selected.createdAt)}发布</span>
+                  ? <span>{t('orders.targetModelMeta', { model: selected.targetModel })}</span>
+                  : <span>{t('orders.unspecifiedModelMeta')}</span>}
+                <span>{t('orders.postedAt', { time: formatTimeAgo(selected.createdAt, t, locale) })}</span>
                 <span>№ {selected.id}</span>
               </div>
               <Link to={`/u/${selected.buyer?.id ?? ''}`} className="char-author-chip order-detail-buyer">
@@ -343,8 +340,8 @@ export default function Orders() {
                   <span>{(selected.buyer?.name || '?').charAt(0).toUpperCase()}</span>
                 </span>
                 <span className="char-author-meta">
-                  <span className="char-author-label mono">发布者</span>
-                  <span className="char-author-name">{selected.buyer?.name || '匿名'}</span>
+                  <span className="char-author-label mono">{t('orders.buyerLabel')}</span>
+                  <span className="char-author-name">{selected.buyer?.name || t('orders.anonymous')}</span>
                 </span>
                 <span className="char-author-arrow">→</span>
               </Link>
@@ -353,13 +350,13 @@ export default function Orders() {
             <div className="order-detail-body">
               {selected.description ? (
                 <section className="sheet-sec">
-                  <h4 className="mono">// 需求描述</h4>
+                  <h4 className="mono">{t('orders.descTitle')}</h4>
                   <p className="order-detail-desc">{selected.description}</p>
                 </section>
               ) : (
                 <section className="sheet-sec">
-                  <h4 className="mono">// 需求描述</h4>
-                  <p className="order-detail-desc dim">（发布者没有填写详细描述）</p>
+                  <h4 className="mono">{t('orders.descTitle')}</h4>
+                  <p className="order-detail-desc dim">{t('orders.noDesc')}</p>
                 </section>
               )}
             </div>
@@ -367,7 +364,7 @@ export default function Orders() {
             <footer className="order-detail-foot">
               {isMine(selected) ? (
                 <p className="order-foot-hint mono">
-                  这是你自己发布的委托 · 预算已冻结托管，等待创作者接单
+                  {t('orders.mineFootHint')}
                 </p>
               ) : (
                 <>
@@ -380,10 +377,10 @@ export default function Orders() {
                     onClick={() => (user ? accept() : openAuth('login'))}
                     disabled={acceptBusy}
                   >
-                    {acceptBusy ? '接单中…' : `接单 · 托管预算 ${selected.budget} 虚拟币`}
+                    {acceptBusy ? t('orders.acceptBusy') : t('orders.acceptBtn', { budget: selected.budget })}
                   </button>
                   <p className="order-foot-hint mono">
-                    接单后进入「进行中」，交付并经买家确认后预算划入你的余额
+                    {t('orders.acceptFootHint')}
                   </p>
                 </>
               )}

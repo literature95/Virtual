@@ -21,7 +21,7 @@ class AppDatabase extends ChangeNotifier {
   static AppDatabase? _instance;
   final SharedPreferences _prefs;
   final _uuid = const Uuid();
-  AppSqliteStorage? _sqlite;
+  final AppSqliteStorage? _sqlite;
 
   AppDatabase._(this._prefs, [this._sqlite]);
 

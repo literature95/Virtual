@@ -34,9 +34,19 @@ class OnlineCharacter {
   final Map<String, dynamic> extensions;
   final Map<String, String> creatorNotesMultilingual;
 
-  /// 世界书（详情接口下发的 `characterBook`；列表精简条目为 null）。
+  /// 世界书（详情接口下发的 `characterBook` 或 `character_book`；列表精简条目为 null）。
   /// 「加入角色库」导入时据此落库为独立 Lorebook，避免角色全在世界书的卡丢失内容。
   final Map<String, dynamic>? characterBook;
+
+  // --- 社区与元数据扩展字段 ---
+  final String? authorUserId;
+  final String? authorNickname;
+  final String? authorAvatar;
+  final String? updatedAt;
+  final int popularity;
+  final bool published;
+  final String? thoughtPattern;
+  final String? mesExample;
 
   const OnlineCharacter({
     required this.id,
@@ -62,44 +72,172 @@ class OnlineCharacter {
     this.extensions = const {},
     this.creatorNotesMultilingual = const {},
     this.characterBook,
+    this.authorUserId,
+    this.authorNickname,
+    this.authorAvatar,
+    this.updatedAt,
+    this.popularity = 0,
+    this.published = true,
+    this.thoughtPattern,
+    this.mesExample,
   });
 
   factory OnlineCharacter.fromJson(Map<String, dynamic> json) {
     List<String> stringList(Object? raw) =>
         (raw as List<dynamic>? ?? []).map((e) => e.toString()).toList();
 
-    return OnlineCharacter(
-      id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? '未命名',
-      description: json['description']?.toString() ?? '',
-      avatarUrl: json['avatarUrl']?.toString(),
-      tags: stringList(json['tags']),
-      greeting: json['greeting']?.toString(),
-      persona: json['persona']?.toString(),
-      firstMessage: json['firstMessage']?.toString(),
-      nickname: json['nickname']?.toString(),
-      personality: json['personality']?.toString(),
-      scenario: json['scenario']?.toString(),
-      systemPrompt: json['systemPrompt']?.toString(),
-      postHistoryInstructions: json['postHistoryInstructions']?.toString(),
-      creatorNotes: json['creatorNotes']?.toString(),
-      creator: json['creator']?.toString(),
-      characterVersion: json['characterVersion']?.toString(),
-      source: json['source']?.toString(),
-      alternateGreetings: stringList(json['alternateGreetings']),
-      groupOnlyGreetings: stringList(json['groupOnlyGreetings']),
-      exampleMessages: (json['exampleMessages'] as List<dynamic>? ?? [])
+    final id = json['id']?.toString() ?? '';
+    final name = json['name']?.toString() ?? '未命名';
+    final nickname = json['nickname']?.toString();
+    final description = json['description']?.toString() ?? '';
+    final personality = json['personality']?.toString();
+    final persona = json['persona']?.toString();
+    final scenario = json['scenario']?.toString();
+
+    // 首条问候语优先级：snake_case 标准字段 > camelCase / 历史字段
+    final firstMsg = json['first_mes']?.toString() ??
+        json['first_message']?.toString() ??
+        json['firstMessage']?.toString() ??
+        json['greeting']?.toString();
+
+    final avatar =
+        json['avatar_url']?.toString() ?? json['avatarUrl']?.toString();
+    final tags = stringList(json['tags']);
+    final altGreetings = stringList(
+      json['alternate_greetings'] ?? json['alternateGreetings'],
+    );
+    final groupGreetings = stringList(
+      json['group_only_greetings'] ?? json['groupOnlyGreetings'],
+    );
+
+    final rawExamples = json['example_messages'] ?? json['exampleMessages'];
+    final mesExampleStr =
+        json['mes_example']?.toString() ?? json['mesExample']?.toString();
+    List<CharacterExampleMessage> exampleMsgs = [];
+    if (rawExamples is List && rawExamples.isNotEmpty) {
+      exampleMsgs = rawExamples
           .map((e) => CharacterExampleMessage.fromJson(
               e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map)))
-          .toList(),
-      extensions: Map<String, dynamic>.from(json['extensions'] ?? {}),
-      creatorNotesMultilingual: (json['creatorNotesMultilingual'] as Map? ?? {})
-          .map((k, v) => MapEntry(k.toString(), v.toString())),
-      characterBook: json['characterBook'] is Map
-          ? Map<String, dynamic>.from(json['characterBook'])
-          : null,
+          .toList();
+    } else if (mesExampleStr != null && mesExampleStr.isNotEmpty) {
+      exampleMsgs = Character.parseMesExample(mesExampleStr, charName: name);
+    }
+
+    final extMap = json['extensions'] is Map
+        ? Map<String, dynamic>.from(json['extensions'] as Map)
+        : <String, dynamic>{};
+
+    final rawMultilingual =
+        json['creator_notes_multilingual'] ?? json['creatorNotesMultilingual'];
+    final notesMultilingual = rawMultilingual is Map
+        ? rawMultilingual.map((k, v) => MapEntry(k.toString(), v.toString()))
+        : <String, String>{};
+
+    final rawBook = json['character_book'] ?? json['characterBook'];
+    final book =
+        rawBook is Map ? Map<String, dynamic>.from(rawBook) : null;
+
+    final popularityVal = json['popularity'] is num
+        ? (json['popularity'] as num).toInt()
+        : int.tryParse(json['popularity']?.toString() ?? '0') ?? 0;
+
+    return OnlineCharacter(
+      id: id,
+      name: name,
+      nickname: nickname,
+      description: description,
+      avatarUrl: avatar,
+      tags: tags,
+      greeting: firstMsg,
+      persona: persona,
+      firstMessage: firstMsg,
+      personality: personality,
+      scenario: scenario,
+      systemPrompt: json['system_prompt']?.toString() ??
+          json['systemPrompt']?.toString(),
+      postHistoryInstructions: json['post_history_instructions']?.toString() ??
+          json['postHistoryInstructions']?.toString(),
+      creatorNotes: json['creator_notes']?.toString() ??
+          json['creatorNotes']?.toString(),
+      creator: json['creator']?.toString(),
+      characterVersion: json['character_version']?.toString() ??
+          json['characterVersion']?.toString(),
+      source: json['source']?.toString(),
+      alternateGreetings: altGreetings,
+      groupOnlyGreetings: groupGreetings,
+      exampleMessages: exampleMsgs,
+      extensions: extMap,
+      creatorNotesMultilingual: notesMultilingual,
+      characterBook: book,
+      authorUserId: json['author_user_id']?.toString() ??
+          json['authorUserId']?.toString(),
+      authorNickname: json['author_nickname']?.toString() ??
+          json['authorNickname']?.toString(),
+      authorAvatar: json['author_avatar']?.toString() ??
+          json['authorAvatar']?.toString(),
+      updatedAt:
+          json['updated_at']?.toString() ?? json['updatedAt']?.toString(),
+      popularity: popularityVal,
+      published: json['published'] == null ? true : (json['published'] == true),
+      thoughtPattern: json['thought_pattern']?.toString() ??
+          json['thoughtPattern']?.toString(),
+      mesExample: mesExampleStr,
     );
   }
+
+  /// 序列化为规范 JSON（兼具标准 snake_case 权威字段与 camelCase 镜像）
+  Map<String, dynamic> toJson() => {
+        // 权威 snake_case 标准字段
+        'id': id,
+        'name': name,
+        'nickname': nickname ?? '',
+        'description': description,
+        'personality': personality ?? '',
+        'scenario': scenario ?? '',
+        'first_mes': firstMessage ?? greeting ?? '',
+        'mes_example': mesExample ?? '',
+        'system_prompt': systemPrompt ?? '',
+        'post_history_instructions': postHistoryInstructions ?? '',
+        'creator_notes': creatorNotes ?? '',
+        'creator': creator ?? '',
+        'character_version': characterVersion ?? '1.0',
+        'tags': tags,
+        'alternate_greetings': alternateGreetings,
+        'group_only_greetings': groupOnlyGreetings,
+        'avatar_url': avatarUrl,
+        'source': source ?? '',
+        'example_messages': exampleMessages.map((e) => e.toJson()).toList(),
+        'extensions': extensions,
+        'creator_notes_multilingual': creatorNotesMultilingual,
+        'character_book': characterBook,
+        'author_user_id': authorUserId,
+        'author_nickname': authorNickname,
+        'author_avatar': authorAvatar,
+        'thought_pattern': thoughtPattern ?? '',
+        'published': published,
+        'updated_at': updatedAt,
+        'popularity': popularity,
+
+        // 兼容 camelCase 镜像
+        'thoughtPattern': thoughtPattern ?? '',
+        'avatarUrl': avatarUrl,
+        'greeting': firstMessage ?? greeting ?? '',
+        'firstMessage': firstMessage ?? greeting ?? '',
+        'persona': personality ?? '',
+        'systemPrompt': systemPrompt ?? '',
+        'postHistoryInstructions': postHistoryInstructions ?? '',
+        'creatorNotes': creatorNotes ?? '',
+        'characterVersion': characterVersion ?? '1.0',
+        'alternateGreetings': alternateGreetings,
+        'groupOnlyGreetings': groupOnlyGreetings,
+        'exampleMessages': exampleMessages.map((e) => e.toJson()).toList(),
+        'creatorNotesMultilingual': creatorNotesMultilingual,
+        'characterBook': characterBook,
+        'authorUserId': authorUserId,
+        'authorNickname': authorNickname,
+        'authorAvatar': authorAvatar,
+        'updatedAt': updatedAt,
+      };
 
   /// 是否为完整角色卡（含结构化人设），而非列表精简条目
   bool get isFullCard =>
@@ -129,6 +267,7 @@ class OnlineCharacter {
         creatorNotes: creatorNotes,
         systemPrompt: systemPrompt,
         postHistoryInstructions: postHistoryInstructions,
+        thoughtPattern: thoughtPattern,
         tags: tags,
         alternateGreetings: alternateGreetings,
         exampleMessages: exampleMessages,

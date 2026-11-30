@@ -2,15 +2,13 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
+import { useI18n } from '../i18n';
 
 // ── 发布委托弹窗（全局）：顶栏「发布委托」按钮打开 ──
-//
-// 表单：标题 / 要求描述 / 预算（虚拟币）/ 目标模型 / 内容分级（SFW·R18）。
-// 提交走 POST /api/orders：后端校验买家 coin_balance，足够则扣除并等额转入
-// coin_frozen（托管冻结）。余额不足（HTTP 402）时提示充值（通道暂未开放）。
 
 function OrderComposer({ open, onClose }) {
   const { user, refresh } = useAuth();
+  const { t } = useI18n();
   const nav = useNavigate();
 
   const [title, setTitle] = useState('');
@@ -51,7 +49,7 @@ function OrderComposer({ open, onClose }) {
     if (busy) return;
     const value = parseInt(budget, 10);
     if (!Number.isInteger(value) || value <= 0) {
-      setMsg({ type: 'err', text: '预算需为正整数虚拟币' });
+      setMsg({ type: 'err', text: t('orderComposer.budgetInvalid') });
       return;
     }
     setBusy(true);
@@ -66,7 +64,7 @@ function OrderComposer({ open, onClose }) {
       });
       setMsg({
         type: 'ok',
-        text: `委托已发布（${r.order?.id ?? ''}），预算 ${value} 虚拟币已转入托管冻结`,
+        text: t('orderComposer.createdSuccess', { id: r.order?.id ?? '', value }),
       });
       await refresh(); // 刷新登录态里的虚拟币余额
       // 广场页可能已经打开（同路由导航不会重挂载），广播事件让它重新拉列表
@@ -82,10 +80,10 @@ function OrderComposer({ open, onClose }) {
         setMsg({
           type: 'err',
           needRecharge: true,
-          text: `虚拟币余额不足：当前可用 ${cur}，本次需 ${need}。请先到「我的钱包」充值。`,
+          text: t('orderComposer.insufficientCoins', { cur, need }),
         });
       } else {
-        setMsg({ type: 'err', text: err.message || '发布失败，请稍后重试' });
+        setMsg({ type: 'err', text: err.message || t('orderComposer.createFailed') });
       }
     } finally {
       setBusy(false);
@@ -99,41 +97,41 @@ function OrderComposer({ open, onClose }) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="发布委托"
+        aria-label={t('orderComposer.modalTitle')}
       >
-        <button className="sheet-close" onClick={() => !busy && onClose()} aria-label="关闭">
+        <button className="sheet-close" onClick={() => !busy && onClose()} aria-label={t('common.close')}>
           ×
         </button>
-        <h2 className="auth-sheet-title">发布委托</h2>
+        <h2 className="auth-sheet-title">{t('orderComposer.modalTitle')}</h2>
         <p className="auth-sheet-sub">
-          预算将从可用余额转入平台托管冻结，创作者交付、你确认后才会划出
+          {t('orderComposer.modalDesc')}
         </p>
 
         <form className="auth-form" onSubmit={submit}>
           <label className="auth-field">
-            <span className="auth-label">标题</span>
+            <span className="auth-label">{t('orderComposer.titleField')}</span>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="一句话说清你要什么，如：写一首深夜便利店主题的歌"
+              placeholder={t('orderComposer.titlePlaceholder')}
               maxLength={60}
               required
             />
           </label>
           <label className="auth-field">
-            <span className="auth-label">要求描述</span>
+            <span className="auth-label">{t('orderComposer.descField')}</span>
             <textarea
               className="auth-textarea"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="风格、篇幅、交付形式、其它要求（可选，最多 5000 字）"
+              placeholder={t('orderComposer.descPlaceholder')}
               maxLength={5000}
               rows={4}
             />
           </label>
           <label className="auth-field">
-            <span className="auth-label">预算（虚拟币）</span>
+            <span className="auth-label">{t('orderComposer.budgetField')}</span>
             <input
               type="number"
               inputMode="numeric"
@@ -141,24 +139,24 @@ function OrderComposer({ open, onClose }) {
               step="1"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
-              placeholder={`可用 ${user.coinBalance ?? 0} 虚拟币`}
+              placeholder={t('orderComposer.budgetPlaceholder', { bal: user.coinBalance ?? 0 })}
               required
             />
           </label>
           <label className="auth-field">
-            <span className="auth-label">目标模型（可选）</span>
+            <span className="auth-label">{t('orderComposer.targetModelField')}</span>
             <input
               type="text"
               value={targetModel}
               onChange={(e) => setTargetModel(e.target.value)}
-              placeholder="希望创作者用什么模型完成，如 suno-v5"
+              placeholder={t('orderComposer.targetModelPlaceholder')}
               maxLength={60}
             />
           </label>
 
           <div className="auth-field">
-            <span className="auth-label">内容分级</span>
-            <div className="seg order-grade-seg" role="tablist" aria-label="内容分级">
+            <span className="auth-label">{t('orderComposer.gradingField')}</span>
+            <div className="seg order-grade-seg" role="tablist" aria-label={t('orderComposer.gradingField')}>
               <button
                 type="button"
                 role="tab"
@@ -166,7 +164,7 @@ function OrderComposer({ open, onClose }) {
                 className={!isR18 ? 'active' : ''}
                 onClick={() => setIsR18(false)}
               >
-                SFW · 全年龄
+                {t('orderComposer.sfw')}
               </button>
               <button
                 type="button"
@@ -175,7 +173,7 @@ function OrderComposer({ open, onClose }) {
                 className={isR18 ? 'active' : ''}
                 onClick={() => setIsR18(true)}
               >
-                R18
+                {t('orderComposer.r18')}
               </button>
             </div>
           </div>
@@ -190,14 +188,19 @@ function OrderComposer({ open, onClose }) {
                 nav('/account?tab=wallet');
               }}
             >
-              去充值
+              {t('orderComposer.rechargeBtn')}
             </button>
           )}
           <button type="submit" className="auth-btn" disabled={busy}>
-            {busy ? '发布中…' : `发布委托 · 冻结 ${budget && parseInt(budget, 10) > 0 ? parseInt(budget, 10) : '—'} 虚拟币`}
+            {busy ? t('orderComposer.submitting') : t('orderComposer.submitAction', {
+              budget: budget && parseInt(budget, 10) > 0 ? parseInt(budget, 10) : '—',
+            })}
           </button>
           <p className="order-wallet mono">
-            我的虚拟币：可用 {user.coinBalance ?? 0} · 托管冻结 {user.coinFrozen ?? 0}
+            {t('orderComposer.myCoins', {
+              bal: user.coinBalance ?? 0,
+              frozen: user.coinFrozen ?? 0,
+            })}
             <button
               type="button"
               className="wallet-link"
@@ -206,7 +209,7 @@ function OrderComposer({ open, onClose }) {
                 nav('/account?tab=wallet');
               }}
             >
-              充值
+              {t('orderComposer.rechargeAction')}
             </button>
           </p>
         </form>

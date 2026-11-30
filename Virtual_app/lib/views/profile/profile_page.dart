@@ -99,7 +99,119 @@ class ProfilePage extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // ── 第二区块：我的角色卡 ──
+        // ── 第二区块：我的钱包与委托（交易闭环）──
+        _section(
+          scheme: scheme,
+          child: Column(
+            children: [
+              // 钱包余额栏：可用币 / 托管冻结
+              InkWell(
+                onTap: () => auth.isLoggedIn
+                    ? context.push('/orders')
+                    : context.push('/login'),
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      _iconBox(
+                          Icons.account_balance_wallet_outlined, TavoColors.amber),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  '虚拟币钱包',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                if (auth.isLoggedIn)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: TavoColors.amber
+                                          .withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      '托管保障',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: TavoColors.amber,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              auth.isLoggedIn
+                                  ? '可用 ${auth.user!.coinBalance} 币  ·  冻结 ${auth.user!.coinFrozen} 币'
+                                  : '登录查看虚拟币与托管资产',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: auth.isLoggedIn
+                                    ? TavoColors.amber
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => auth.isLoggedIn
+                            ? context.push('/orders/create')
+                            : context.push('/login'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: TavoColors.violet,
+                          side: const BorderSide(color: TavoColors.violet),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          visualDensity: VisualDensity.compact,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        icon: const Icon(Icons.add, size: 15),
+                        label: const Text(
+                          '发委托',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Divider(
+                  height: 16,
+                  indent: 46,
+                  color: scheme.outlineVariant),
+              _navRow(
+                scheme: scheme,
+                icon: Icons.assignment_outlined,
+                iconColor: TavoColors.violet,
+                title: '我的委托',
+                desc: '发布定制需求 · 进度跟踪 · 验收交付',
+                onTap: () => auth.isLoggedIn
+                    ? context.push('/orders')
+                    : context.push('/login'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // ── 第三区块：我的角色卡 ──
         _section(
           scheme: scheme,
           child: _assetRow(

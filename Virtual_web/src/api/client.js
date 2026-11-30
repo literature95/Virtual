@@ -181,6 +181,46 @@ export const api = {
     return res.json().catch(() => ({}));
   },
 
+  // 编辑角色卡（仅原作者本人；PUT /api/characters/[id]）
+  // 支持 FormData（若上传了新立绘文件）或普通 JSON 对象
+  // 支持 save_mode: 'new_version'（发布新版本，默认）或 'overwrite'（覆盖当前版本）
+  updateCharacter: async (id, payload) => {
+    const isFormData = payload instanceof FormData;
+    const headers = headersWithAuth(
+      isFormData ? {} : { 'Content-Type': 'application/json' },
+    );
+    const body = isFormData ? payload : JSON.stringify(payload);
+    const res = await fetch(
+      `${BASE_URL}/api/characters/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        headers,
+        body,
+      },
+    );
+    let result = null;
+    try {
+      result = await res.json();
+    } catch {
+      /* 非 JSON 响应 */
+    }
+    if (!res.ok) {
+      let msg = result?.error || result?.message;
+      if (!msg) {
+        msg =
+          res.status === 401
+            ? '登录已过期，请重新登录'
+            : res.status === 403
+              ? '只有角色卡的原作者可编辑该角色卡'
+              : res.status === 404
+                ? '角色卡不存在'
+                : `更新失败（HTTP ${res.status}）`;
+      }
+      throw new Error(msg);
+    }
+    return result;
+  },
+
   // ── 账号（与 App 同一后端 / 同一账号库）──
   // sendCode：purpose='register'|'reset'；SMTP 未配置的降级模式响应带 devCode
   sendCode: (email, purpose = 'register') =>

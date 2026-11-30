@@ -39,6 +39,9 @@ import '../views/plugin/plugin_list_page.dart';
 import '../views/debug/debug_page.dart';
 import '../views/auth/login_page.dart';
 import '../views/auth/register_page.dart';
+import '../views/order/create_order_page.dart';
+import '../views/order/my_orders_page.dart';
+import '../views/order/order_detail_page.dart';
 
 /// 应用路由表。
 ///
@@ -99,6 +102,23 @@ class AppRouter {
       GoRoute(
         path: '/profile/password',
         builder: (context, state) => const ChangePasswordPage(),
+      ),
+
+      // 委托与预算托管闭环（买家端）
+      GoRoute(
+        path: '/orders',
+        builder: (context, state) => const MyOrdersPage(),
+      ),
+      GoRoute(
+        path: '/orders/create',
+        builder: (context, state) => const CreateOrderPage(),
+      ),
+      GoRoute(
+        path: '/orders/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return OrderDetailPage(orderId: id);
+        },
       ),
 
       // 端点（API 接入）

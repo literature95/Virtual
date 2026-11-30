@@ -128,6 +128,18 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 手动更新虚拟币余额与冻结（发委托扣减/取消退款/验收完成时后端直接下发，避免额外请求）
+  void updateBalance(int balance, int frozen) {
+    final current = user;
+    if (current == null) return;
+    user = current.copyWith(coinBalance: balance, coinFrozen: frozen);
+    final t = token;
+    if (t != null) {
+      _prefs.setString(_kSession, jsonEncode({'token': t, 'user': user!.toJson()}));
+    }
+    notifyListeners();
+  }
+
   Future<void> logout() async {
     token = null;
     user = null;

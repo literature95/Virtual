@@ -94,7 +94,7 @@ Future<Response> _onGet(RequestContext context) async {
           Sql.named(
             'SELECT * FROM ('
             '  SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
-            '  greeting, persona, creator, character_version, updated_at, popularity, '
+            '  greeting, first_message, persona, personality, creator, character_version, updated_at, popularity, '
             '  published FROM characters WHERE author_user_id = @me::uuid '
             '  ORDER BY id, updated_at DESC'
             ') sub ORDER BY updated_at DESC NULLS LAST'
@@ -118,7 +118,10 @@ Future<Response> _onGet(RequestContext context) async {
               const [],
             ),
             'greeting': r['greeting'],
+            'first_mes': r['first_message'] ?? r['greeting'],
+            'first_message': r['first_message'],
             'persona': r['persona'],
+            'personality': r['personality'] ?? r['persona'],
             'creator': r['creator'],
             'character_version': r['character_version'],
             'updated_at': r['updated_at']?.toIso8601String(),
@@ -141,7 +144,7 @@ Future<Response> _onGet(RequestContext context) async {
           Sql.named(
             'SELECT * FROM ('
             '  SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
-            '  greeting, persona, creator, character_version, updated_at, popularity '
+            '  greeting, first_message, persona, personality, creator, character_version, updated_at, popularity '
             '  FROM characters WHERE author_user_id = @a::uuid '
             '  AND COALESCE(published, TRUE) '
             '  ORDER BY id, updated_at DESC'
@@ -166,7 +169,10 @@ Future<Response> _onGet(RequestContext context) async {
               const [],
             ),
             'greeting': r['greeting'],
+            'first_mes': r['first_message'] ?? r['greeting'],
+            'first_message': r['first_message'],
             'persona': r['persona'],
+            'personality': r['personality'] ?? r['persona'],
             'creator': r['creator'],
             'character_version': r['character_version'],
             'updated_at': r['updated_at']?.toIso8601String(),
@@ -185,7 +191,7 @@ Future<Response> _onGet(RequestContext context) async {
           Sql.named(
             'SELECT * FROM ('
             '  SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
-            '  greeting, persona, creator, character_version, updated_at, popularity '
+            '  greeting, first_message, persona, personality, creator, character_version, updated_at, popularity '
             '  FROM characters WHERE COALESCE(published, TRUE) '
             '  ORDER BY id, updated_at DESC'
             ') sub ORDER BY updated_at DESC NULLS LAST'
@@ -208,7 +214,10 @@ Future<Response> _onGet(RequestContext context) async {
               const [],
             ),
             'greeting': r['greeting'],
+            'first_mes': r['first_message'] ?? r['greeting'],
+            'first_message': r['first_message'],
             'persona': r['persona'],
+            'personality': r['personality'] ?? r['persona'],
             'creator': r['creator'],
             'character_version': r['character_version'],
             'updated_at': r['updated_at']?.toIso8601String(),
@@ -392,6 +401,27 @@ Future<Response> _onPost(RequestContext context) async {
 
   final conn = (await db.connection)!;
   try {
+    // 权限校验：若卡片已存在且设置了原作者，非原作者禁止覆盖或发布新版本
+    final authorCheck = await conn.execute(
+      Sql.named(
+        'SELECT author_user_id FROM characters WHERE id = @id LIMIT 1',
+      ),
+      parameters: {'id': id},
+    );
+    final me = AuthService.userIdFromHeaders(context.request.headers);
+    if (authorCheck.isNotEmpty) {
+      final existingAuthor =
+          authorCheck.first.toColumnMap()['author_user_id']?.toString();
+      if (existingAuthor != null &&
+          existingAuthor.isNotEmpty &&
+          existingAuthor != me) {
+        return Response.json(
+          statusCode: 403,
+          body: {'error': '只有角色卡的原作者可编辑该角色卡'},
+        );
+      }
+    }
+
     // 存在性判定决定 action（避免依赖 xmax 等驱动相关的 RETURNING 技巧）。
     // 注意：postgres 3.5 驱动必须用 Sql.named 解析 @命名参数，
     // 直接传 String + parameters 会抛 "Maps are only supported by Sql.named"。
@@ -412,7 +442,6 @@ Future<Response> _onPost(RequestContext context) async {
     // 发布者回填与发布状态（带登录态才写，避免无主脏数据）：
     // - 新卡：记 author_user_id 并落 published
     // - 更新：仅在显式携带 published 字段时改发布状态（App 老版本不带字段则不动）
-    final me = AuthService.userIdFromHeaders(context.request.headers);
     if (me != null) {
       if (!existed) {
         await conn.execute(

@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth, useCountdown } from '../state/auth';
+import { useI18n } from '../i18n';
 
 // ── 表单面板：登录 / 注册 / 忘记密码（同一弹窗内切换） ──
 
 function LoginPanel({ onDone, goTab }) {
   const { login } = useAuth();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,7 +32,7 @@ function LoginPanel({ onDone, goTab }) {
     <>
       <form className="auth-form" onSubmit={submit}>
         <label className="auth-field">
-          <span className="auth-label">邮箱</span>
+          <span className="auth-label">{t('auth.email')}</span>
           <input
             type="email"
             value={email}
@@ -41,28 +43,28 @@ function LoginPanel({ onDone, goTab }) {
           />
         </label>
         <label className="auth-field">
-          <span className="auth-label">密码</span>
+          <span className="auth-label">{t('auth.password')}</span>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="至少 6 位"
+            placeholder={t('auth.passwordHint')}
             autoComplete="current-password"
             required
           />
         </label>
         {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
         <button type="submit" className="auth-btn" disabled={busy}>
-          {busy ? '登录中…' : '登录'}
+          {busy ? t('auth.loggingIn') : t('auth.loginBtn')}
         </button>
       </form>
       <div className="auth-switch">
-        <span>还没有账号？</span>
+        <span>{t('auth.noAccount')}</span>
         <button type="button" className="auth-linklike" onClick={() => goTab('register')}>
-          注册
+          {t('auth.register')}
         </button>
         <button type="button" className="auth-linklike" onClick={() => goTab('reset')}>
-          忘记密码
+          {t('auth.forgotPassword')}
         </button>
       </div>
     </>
@@ -71,6 +73,7 @@ function LoginPanel({ onDone, goTab }) {
 
 function RegisterPanel({ onDone, goTab }) {
   const { register } = useAuth();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -89,8 +92,8 @@ function RegisterPanel({ onDone, goTab }) {
       setMsg({
         type: 'ok',
         text: d.devCode
-          ? `邮件服务未配置，本次验证码：${d.devCode}`
-          : '验证码已发送到你的邮箱，请查收',
+          ? t('auth.devCodeSent', { code: d.devCode })
+          : t('auth.codeSent'),
       });
       startCountdown();
     } catch (err) {
@@ -104,7 +107,7 @@ function RegisterPanel({ onDone, goTab }) {
     e.preventDefault();
     if (busy) return;
     if (password !== pass2) {
-      setMsg({ type: 'err', text: '两次输入的密码不一致' });
+      setMsg({ type: 'err', text: t('auth.passMismatch') });
       return;
     }
     setMsg(null);
@@ -123,19 +126,19 @@ function RegisterPanel({ onDone, goTab }) {
     <>
       <form className="auth-form" onSubmit={submit}>
         <label className="auth-field">
-          <span className="auth-label">昵称</span>
+          <span className="auth-label">{t('auth.nickname')}</span>
           <input
             type="text"
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
-            placeholder="社区里展示的名字"
+            placeholder={t('auth.nicknamePlaceholder')}
             maxLength={24}
             required
           />
         </label>
         <div className="auth-field auth-code-row">
           <label className="auth-field-inner">
-            <span className="auth-label">邮箱</span>
+            <span className="auth-label">{t('auth.email')}</span>
             <input
               type="email"
               value={email}
@@ -151,51 +154,51 @@ function RegisterPanel({ onDone, goTab }) {
             onClick={sendCode}
             disabled={busy || left > 0 || !email.trim()}
           >
-            {left > 0 ? `${left}s 后重发` : '发送验证码'}
+            {left > 0 ? t('auth.resendCode', { sec: left }) : t('auth.sendCode')}
           </button>
         </div>
         <label className="auth-field">
-          <span className="auth-label">验证码</span>
+          <span className="auth-label">{t('auth.code')}</span>
           <input
             type="text"
             inputMode="numeric"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="请输入邮箱收到的验证码"
+            placeholder={t('auth.codePlaceholder')}
             required
           />
         </label>
         <label className="auth-field">
-          <span className="auth-label">密码</span>
+          <span className="auth-label">{t('auth.password')}</span>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="至少 6 位"
+            placeholder={t('auth.passwordHint')}
             autoComplete="new-password"
             required
           />
         </label>
         <label className="auth-field">
-          <span className="auth-label">确认密码</span>
+          <span className="auth-label">{t('auth.confirmPassword')}</span>
           <input
             type="password"
             value={pass2}
             onChange={(e) => setPass2(e.target.value)}
-            placeholder="再输入一次"
+            placeholder={t('auth.confirmPasswordHint')}
             autoComplete="new-password"
             required
           />
         </label>
         {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
         <button type="submit" className="auth-btn" disabled={busy}>
-          {busy ? '注册中…' : '注册并登录'}
+          {busy ? t('auth.registering') : t('auth.registerBtn')}
         </button>
       </form>
       <div className="auth-switch">
-        <span>已有账号？</span>
+        <span>{t('auth.hasAccount')}</span>
         <button type="button" className="auth-linklike" onClick={() => goTab('login')}>
-          直接登录
+          {t('auth.goLoginDirect')}
         </button>
       </div>
     </>
@@ -203,6 +206,7 @@ function RegisterPanel({ onDone, goTab }) {
 }
 
 function ResetPanel({ onDone, goTab }) {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [rCode, setRCode] = useState('');
   const [rPass, setRPass] = useState('');
@@ -219,8 +223,8 @@ function ResetPanel({ onDone, goTab }) {
       setMsg({
         type: 'ok',
         text: d.devCode
-          ? `邮件服务未配置，本次验证码：${d.devCode}`
-          : '验证码已发送到你的邮箱',
+          ? t('auth.devCodeSent', { code: d.devCode })
+          : t('auth.resetCodeSent'),
       });
       startRCountdown();
     } catch (err) {
@@ -237,7 +241,7 @@ function ResetPanel({ onDone, goTab }) {
     setBusy(true);
     try {
       await api.resetPassword(email.trim().toLowerCase(), rCode.trim(), rPass);
-      setMsg({ type: 'ok', text: '密码已重置，请用新密码登录' });
+      setMsg({ type: 'ok', text: t('auth.resetSuccess') });
       setTimeout(() => goTab('login'), 900);
     } catch (err) {
       setMsg({ type: 'err', text: err.message });
@@ -250,7 +254,7 @@ function ResetPanel({ onDone, goTab }) {
     <>
       <form className="auth-form" onSubmit={submit}>
         <label className="auth-field">
-          <span className="auth-label">注册邮箱</span>
+          <span className="auth-label">{t('auth.registerEmail')}</span>
           <input
             type="email"
             value={email}
@@ -262,13 +266,13 @@ function ResetPanel({ onDone, goTab }) {
         </label>
         <div className="auth-field auth-code-row">
           <label className="auth-field-inner">
-            <span className="auth-label">验证码</span>
+            <span className="auth-label">{t('auth.code')}</span>
             <input
               type="text"
               inputMode="numeric"
               value={rCode}
               onChange={(e) => setRCode(e.target.value)}
-              placeholder="6 位验证码"
+              placeholder={t('auth.codePlaceholderShort')}
               required
             />
           </label>
@@ -278,29 +282,29 @@ function ResetPanel({ onDone, goTab }) {
             onClick={sendResetCode}
             disabled={busy || rLeft > 0 || !email.trim()}
           >
-            {rLeft > 0 ? `${rLeft}s` : '发送验证码'}
+            {rLeft > 0 ? t('auth.resendCodeShort', { sec: rLeft }) : t('auth.sendCode')}
           </button>
         </div>
         <label className="auth-field">
-          <span className="auth-label">新密码</span>
+          <span className="auth-label">{t('auth.newPassword')}</span>
           <input
             type="password"
             value={rPass}
             onChange={(e) => setRPass(e.target.value)}
-            placeholder="至少 6 位"
+            placeholder={t('auth.passwordHint')}
             autoComplete="new-password"
             required
           />
         </label>
         {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
         <button type="submit" className="auth-btn" disabled={busy}>
-          {busy ? '提交中…' : '重置密码'}
+          {busy ? t('auth.submitting') : t('auth.resetBtn')}
         </button>
       </form>
       <div className="auth-switch">
-        <span>想起密码了？</span>
+        <span>{t('auth.rememberPassword')}</span>
         <button type="button" className="auth-linklike" onClick={() => goTab('login')}>
-          返回登录
+          {t('auth.backToLogin')}
         </button>
       </div>
     </>
@@ -309,14 +313,15 @@ function ResetPanel({ onDone, goTab }) {
 
 // ── 弹窗本体 ──
 
-const TAB_TITLE = {
-  login: '登录 Virtual',
-  register: '注册 Virtual 账号',
-  reset: '重置密码',
-};
-
 export function AuthDialog({ open, initialTab = 'login', onClose }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState(initialTab);
+
+  const tabTitles = {
+    login: t('auth.loginTitle'),
+    register: t('auth.registerTitle'),
+    reset: t('auth.resetTitle'),
+  };
 
   useEffect(() => {
     if (open) {
@@ -336,7 +341,7 @@ export function AuthDialog({ open, initialTab = 'login', onClose }) {
 
   if (!open) return null;
 
-  const switchTab = (t) => setTab(t);
+  const switchTab = (tTab) => setTab(tTab);
 
   return (
     <div
@@ -344,11 +349,11 @@ export function AuthDialog({ open, initialTab = 'login', onClose }) {
       onClick={() => onClose()}
     >
       <div className="sheet auth-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        <button className="sheet-close" onClick={() => onClose()} aria-label="关闭">
+        <button className="sheet-close" onClick={() => onClose()} aria-label={t('common.close')}>
           ×
         </button>
-        <h2 className="auth-sheet-title">{TAB_TITLE[tab] ?? TAB_TITLE.login}</h2>
-        <p className="auth-sheet-sub">与 App 共用同一账号，官网注册的号可直接在 App 登录</p>
+        <h2 className="auth-sheet-title">{tabTitles[tab] ?? tabTitles.login}</h2>
+        <p className="auth-sheet-sub">{t('auth.dialogSub')}</p>
         {tab === 'login' && <LoginPanel onDone={onClose} goTab={switchTab} />}
         {tab === 'register' && <RegisterPanel onDone={onClose} goTab={switchTab} />}
         {tab === 'reset' && <ResetPanel onDone={onClose} goTab={switchTab} />}

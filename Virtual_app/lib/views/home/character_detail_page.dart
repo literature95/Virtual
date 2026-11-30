@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +9,7 @@ import '../common/cached_app_image.dart';
 import '../../models/character.dart';
 import '../../models/lorebook.dart';
 import '../../data/app_database.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/character_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -42,6 +45,7 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
   /// 角色库切换中（导入 + 入库是异步链路，防连点）
   bool _shelfBusy = false;
   String? _error;
+  int _greetingIndex = 0;
 
   // ── 互动数据（mock，后续接后端 API）──
   bool _liked = false;
@@ -81,6 +85,7 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
         _character = full;
         _loading = false;
         _error = null;
+        _greetingIndex = 0;
         _seedMockInteractions(full);
       });
     } catch (e) {
@@ -434,6 +439,52 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
               ),
             ),
 
+            // ── 快捷操作按钮（右上）：原作者编辑、复制卡片 JSON、复制角色 ID ──
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 8,
+              right: 12,
+              child: Builder(
+                builder: (context) {
+                  final authUser = context.watch<AuthProvider?>()?.user;
+                  final isAuthor = authUser != null &&
+                      c.authorUserId != null &&
+                      authUser.id.toLowerCase() == c.authorUserId!.toLowerCase();
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isAuthor) ...[
+                        _buildHeroAction(
+                          icon: Icons.edit_rounded,
+                          tooltip: '编辑角色卡',
+                          onTap: () => context.push('/character/${c.id}/edit'),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      _buildHeroAction(
+                        icon: Icons.code_rounded,
+                        tooltip: '复制卡片标准 JSON',
+                        onTap: () {
+                          final jsonStr =
+                              const JsonEncoder.withIndent('  ').convert(c.toJson());
+                          Clipboard.setData(ClipboardData(text: jsonStr));
+                          _toast('已复制角色卡标准 JSON');
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _buildHeroAction(
+                        icon: Icons.copy_rounded,
+                        tooltip: '复制角色 ID',
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(text: c.id));
+                          _toast('已复制角色 ID');
+                        },
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+
             // ── 立绘底部信息块 + CTA ──
             Positioned(
               left: 20,
@@ -471,36 +522,77 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
                       ),
                     ),
                   ],
-                  // 标签 chips
-                  if (c.tags.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: c.tags
-                          .take(4)
-                          .map((t) => Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.3),
-                                  ),
+                  const SizedBox(height: 10),
+                  // 徽章与标签栏（版本、热度、标签）
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (c.characterVersion != null &&
+                          c.characterVersion!.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: TavoColors.violet.withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: TavoColors.violet.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: Text(
+                            'v${c.characterVersion}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      if (c.popularity > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.orange.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: Text(
+                            '🔥 ${c.popularity}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ...c.tags.take(4).map(
+                            (t) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.3),
                                 ),
-                                child: Text(
-                                  '#$t',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                              ),
+                              child: Text(
+                                '#$t',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                              ))
-                          .toList(),
-                    ),
-                  ],
+                              ),
+                            ),
+                          ),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   // 「加入书架」+「开始对话」CTA（用户要求：立绘上加按钮）
                   Row(
@@ -546,6 +638,31 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeroAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Tooltip(
+        message: tooltip,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.45),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            color: Colors.white,
+            size: 20,
+          ),
         ),
       ),
     );
@@ -639,10 +756,16 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
 
   Widget _buildCreatorCard(ColorScheme scheme) {
     final c = _character;
-    final creatorName = (c?.creator != null && c!.creator!.isNotEmpty)
-        ? c.creator!
-        : '匿名创作者';
-    final creatorId = c?.id ?? '';
+    final creatorName =
+        (c?.authorNickname != null && c!.authorNickname!.isNotEmpty)
+            ? c.authorNickname!
+            : ((c?.creator != null && c!.creator!.isNotEmpty)
+                ? c.creator!
+                : '匿名创作者');
+    final creatorId = (c?.authorUserId != null && c!.authorUserId!.isNotEmpty)
+        ? c.authorUserId!
+        : (c?.id ?? '');
+    final avatarUrl = c?.authorAvatar;
 
     return SliverToBoxAdapter(
       child: Container(
@@ -655,24 +778,21 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
         ),
         child: Row(
           children: [
-            // 头像（首字母占位）
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: TavoColors.signGradient,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                creatorName.characters.first,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
+            // 头像（网络头像或首字母占位）
+            if (avatarUrl != null && avatarUrl.isNotEmpty)
+              ClipOval(
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: CachedAppImage(
+                    path: avatarUrl,
+                    fit: BoxFit.cover,
+                    fallback: _buildCreatorAvatarFallback(creatorName),
+                  ),
                 ),
-              ),
-            ),
+              )
+            else
+              _buildCreatorAvatarFallback(creatorName),
             const SizedBox(width: 12),
             // 名字 + ID
             Expanded(
@@ -692,7 +812,7 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
                   ),
                   if (creatorId.isNotEmpty)
                     Text(
-                      'ID: $creatorId',
+                      'UID: $creatorId',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -704,28 +824,59 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
               ),
             ),
             const SizedBox(width: 8),
-            // 关注按钮
-            TextButton(
-              onPressed: () {
-                setState(() => _followingCreator = !_followingCreator);
-                _toast(_followingCreator ? '已关注' : '已取消关注');
+            // 原作者直接进入可视化编辑
+            Builder(
+              builder: (context) {
+                final authUser = context.watch<AuthProvider?>()?.user;
+                final authorId = c?.authorUserId;
+                final isAuthor = authUser != null &&
+                    authorId != null &&
+                    authUser.id.toLowerCase() == authorId.toLowerCase();
+                if (isAuthor && c != null) {
+                  return TextButton.icon(
+                    onPressed: () => context.push('/character/${c.id}/edit'),
+                    icon: const Icon(Icons.edit_rounded, size: 14),
+                    label: const Text('编辑'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: TavoColors.violet,
+                      backgroundColor: TavoColors.violet.withValues(alpha: 0.15),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        side: BorderSide(
+                            color: TavoColors.violet.withValues(alpha: 0.4)),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  );
+                }
+                // 关注按钮
+                return TextButton(
+                  onPressed: () {
+                    setState(() => _followingCreator = !_followingCreator);
+                    _toast(_followingCreator ? '已关注' : '已取消关注');
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: _followingCreator
+                        ? scheme.outlineVariant
+                        : TavoColors.violet,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Text(_followingCreator ? '已关注' : '+ 关注'),
+                );
               },
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.white,
-                backgroundColor: _followingCreator
-                    ? scheme.outlineVariant
-                    : TavoColors.violet,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              child: Text(_followingCreator ? '已关注' : '+ 关注'),
             ),
           ],
         ),
@@ -733,59 +884,622 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
     );
   }
 
+  Widget _buildCreatorAvatarFallback(String name) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: TavoColors.signGradient,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        name.isNotEmpty ? name.characters.first : '?',
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
+          fontSize: 18,
+        ),
+      ),
+    );
+  }
+
   // ════════════════════════════════════════════════════
-  // 详情卡片（描述 / 人设 / 场景 / 创作者备注 / 开场白）
+  // 详情卡片（问候语 / 描述 / 人设 / 场景 / 对话示例 / 提示词 / 世界书 / 备注）
   // ════════════════════════════════════════════════════
 
   Widget _buildDetailsSection(ColorScheme scheme) {
     final c = _character!;
-    final sections = <_DetailSection>[];
+    final cards = <Widget>[];
 
+    // 1. 开场问候语（支持多开场白 Tab 切换）
+    final allGreetings = <String>[
+      if (c.firstMessage != null && c.firstMessage!.isNotEmpty) c.firstMessage!,
+      ...c.alternateGreetings,
+    ];
+    if (allGreetings.isNotEmpty) {
+      cards.add(_buildGreetingsCard(scheme, allGreetings));
+    }
+
+    // 2. 角色描述
     if (c.description.isNotEmpty) {
-      sections.add(_DetailSection(
-        title: '角色描述',
-        content: c.description,
-        icon: Icons.description_outlined,
+      cards.add(_buildDetailCard(
+        scheme,
+        _DetailSection(
+          title: '角色描述',
+          content: c.description,
+          icon: Icons.description_outlined,
+        ),
       ));
     }
-    // 局部变量使 Dart 能做类型提升（字段访问不会提升）
+
+    // 3. 人设
     final personality = c.personality;
     if (personality != null && personality.isNotEmpty) {
-      sections.add(_DetailSection(
-        title: '人设',
-        content: personality,
-        icon: Icons.psychology_outlined,
+      cards.add(_buildDetailCard(
+        scheme,
+        _DetailSection(
+          title: '人设',
+          content: personality,
+          icon: Icons.psychology_outlined,
+        ),
       ));
     }
+
+    // 4. 场景
     final scenario = c.scenario;
     if (scenario != null && scenario.isNotEmpty) {
-      sections.add(_DetailSection(
-        title: '场景',
-        content: scenario,
-        icon: Icons.movie_outlined,
+      cards.add(_buildDetailCard(
+        scheme,
+        _DetailSection(
+          title: '场景',
+          content: scenario,
+          icon: Icons.movie_outlined,
+        ),
       ));
     }
+
+    // 5. 对话示例
+    if (c.exampleMessages.isNotEmpty) {
+      cards.add(_buildExampleMessagesCard(scheme, c.exampleMessages, c.name));
+    }
+
+    // 6. 系统提示词与后置规则
+    final hasSys = c.systemPrompt != null && c.systemPrompt!.isNotEmpty;
+    final hasPost = c.postHistoryInstructions != null &&
+        c.postHistoryInstructions!.isNotEmpty;
+    if (hasSys || hasPost) {
+      cards.add(_buildSystemPromptsCard(scheme, c));
+    }
+
+    // 7. 绑定世界书
+    if (c.characterBook != null) {
+      cards.add(_buildCharacterBookCard(scheme, c.characterBook!));
+    }
+
+    // 8. 思考模式与认知推理规则 (<think> Protocol)
+    final thoughtPattern = c.thoughtPattern;
+    if (thoughtPattern != null && thoughtPattern.isNotEmpty) {
+      cards.add(_buildDetailCard(
+        scheme,
+        _DetailSection(
+          title: '思考模式 (<think> 规则)',
+          content: thoughtPattern,
+          icon: Icons.psychology_alt_outlined,
+        ),
+      ));
+    }
+
+    // 9. 创作者备注（含多语言备注支持）
     final creatorNotes = c.creatorNotes;
-    if (creatorNotes != null && creatorNotes.isNotEmpty) {
-      sections.add(_DetailSection(
-        title: '创作者备注',
-        content: creatorNotes,
-        icon: Icons.edit_note,
+    final multiNotes = c.creatorNotesMultilingual;
+    if ((creatorNotes != null && creatorNotes.isNotEmpty) || multiNotes.isNotEmpty) {
+      final buffer = StringBuffer();
+      if (creatorNotes != null && creatorNotes.isNotEmpty) {
+        buffer.writeln(creatorNotes);
+      }
+      if (multiNotes.isNotEmpty) {
+        if (buffer.isNotEmpty) buffer.writeln('\n-- 多语言版本 --');
+        multiNotes.forEach((lang, note) {
+          buffer.writeln('[$lang] $note');
+        });
+      }
+      cards.add(_buildDetailCard(
+        scheme,
+        _DetailSection(
+          title: '创作者备注',
+          content: buffer.toString().trim(),
+          icon: Icons.edit_note,
+        ),
       ));
     }
-    final firstMessage = c.firstMessage;
-    if (firstMessage != null && firstMessage.isNotEmpty) {
-      sections.add(_DetailSection(
-        title: '开场白',
-        content: firstMessage,
-        icon: Icons.chat_bubble_outline,
+
+    // 10. 来源归属 (Source Attribution)
+    final source = c.source;
+    if (source != null && source.isNotEmpty && source != 'Virtual backend') {
+      cards.add(_buildDetailCard(
+        scheme,
+        _DetailSection(
+          title: '来源归属 (Source)',
+          content: source,
+          icon: Icons.link_rounded,
+        ),
       ));
     }
 
     return SliverList.separated(
-      itemCount: sections.length,
-      itemBuilder: (context, i) => _buildDetailCard(scheme, sections[i]),
+      itemCount: cards.length,
+      itemBuilder: (context, i) => cards[i],
       separatorBuilder: (context, i) => const SizedBox(height: 14),
+    );
+  }
+
+  Widget _buildGreetingsCard(ColorScheme scheme, List<String> greetings) {
+    final activeIndex = _greetingIndex.clamp(0, greetings.length - 1);
+    final activeText = greetings[activeIndex];
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.32),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  gradient: TavoColors.signGradient,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.chat_bubble_outline,
+                    size: 16, color: Colors.white),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '开场问候语 (${greetings.length})',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                tooltip: '复制当前开场白',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: activeText));
+                  _toast('已复制当前开场白');
+                },
+              ),
+            ],
+          ),
+          if (greetings.length > 1) ...[
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(greetings.length, (idx) {
+                  final isSelected = idx == activeIndex;
+                  final label = idx == 0 ? '主开场白' : '开场白 ${idx + 1}';
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(label),
+                      selected: isSelected,
+                      onSelected: (_) =>
+                          setState(() => _greetingIndex = idx),
+                      selectedColor:
+                          TavoColors.violet.withValues(alpha: 0.25),
+                      labelStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.normal,
+                        color: isSelected
+                            ? TavoColors.violet
+                            : scheme.onSurfaceVariant,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                          color: isSelected
+                              ? TavoColors.violet
+                              : scheme.outlineVariant.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      showCheckmark: false,
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.4)),
+            ),
+            child: SelectableText(
+              activeText,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.85,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExampleMessagesCard(
+    ColorScheme scheme,
+    List<CharacterExampleMessage> examples,
+    String charName,
+  ) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.32),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  gradient: TavoColors.signGradient,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.forum_outlined,
+                    size: 16, color: Colors.white),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '对话示例 (${examples.length} 组)',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...examples.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final item = entry.value;
+            return Padding(
+              padding: EdgeInsets.only(
+                  bottom: idx == examples.length - 1 ? 0 : 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (item.note != null && item.note!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        '场景备注: ${item.note}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontStyle: FontStyle.italic,
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                  if (item.userMessage.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 290),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: TavoColors.violet.withValues(alpha: 0.18),
+                          border: Border.all(
+                              color: TavoColors.violet.withValues(alpha: 0.35)),
+                          borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(14),
+                            topRight: Radius.circular(4),
+                            bottomLeft: Radius.circular(14),
+                            bottomRight: Radius.circular(14),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            const Text(
+                              '{{user}}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: TavoColors.violet,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            SelectableText(
+                              item.userMessage,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.6,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (item.assistantMessage.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 300),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest
+                              .withValues(alpha: 0.6),
+                          border: Border.all(color: scheme.outlineVariant),
+                          borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(4),
+                            topRight: Radius.circular(14),
+                            bottomLeft: Radius.circular(14),
+                            bottomRight: Radius.circular(14),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '{{char}} ($charName)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            SelectableText(
+                              item.assistantMessage,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.6,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (idx < examples.length - 1)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Divider(
+                          color: scheme.outlineVariant.withValues(alpha: 0.4)),
+                    ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSystemPromptsCard(ColorScheme scheme, OnlineCharacter c) {
+    final hasSys = c.systemPrompt != null && c.systemPrompt!.isNotEmpty;
+    final hasPost = c.postHistoryInstructions != null &&
+        c.postHistoryInstructions!.isNotEmpty;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.32),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  gradient: TavoColors.signGradient,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.tune_outlined,
+                    size: 16, color: Colors.white),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '系统指令与后置规则',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          if (hasSys) ...[
+            const SizedBox(height: 14),
+            Text(
+              '系统提示词 (System Prompt)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.surface.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.4)),
+              ),
+              child: SelectableText(
+                c.systemPrompt!,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontFamily: 'monospace',
+                  height: 1.7,
+                ),
+              ),
+            ),
+          ],
+          if (hasPost) ...[
+            const SizedBox(height: 14),
+            Text(
+              '后置历史指令 (Post-History Instructions)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.surface.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.4)),
+              ),
+              child: SelectableText(
+                c.postHistoryInstructions!,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontFamily: 'monospace',
+                  height: 1.7,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCharacterBookCard(ColorScheme scheme, Map<String, dynamic> book) {
+    final name = book['name']?.toString() ?? '世界书';
+    final description = book['description']?.toString() ?? '';
+    final entries = book['entries'] as List? ?? [];
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.32),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  gradient: TavoColors.signGradient,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.menu_book_rounded,
+                    size: 16, color: Colors.white),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '绑定世界书',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: TavoColors.violet.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: TavoColors.violet.withValues(alpha: 0.3)),
+                ),
+                child: Text(
+                  '${entries.length} 词条',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: TavoColors.violet,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            name,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+          ),
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              description,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.6,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text(
+            '💡 该角色卡内置设定世界书，导入至本地角色库时将自动同步生成对应世界书。',
+            style: TextStyle(
+              fontSize: 12,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -991,3 +1705,7 @@ class _RatingPill extends StatelessWidget {
     );
   }
 }
+
+
+
+

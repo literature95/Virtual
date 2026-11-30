@@ -4,17 +4,14 @@ import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
 import { useOrderComposer } from '../components/OrderComposer';
+import { useI18n } from '../i18n';
+import { normalizeCharacter } from '../lib/character';
+import CharacterEditorModal from '../components/CharacterEditorModal';
 import appIcon from '../assets/app_icon_grad.png';
 
 // ── 创作者中心 /studio ──
 // 布局类比猫箱创作者中心：开始创作（三张入口卡）+ 我的作品（类型筛选 + 草稿箱 + 空态）。
 // Virtual 的三种作品：角色卡（上传/草稿/发布）、动态（文字帖）、委托（买家视角）。
-
-const TYPE_CHIPS = [
-  { key: 'character', label: '角色' },
-  { key: 'post', label: '动态' },
-  { key: 'order', label: '委托' },
-];
 
 function timeOf(iso) {
   if (!iso) return '';
@@ -28,12 +25,20 @@ function timeOf(iso) {
 /** 发布动态弹层（创作者中心内） */
 function PostComposer({ open, onClose, onCreated }) {
   const { user } = useAuth();
+  const { t } = useI18n();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [community, setCommunity] = useState('综合');
   const [tags, setTags] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+
+  const categories = [
+    { key: '综合', label: t('studio.catGeneral') },
+    { key: '角色', label: t('studio.catRole') },
+    { key: '攻略', label: t('studio.catGuide') },
+    { key: '日常', label: t('studio.catDaily') },
+  ];
 
   useEffect(() => {
     if (open) {
@@ -61,7 +66,7 @@ function PostComposer({ open, onClose, onCreated }) {
     e.preventDefault();
     if (busy) return;
     if (!title.trim()) {
-      setMsg({ type: 'err', text: '标题不能为空' });
+      setMsg({ type: 'err', text: t('studio.titleRequired') });
       return;
     }
     setBusy(true);
@@ -78,11 +83,11 @@ function PostComposer({ open, onClose, onCreated }) {
           .filter(Boolean)
           .slice(0, 8),
       });
-      setMsg({ type: 'ok', text: '动态已发布' });
+      setMsg({ type: 'ok', text: t('studio.postPublished') });
       onCreated?.();
       setTimeout(onClose, 800);
     } catch (err) {
-      setMsg({ type: 'err', text: err.message || '发布失败' });
+      setMsg({ type: 'err', text: err.message || t('studio.postFailed') });
     } finally {
       setBusy(false);
     }
@@ -95,66 +100,66 @@ function PostComposer({ open, onClose, onCreated }) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="发布动态"
+        aria-label={t('studio.publishModalTitle')}
       >
-        <button className="sheet-close" onClick={() => !busy && onClose()} aria-label="关闭">
+        <button className="sheet-close" onClick={() => !busy && onClose()} aria-label={t('common.close')}>
           ×
         </button>
-        <h2 className="auth-sheet-title">发布动态</h2>
-        <p className="auth-sheet-sub">发布后会出现在你的主页「动态」与社区信息流</p>
+        <h2 className="auth-sheet-title">{t('studio.publishModalTitle')}</h2>
+        <p className="auth-sheet-sub">{t('studio.publishModalSub')}</p>
         <form className="auth-form" onSubmit={submit}>
           <label className="auth-field">
-            <span className="auth-label">标题</span>
+            <span className="auth-label">{t('studio.titleField')}</span>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="一句话说清这条动态"
+              placeholder={t('studio.postTitlePlaceholder')}
               maxLength={80}
               required
             />
           </label>
           <label className="auth-field">
-            <span className="auth-label">正文</span>
+            <span className="auth-label">{t('studio.contentField')}</span>
             <textarea
               className="auth-textarea"
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="想说的内容（可选）"
+              placeholder={t('studio.postContentPlaceholder')}
               maxLength={5000}
               rows={5}
             />
           </label>
           <div className="auth-field">
-            <span className="auth-label">分类</span>
-            <div className="seg order-grade-seg" role="tablist" aria-label="动态分类">
-              {['综合', '角色', '攻略', '日常'].map((c) => (
+            <span className="auth-label">{t('studio.communityField')}</span>
+            <div className="seg order-grade-seg" role="tablist" aria-label={t('studio.communityField')}>
+              {categories.map((c) => (
                 <button
-                  key={c}
+                  key={c.key}
                   type="button"
                   role="tab"
-                  aria-selected={community === c}
-                  className={community === c ? 'active' : ''}
-                  onClick={() => setCommunity(c)}
+                  aria-selected={community === c.key}
+                  className={community === c.key ? 'active' : ''}
+                  onClick={() => setCommunity(c.key)}
                 >
-                  {c}
+                  {c.label}
                 </button>
               ))}
             </div>
           </div>
           <label className="auth-field">
-            <span className="auth-label">标签（可选，逗号分隔）</span>
+            <span className="auth-label">{t('studio.tagsField')}</span>
             <input
               type="text"
               value={tags}
               onChange={(e) => setTags(e.target.value)}
-              placeholder="治愈, 赛博, 便利店"
+              placeholder={t('studio.tagsPlaceholder')}
               maxLength={60}
             />
           </label>
           {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
           <button type="submit" className="auth-btn" disabled={busy}>
-            {busy ? '发布中…' : '发布动态'}
+            {busy ? t('studio.publishing') : t('studio.btnPublish')}
           </button>
         </form>
       </div>
@@ -178,6 +183,7 @@ export default function Studio() {
   const { user, ready, refresh } = useAuth();
   const { openAuth } = useAuthDialog();
   const { openComposer } = useOrderComposer();
+  const { t } = useI18n();
   const nav = useNavigate();
 
   const [chip, setChip] = useState('character'); // character | post | order
@@ -188,13 +194,23 @@ export default function Studio() {
   const [error, setError] = useState(null);
   const [pubBusy, setPubBusy] = useState(null);
   const [showPost, setShowPost] = useState(false);
+  const [editingCharacter, setEditingCharacter] = useState(null);
+
+  const typeChips = [
+    { key: 'character', label: t('studio.tabCharacters') },
+    { key: 'post', label: t('studio.tabPosts') },
+    { key: 'order', label: t('studio.tabOrders') },
+  ];
 
   const load = () => {
     if (!user) return;
     setError(null);
     api
       .charactersMine()
-      .then((d) => setCards(Array.isArray(d) ? d : []))
+      .then((d) => {
+        const arr = Array.isArray(d) ? d : [];
+        setCards(arr.map(normalizeCharacter));
+      })
       .catch((e) => setError(e.message));
     api
       .user(user.id)
@@ -213,20 +229,20 @@ export default function Studio() {
   if (!ready) {
     return (
       <div className="studio-page">
-        <div className="loading mono">加载中…</div>
+        <div className="loading mono">{t('common.loading')}</div>
       </div>
     );
   }
   if (!user) {
     return (
       <div className="studio-page">
-        <h1 className="studio-h1">创作者中心</h1>
+        <h1 className="studio-h1">{t('studio.title')}</h1>
         <div className="studio-empty">
           <img className="studio-empty-mark" src={appIcon} alt="" aria-hidden="true" />
-          <div className="studio-empty-title">登录后开始创作</div>
-          <div className="studio-empty-hint mono">角色卡 / 动态 / 委托 都在这里管理</div>
+          <div className="studio-empty-title">{t('studio.guestTitle')}</div>
+          <div className="studio-empty-hint mono">{t('studio.guestHint')}</div>
           <button type="button" className="auth-btn" onClick={() => openAuth('login')}>
-            登录 / 注册
+            {t('studio.guestLoginBtn')}
           </button>
         </div>
       </div>
@@ -240,7 +256,7 @@ export default function Studio() {
       await api.setCharacterPublished(id, true);
       load();
     } catch (e) {
-      window.alert(e.message || '发布失败');
+      window.alert(e.message || t('characters.uploadFailed'));
     } finally {
       setPubBusy(null);
     }
@@ -257,7 +273,7 @@ export default function Studio() {
 
   return (
     <div className="studio-page">
-      <h1 className="studio-h1">开始创作</h1>
+      <h1 className="studio-h1">{t('studio.startCreating')}</h1>
       <div className="studio-create">
         <button
           type="button"
@@ -270,7 +286,7 @@ export default function Studio() {
               <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
             </svg>
           </span>
-          <span className="studio-card-label">创建角色卡</span>
+          <span className="studio-card-label">{t('studio.createCard')}</span>
         </button>
 
         <button
@@ -284,7 +300,7 @@ export default function Studio() {
               <path d="M8 9h8M8 13h5" />
             </svg>
           </span>
-          <span className="studio-card-label">发布动态</span>
+          <span className="studio-card-label">{t('studio.createPost')}</span>
         </button>
 
         <button
@@ -299,44 +315,44 @@ export default function Studio() {
             </svg>
           </span>
           <span className="studio-card-label">
-            发布委托
+            {t('studio.createOrder')}
             <span className="studio-card-extra" onClick={(e) => { e.stopPropagation(); nav('/orders'); }}>
-              去广场 ›
+              {t('studio.goToPlaza')}
             </span>
           </span>
         </button>
       </div>
 
       <div className="studio-works-head">
-        <h2 className="studio-h2">我的作品</h2>
+        <h2 className="studio-h2">{t('studio.myWorks')}</h2>
         <button
           type="button"
           className={`studio-draft-toggle${draftsOnly ? ' active' : ''}`}
           onClick={() => setDraftsOnly((v) => !v)}
         >
-          草稿箱 {draftCards.length > 0 ? draftCards.length : ''}
+          {t('studio.drafts')} {draftCards.length > 0 ? draftCards.length : ''}
         </button>
       </div>
 
       {!draftsOnly && (
-        <div className="studio-chips" role="tablist" aria-label="作品类型">
-          {TYPE_CHIPS.map((t) => (
+        <div className="studio-chips" role="tablist" aria-label={t('studio.myWorks')}>
+          {typeChips.map((tChip) => (
             <button
-              key={t.key}
+              key={tChip.key}
               type="button"
               role="tab"
-              aria-selected={chip === t.key}
-              className={`studio-chip${chip === t.key ? ' active' : ''}`}
-              onClick={() => setChip(t.key)}
+              aria-selected={chip === tChip.key}
+              className={`studio-chip${chip === tChip.key ? ' active' : ''}`}
+              onClick={() => setChip(tChip.key)}
             >
-              {t.label}
+              {tChip.label}
             </button>
           ))}
         </div>
       )}
       {draftsOnly && (
         <p className="studio-draft-hint mono">
-          草稿箱 · 上传角色卡时取消「发布到社区」即存为草稿，只有自己可见
+          {t('studio.draftsDesc')}
         </p>
       )}
 
@@ -345,23 +361,25 @@ export default function Studio() {
       {/* 角色卡 */}
       {showCharacters && (
         <>
-          <h3 className="mono studio-sec">// 角色卡 {draftsOnly ? draftCards.length : publishedCards.length}</h3>
+          <h3 className="mono studio-sec">
+            {t('studio.charactersSection', { count: draftsOnly ? draftCards.length : publishedCards.length })}
+          </h3>
           {(cards === null && !draftsOnly) || (draftsOnly && cards === null) ? (
-            <div className="loading mono">加载中…</div>
+            <div className="loading mono">{t('common.loading')}</div>
           ) : listCards.length === 0 ? (
             draftsOnly ? (
-              <WorksEmpty text="草稿箱是空的" hint="上传角色卡时取消「发布到社区」即可存草稿" />
+              <WorksEmpty text={t('studio.draftsEmpty')} hint={t('studio.draftsEmptyHint')} />
             ) : (
               <WorksEmpty
-                text="暂无作品"
-                hint="快去创建角色吧"
+                text={t('studio.emptyWorks')}
+                hint={t('studio.goCreate')}
                 action={
                   <button
                     type="button"
                     className="auth-btn"
                     onClick={() => nav('/characters?upload=1')}
                   >
-                    创建角色卡
+                    {t('studio.createCard')}
                   </button>
                 }
               />
@@ -369,7 +387,12 @@ export default function Studio() {
           ) : (
             <div className="char-grid studio-cards-grid">
               {listCards.map((c) => (
-                <div key={`${c.id}-${c.characterVersion ?? ''}`} className="char-tile" title={c.name}>
+                <div
+                  key={`${c.id}-${c.characterVersion ?? ''}`}
+                  className="char-tile studio-char-tile"
+                  title={`${c.name} - ${t('common.edit') || '编辑'}`}
+                  onClick={() => setEditingCharacter(c)}
+                >
                   <span className="fallback-cover" aria-hidden="true">
                     {c.name?.charAt(0)}
                   </span>
@@ -385,7 +408,7 @@ export default function Studio() {
                     />
                   )}
                   <span className="tile-shade" />
-                  {!c.published && <span className="tile-chip draft">草稿</span>}
+                  {!c.published && <span className="tile-chip draft">{t('studio.draftsBadge')}</span>}
                   {(c.tags ?? []).length > 0 && c.published && (
                     <span className="tile-chip">{c.tags[0]}</span>
                   )}
@@ -395,16 +418,32 @@ export default function Studio() {
                       {c.characterVersion ? `v${c.characterVersion}` : ''}
                     </p>
                   </span>
-                  {!c.published && (
+                  <div className="studio-tile-actions">
                     <button
                       type="button"
-                      className="studio-publish-btn"
-                      disabled={pubBusy === c.id}
-                      onClick={() => publishDraft(c.id)}
+                      className="studio-tile-edit-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingCharacter(c);
+                      }}
+                      title={t('common.edit') || '编辑'}
                     >
-                      {pubBusy === c.id ? '发布中…' : '发布'}
+                      ✏️ {t('common.edit') || '编辑'}
                     </button>
-                  )}
+                    {!c.published && (
+                      <button
+                        type="button"
+                        className="studio-publish-btn"
+                        disabled={pubBusy === c.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          publishDraft(c.id);
+                        }}
+                      >
+                        {pubBusy === c.id ? t('studio.publishing') : t('studio.publishBtn')}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -415,15 +454,17 @@ export default function Studio() {
       {/* 动态 */}
       {showPosts && (
         <>
-          <h3 className="mono studio-sec">// 动态 {posts?.length ?? ''}</h3>
-          {posts === null && <div className="loading mono">加载中…</div>}
+          <h3 className="mono studio-sec">
+            {t('studio.postsSection', { count: posts?.length ?? '' })}
+          </h3>
+          {posts === null && <div className="loading mono">{t('common.loading')}</div>}
           {posts !== null && posts.length === 0 && (
             <WorksEmpty
-              text="还没有发过动态"
-              hint="记录创作日常、分享角色设定"
+              text={t('studio.noPosts')}
+              hint={t('studio.noPostsHint')}
               action={
                 <button type="button" className="auth-btn" onClick={() => setShowPost(true)}>
-                  发布动态
+                  {t('studio.createPost')}
                 </button>
               }
             />
@@ -452,15 +493,17 @@ export default function Studio() {
       {/* 委托 */}
       {showOrders && (
         <>
-          <h3 className="mono studio-sec">// 委托 {orders?.length ?? ''}</h3>
-          {orders === null && <div className="loading mono">加载中…</div>}
+          <h3 className="mono studio-sec">
+            {t('studio.ordersSection', { count: orders?.length ?? '' })}
+          </h3>
+          {orders === null && <div className="loading mono">{t('common.loading')}</div>}
           {orders !== null && orders.length === 0 && (
             <WorksEmpty
-              text="还没有发过委托"
-              hint="发一个委托，预算托管冻结，创作者交付后验收"
+              text={t('studio.noOrders')}
+              hint={t('studio.noOrdersHint')}
               action={
                 <button type="button" className="auth-btn" onClick={() => openComposer()}>
-                  发布委托
+                  {t('studio.createOrder')}
                 </button>
               }
             />
@@ -471,21 +514,28 @@ export default function Studio() {
                 <article key={o.id} className="acct-order">
                   <header className="acct-order-top">
                     <span className={`order-badge st-${o.status}`}>
-                      {{ pending: '待接单', processing: '进行中', delivered: '已交付', completed: '已完成', cancelled: '已取消' }[o.status] ?? o.status}
+                      {{
+                        pending: t('orders.statusPending'),
+                        processing: t('orders.statusProcessing'),
+                        delivered: t('orders.statusDelivered'),
+                        completed: t('orders.statusCompleted'),
+                        cancelled: t('orders.statusCancelled'),
+                      }[o.status] ?? o.status}
                     </span>
                     <span className="acct-order-time mono">{timeOf(o.createdAt)}</span>
                   </header>
                   <h3 className="acct-order-title">{o.title}</h3>
                   <footer className="acct-order-meta mono">
-                    <span>预算 {o.budget} 虚拟币</span>
-                    <span>接单 {o.creator?.name ?? '—'}</span>
+                    <span>{t('studio.budgetLabel', { budget: o.budget })}</span>
+                    <span>{t('studio.takenBy', { name: o.creator?.name ?? '—' })}</span>
                   </footer>
                 </article>
               ))}
             </div>
           )}
           <p className="studio-draft-hint mono">
-            管理委托状态请到 <Link to="/account?tab=orders">个人中心 · 我的委托</Link>
+            {t('studio.manageOrdersHint')}{' '}
+            <Link to="/account?tab=orders">{t('nav.account')} · {t('orders.tabMine')}</Link>
           </p>
         </>
       )}
@@ -495,6 +545,19 @@ export default function Studio() {
         onClose={() => setShowPost(false)}
         onCreated={load}
       />
+
+      {editingCharacter && (
+        <CharacterEditorModal
+          isOpen={!!editingCharacter}
+          character={editingCharacter}
+          currentUser={user}
+          onClose={() => setEditingCharacter(null)}
+          onSaved={() => {
+            load();
+            setEditingCharacter(null);
+          }}
+        />
+      )}
     </div>
   );
 }

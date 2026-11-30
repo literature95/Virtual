@@ -3,7 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
-import { extractCharaFromPng, stripDataAvatar } from '../lib/charaCard';
+import CharacterEditorModal from '../components/CharacterEditorModal';
+import { normalizeCharacter } from '../lib/character';
+import { useI18n } from '../i18n';
 
 // 每页 30 张（一行 6 个 × 5 行）；列数由 CSS 控制，随屏宽自适应。
 const PER_PAGE = 30;
@@ -55,8 +57,9 @@ function hasAnyTag(c, tags) {
 }
 
 export default function Characters() {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const { openAuth } = useAuthDialog();
+  const { t } = useI18n();
   const [chars, setChars] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -67,28 +70,23 @@ export default function Characters() {
   const [page, setPage] = useState(1);
   const [activeTags, setActiveTags] = useState([]); // 多选（OR）
   const [sort, setSort] = useState('new'); // 'new' | 'hot'
-  const [showUpload, setShowUpload] = useState(false);
 
-  // 上传表单状态
-  const [upFile, setUpFile] = useState(null);
-  const [upAvatar, setUpAvatar] = useState(null);
-  const [upText, setUpText] = useState('');
-  const [upName, setUpName] = useState('');
-  const [upBusy, setUpBusy] = useState(false);
-  const [upMsg, setUpMsg] = useState(null); // { type: 'ok' | 'err', text }
-  const [editId, setEditId] = useState(null); // 编辑模式：目标卡 id（null = 新发布）
-  const [editVersion, setEditVersion] = useState(null);
+  // 角色卡可视化编辑 / 上传弹窗状态
+  const [editorTarget, setEditorTarget] = useState(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
-  const [upPublish, setUpPublish] = useState(true); // 上传弹层：发布到社区（false = 草稿）
+  const [greetingTab, setGreetingTab] = useState(0);
+  const [copiedJson, setCopiedJson] = useState(false);
+  const [detailTab, setDetailTab] = useState('persona');
+  const [notesLang, setNotesLang] = useState('default');
+  const [bookSearch, setBookSearch] = useState('');
+  const [expandedEntries, setExpandedEntries] = useState({});
+  const [copiedPrompt, setCopiedPrompt] = useState('');
+  const [copiedGreeting, setCopiedGreeting] = useState(false);
 
   function normalize(list) {
     const arr = Array.isArray(list) ? list : list?.value ?? [];
-    return arr.map((c) => ({
-      ...c,
-      updatedAt: c.updatedAt ?? c.updated_at ?? null,
-      popularity: typeof c.popularity === 'number' ? c.popularity : 0,
-    }));
+    return arr.map(normalizeCharacter);
   }
 
   function load() {
@@ -108,27 +106,53 @@ export default function Characters() {
     load();
   }, []);
 
-  // /characters?upload=1：创作者中心「创建角色卡」直达上传弹层
+  // /characters?upload=1：创作者中心「创建角色卡」直达上传与编辑可视化弹层
   const [params] = useSearchParams();
   useEffect(() => {
+    if (!ready) return;
     if (params.get('upload') === '1') {
-      if (user) setShowUpload(true);
-      else openAuth('login');
+      if (user) {
+        setEditorTarget({
+          id: null,
+          name: '',
+          creator: user?.nickname || '',
+          character_version: '1.0',
+          published: true,
+        });
+      } else {
+        openAuth('login');
+      }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [params, ready, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!selected?.id) return;
+    let active = true;
     api.character(selected.id)
-      .then((full) => setSelected(full.value ?? full))
+      .then((full) => {
+        if (!active) return;
+        const raw = full?.value ?? full;
+        setSelected(normalizeCharacter(raw));
+      })
       .catch(() => {});
+    return () => { active = false; };
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    document.body.style.overflow = selected || showUpload ? 'hidden' : '';
+    setGreetingTab(0);
+    setCopiedJson(false);
+    setDetailTab('persona');
+    setNotesLang('default');
+    setBookSearch('');
+    setExpandedEntries({});
+    setCopiedPrompt('');
+    setCopiedGreeting(false);
+  }, [selected?.id]);
+
+  useEffect(() => {
+    document.body.style.overflow = selected || editorTarget ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
-  }, [selected, showUpload]);
+  }, [selected, editorTarget]);
 
   // 切换选中卡时收起管理面板
   useEffect(() => {
@@ -171,8 +195,8 @@ export default function Characters() {
     setPage(1);
   };
 
-  const toggleTag = (t) => {
-    setActiveTags((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+  const toggleTag = (tTag) => {
+    setActiveTags((prev) => (prev.includes(tTag) ? prev.filter((x) => x !== tTag) : [...prev, tTag]));
     setPage(1);
   };
   const clearTags = () => {
@@ -194,50 +218,41 @@ export default function Characters() {
     return out;
   }, [totalPages, current]);
 
-  // ── 上传相关 ──
-  // 关闭上传弹层并清空编辑态（否则下次点「上传」会残留编辑模式与旧 JSON）
-  const closeUpload = () => {
-    setShowUpload(false);
-    setEditId(null);
-    setEditVersion(null);
-    setUpText('');
-    setUpName('');
-    setUpMsg(null);
-    setUpAvatar(null);
-    setUpFile(null);
+  // ── 角色卡编辑 / 上传可视化弹层处理 ──
+  const openUpload = () => {
+    if (!user) {
+      openAuth('login');
+      return;
+    }
+    setEditorTarget({
+      id: null,
+      name: '',
+      creator: user?.nickname || '',
+      character_version: '1.0',
+      published: true,
+    });
   };
 
-  // 编辑模式：导出原卡 JSON 预填（export 接口吐 raw_card 原样），提交时锁定 id+version 覆盖更新
-  const startEdit = async () => {
-    if (!selected?.id) return;
-    const id = String(selected.id);
-    const version = String(selected.characterVersion ?? selected.character_version ?? '1.0');
-    setEditId(id);
-    setEditVersion(version);
-    setUpText('');
-    setUpName('');
-    setUpMsg({ type: 'ok', text: '正在载入原卡…' });
-    setShowUpload(true);
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_BASE || ''}/api/characters/${encodeURIComponent(id)}/export`,
-      );
-      const raw = await res.json();
-      setUpText(JSON.stringify(raw, null, 2));
-      setUpName(raw?.data?.name ?? raw?.name ?? selected.name ?? '');
-      setUpMsg({
-        type: 'ok',
-        text: `已载入原卡（v${version}），可修改后重新发布，同版本将覆盖更新`,
-      });
-    } catch {
-      setUpMsg({ type: 'err', text: '原卡载入失败，可手动粘贴角色卡 JSON 后重新发布' });
+  const startEdit = () => {
+    if (!selected) return;
+    setEditorTarget(selected);
+  };
+
+  const handleEditorSaved = (updatedCard) => {
+    setEditorTarget(null);
+    load();
+    if (selected && updatedCard && String(selected.id) === String(updatedCard.id)) {
+      setSelected((prev) => ({
+        ...prev,
+        ...normalizeCharacter(updatedCard),
+      }));
     }
   };
 
   // 删除自己的角色卡（后端校验发布者身份）
   const onDelete = async () => {
     if (!selected?.id || delBusy) return;
-    if (!window.confirm(`确定删除角色卡「${selected.name}」？该操作不可恢复。`)) return;
+    if (!window.confirm(t('characters.deleteConfirm', { name: selected.name }))) return;
     setDelBusy(true);
     try {
       await api.deleteCharacter(String(selected.id));
@@ -245,79 +260,128 @@ export default function Characters() {
       setSelected(null);
       await load();
     } catch (err) {
-      window.alert(err.message || '删除失败');
+      window.alert(err.message || t('characters.deleteFailed'));
     } finally {
       setDelBusy(false);
     }
   };
 
-  const onPickCard = async (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    setUpFile(f);
-    setUpMsg(null);
-    try {
-      let obj;
-      // 按扩展名/MIME 判定，不依赖 MIME 是否被浏览器识别（中文文件名时为空的浏览器也有）
-      if (f.type === 'image/png' || /\.png$/i.test(f.name)) {
-        obj = await extractCharaFromPng(f);
-      } else {
-        obj = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
-      }
-      obj = stripDataAvatar(obj);
-      const data = obj?.data ?? obj; // 兼容 {spec,data} 信封与裸 data
-      setUpName(data?.name ?? obj?.name ?? '');
-      setUpText(JSON.stringify(obj, null, 2));
-    } catch (err) {
-      setUpMsg({ type: 'err', text: '解析失败：' + (err.message || err) });
-      setUpName('');
-      // 清空文本域：否则上一次解析成功的 JSON 会留在框里，用户点「发布」会把
-      // 旧卡当成这次选中的文件发出去（错误提示与实际行为不一致）。
-      setUpText('');
-    }
+  const onCopyJson = () => {
+    if (!selected) return;
+    const exportCard = {
+      spec: 'chara_card_v2',
+      spec_version: '2.0',
+      data: {
+        name: selected.name,
+        description: selected.description,
+        personality: selected.personality,
+        scenario: selected.scenario,
+        first_mes: selected.first_mes,
+        mes_example: selected.mes_example,
+        creator_notes: selected.creator_notes,
+        system_prompt: selected.system_prompt,
+        post_history_instructions: selected.post_history_instructions,
+        tags: selected.tags,
+        creator: selected.creator,
+        character_version: selected.character_version,
+        alternate_greetings: selected.alternate_greetings,
+        character_book: selected.character_book,
+        extensions: selected.extensions,
+        creator_notes_multilingual: selected.creator_notes_multilingual,
+        thought_pattern: selected.thought_pattern,
+        source: selected.source,
+        assets: selected.assets,
+      },
+    };
+    navigator.clipboard.writeText(JSON.stringify(exportCard, null, 2)).then(() => {
+      setCopiedJson(true);
+      setTimeout(() => setCopiedJson(false), 2000);
+    });
   };
 
-  const onUpload = async (e) => {
-    e.preventDefault();
-    let cardObj;
-    try {
-      cardObj = JSON.parse(upText.replace(/^\uFEFF/, ''));
-    } catch {
-      setUpMsg({ type: 'err', text: '角色卡 JSON 解析失败，请检查格式' });
-      return;
+  const isAuthor = Boolean(
+    user && selected && (
+      (selected.authorUserId && String(selected.authorUserId).toLowerCase() === String(user.id).toLowerCase()) ||
+      (selected.author_user_id && String(selected.author_user_id).toLowerCase() === String(user.id).toLowerCase())
+    )
+  );
+
+  const allGreetings = useMemo(() => {
+    if (!selected) return [];
+    const list = [];
+    if (selected.first_mes && typeof selected.first_mes === 'string' && selected.first_mes.trim()) {
+      list.push({ text: selected.first_mes, label: t('characters.primaryGreeting'), isGroup: false });
     }
-    const form = new FormData();
-    form.append('card', JSON.stringify(cardObj));
-    if (upAvatar) form.append('avatar', upAvatar);
-    form.append('published', upPublish ? '1' : '0');
-    // 编辑模式：锁定原卡 id + 版本，走后端 upsert 覆盖更新
-    if (editId) {
-      form.append('character_id', editId);
-      form.append('character_version', editVersion ?? '1.0');
+    const altList = Array.isArray(selected.alternate_greetings) ? selected.alternate_greetings : [];
+    altList.forEach((g, idx) => {
+      if (typeof g === 'string' && g.trim()) {
+        list.push({ text: g, label: t('characters.altGreetingTab', { index: idx + 1 }), isGroup: false });
+      }
+    });
+    const groupGreetings = Array.isArray(selected.group_only_greetings)
+      ? selected.group_only_greetings
+      : Array.isArray(selected.extensions?.group_only_greetings)
+        ? selected.extensions.group_only_greetings
+        : [];
+    groupGreetings.forEach((g, idx) => {
+      if (typeof g === 'string' && g.trim()) {
+        list.push({ text: g, label: t('characters.groupGreetingTab', { index: idx + 1 }), isGroup: true });
+      }
+    });
+    return list;
+  }, [selected, t]);
+
+  const activeGreetingText = allGreetings[greetingTab]?.text || allGreetings[0]?.text || '';
+  const totalGreetingsCount = allGreetings.length;
+
+  const thoughtPatternText = selected?.thought_pattern || selected?.thoughtPattern || '';
+
+  const availableNotesLangs = useMemo(() => {
+    if (!selected) return ['default'];
+    const multi = selected.creator_notes_multilingual || {};
+    const keys = Object.keys(multi).filter((k) => typeof multi[k] === 'string' && multi[k].trim());
+    return ['default', ...keys];
+  }, [selected]);
+
+  const displayedNotesText = useMemo(() => {
+    if (!selected) return '';
+    if (notesLang === 'default') {
+      return selected.creator_notes || '';
     }
-    setUpBusy(true);
-    setUpMsg(null);
-    try {
-      await api.uploadCharacter(form);
-      setEditId(null);
-      setEditVersion(null);
-      setUpMsg({
-        type: 'ok',
-        text: upPublish ? '已发布到社区' : '已保存为草稿（仅自己可见）',
-      });
-      // 重置筛选条件，确保新卡可见并置顶（最新）
-      setActiveTags([]);
-      setQuery('');
-      setInput('');
-      setSort('new');
-      setPage(1);
-      await load();
-      setTimeout(() => closeUpload(), 900);
-    } catch (err) {
-      setUpMsg({ type: 'err', text: err.message || '上传失败' });
-    } finally {
-      setUpBusy(false);
-    }
+    return selected.creator_notes_multilingual?.[notesLang] || selected.creator_notes || '';
+  }, [selected, notesLang]);
+
+  const totalBookEntriesCount = Array.isArray(selected?.character_book?.entries)
+    ? selected.character_book.entries.length
+    : 0;
+
+  const filteredBookEntries = useMemo(() => {
+    if (!selected?.character_book || !Array.isArray(selected.character_book.entries)) return [];
+    const entries = selected.character_book.entries;
+    if (!bookSearch.trim()) return entries;
+    const q = bookSearch.trim().toLowerCase();
+    return entries.filter((e) => {
+      const comment = String(e.comment || e.name || '').toLowerCase();
+      const content = String(e.content || '').toLowerCase();
+      const keys = Array.isArray(e.keys) ? e.keys.join(' ').toLowerCase() : '';
+      return comment.includes(q) || content.includes(q) || keys.includes(q);
+    });
+  }, [selected?.character_book, bookSearch]);
+
+  const onCopyPrompt = (type, text) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedPrompt(type);
+      setTimeout(() => setCopiedPrompt(''), 2000);
+    });
+  };
+
+  const onCopyGreeting = (text) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedGreeting(true);
+      setTimeout(() => setCopiedGreeting(false), 2000);
+    });
   };
 
   const filterActive = query.trim().length > 0 || activeTags.length > 0;
@@ -326,8 +390,8 @@ export default function Characters() {
     <div className="characters-page">
       <header className="page-head">
         <span className="mono section-tag">// CHARACTERS</span>
-        <h1>角色卡</h1>
-        <p>每一位角色，都是一段未曾发生的故事</p>
+        <h1>{t('characters.title')}</h1>
+        <p>{t('characters.headerDesc')}</p>
       </header>
 
       {/* 顶部居中搜索栏 */}
@@ -343,10 +407,10 @@ export default function Characters() {
             type="search"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="搜索角色名称 / 简介 / 标签"
-            aria-label="搜索角色卡"
+            placeholder={t('characters.searchPlaceholder')}
+            aria-label={t('characters.searchPlaceholder')}
           />
-          <button type="submit" className="search-btn">搜索</button>
+          <button type="submit" className="search-btn">{t('characters.searchBtn')}</button>
         </form>
       </div>
 
@@ -360,7 +424,7 @@ export default function Characters() {
             className={sort === 'new' ? 'active' : ''}
             onClick={() => setSort('new')}
           >
-            最新
+            {t('characters.sortNew')}
           </button>
           <button
             type="button"
@@ -369,23 +433,21 @@ export default function Characters() {
             className={sort === 'hot' ? 'active' : ''}
             onClick={() => setSort('hot')}
           >
-            最热
+            {t('characters.sortHot')}
           </button>
         </div>
         <div className="toolbar-spacer" />
         <button
           type="button"
           className="upload-btn"
-          onClick={() =>
-            user ? setShowUpload(true) : openAuth('login')
-          }
-          title={user ? '发布角色卡到社区' : '登录后可发布角色卡'}
+          onClick={openUpload}
+          title={user ? t('characters.uploadTip') : t('characters.uploadLoginTip')}
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 16V4M7 9l5-5 5 5" />
             <path d="M5 20h14" />
           </svg>
-          上传角色卡
+          {t('characters.uploadCard')}
         </button>
       </div>
 
@@ -397,16 +459,16 @@ export default function Characters() {
             className={`tag-chip ${activeTags.length === 0 ? 'active' : ''}`}
             onClick={clearTags}
           >
-            全部
+            {t('characters.allTags')}
           </button>
-          {allTags.map((t) => (
+          {allTags.map((tTag) => (
             <button
               type="button"
-              key={t}
-              className={`tag-chip ${activeTags.includes(t) ? 'active' : ''}`}
-              onClick={() => toggleTag(t)}
+              key={tTag}
+              className={`tag-chip ${activeTags.includes(tTag) ? 'active' : ''}`}
+              onClick={() => toggleTag(tTag)}
             >
-              {t}
+              {tTag}
             </button>
           ))}
         </div>
@@ -414,7 +476,7 @@ export default function Characters() {
 
       {loading && (
         <div className="loading mono">
-          <span className="live-dot on" /> 正在加载角色…
+          <span className="live-dot on" /> {t('characters.loadingChars')}
         </div>
       )}
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
@@ -423,17 +485,18 @@ export default function Characters() {
         <>
           <div className="char-count mono">
             {filterActive
-              ? `命中 ${filtered.length} / ${chars.length} 张`
-              : `共 ${chars.length} 张角色卡`}
-            {totalPages > 1 && ` · 第 ${current} / ${totalPages} 页`}
+              ? t('characters.matchCount', { match: filtered.length, total: chars.length })
+              : t('characters.totalCount', { total: chars.length })}
+            {totalPages > 1 && t('characters.pageInfo', { current, total: totalPages })}
           </div>
 
           {pageItems.length === 0 ? (
-            <div className="char-empty mono">没有匹配的角色卡</div>
+            <div className="char-empty mono">{t('characters.emptyList')}</div>
           ) : (
             <div className="char-grid">
               {pageItems.map((c, i) => {
-                const summary = coverSummaryOf(c.description);
+                const summary = coverSummaryOf(c.description) || c.description || c.personality;
+                const avatar = c.avatar_url || c.avatarUrl;
                 return (
                   <button
                     key={c.id}
@@ -444,10 +507,10 @@ export default function Characters() {
                     title={c.name}
                   >
                     <span className="fallback-cover" aria-hidden="true">{c.name?.charAt(0)}</span>
-                    {c.avatarUrl && (
+                    {avatar && (
                       <img
                         className="char-cover"
-                        src={c.avatarUrl}
+                        src={avatar}
                         alt={c.name}
                         loading="lazy"
                         onError={(e) => { e.currentTarget.style.display = 'none'; }}
@@ -474,7 +537,7 @@ export default function Characters() {
                 onClick={() => setPage(current - 1)}
                 disabled={current <= 1}
               >
-                上一页
+                {t('common.prevPage')}
               </button>
               {pageNumbers.map((p, idx) =>
                 p === '…' ? (
@@ -495,7 +558,7 @@ export default function Characters() {
                 onClick={() => setPage(current + 1)}
                 disabled={current >= totalPages}
               >
-                下一页
+                {t('common.nextPage')}
               </button>
             </nav>
           )}
@@ -505,12 +568,14 @@ export default function Characters() {
       {selected && (
         <div className="veil" onClick={() => setSelected(null)}>
           <article className="sheet char-detail-sheet" onClick={(e) => e.stopPropagation()}>
-            <button className="sheet-close" onClick={() => setSelected(null)} aria-label="关闭">×</button>
+            <button className="sheet-close" onClick={() => setSelected(null)} aria-label={t('common.close')}>×</button>
+
+            {/* 顶部 Hero 区域 */}
             <div className="char-detail-hero">
               <div className="char-detail-cover">
-                {selected.avatarUrl ? (
+                {(selected.avatar_url || selected.avatarUrl) ? (
                   <img
-                    src={selected.avatarUrl}
+                    src={selected.avatar_url || selected.avatarUrl}
                     alt={selected.name}
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
@@ -518,81 +583,134 @@ export default function Characters() {
                   />
                 ) : null}
                 <span className="char-detail-letter" aria-hidden="true">
-                  {selected.name.charAt(0)}
+                  {selected.name?.charAt(0)}
                 </span>
                 <span className="char-detail-version mono">
-                  v{selected.characterVersion ?? '1.0'}
+                  v{selected.character_version || selected.characterVersion || '1.0'}
                 </span>
+                {selected.published === false && (
+                  <span className="char-draft-badge mono">草稿</span>
+                )}
               </div>
+
               <div className="char-detail-info">
-                <h2>{selected.name}</h2>
+                <div className="char-title-row">
+                  <h2>{selected.name}</h2>
+                  {selected.creator && (
+                    <span className="char-creator-badge mono">by {selected.creator}</span>
+                  )}
+                </div>
+
                 <div className="peek-tags">
-                  {(selected.tags ?? []).map((t) => (
-                    <span key={t} className="mono">{t}</span>
+                  {(selected.tags ?? []).map((tTag) => (
+                    <span key={tTag} className="mono">{tTag}</span>
                   ))}
                 </div>
 
-            {/* 作者条：昵称+头像跳转创作者主页；自己的卡显示 编辑/管理 */}
-            {(selected.authorUserId || (user && selected.authorUserId === user.id)) && (
-              <section className="sheet-sec char-authorbar">
-                <div className="char-author-row">
-                  {selected.authorUserId && (
-                    <Link
-                      className="char-author-chip"
-                      to={`/u/${selected.authorUserId}`}
-                      onClick={() => setSelected(null)}
-                      title="查看创作者主页"
+                <div className="char-actions-bar">
+                  {/* 原作者核心操作：编辑角色卡 */}
+                  {isAuthor && (
+                    <button
+                      type="button"
+                      className="char-action-btn primary-action"
+                      onClick={startEdit}
+                      title={t('characters.editTitle')}
                     >
-                      <span className="bubble-avatar sm">
-                        {selected.authorAvatar ? (
-                          <img
-                            src={selected.authorAvatar}
-                            alt=""
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <span>{(selected.authorNickname || '?').charAt(0).toUpperCase()}</span>
-                        )}
-                      </span>
-                      <span className="char-author-meta">
-                        <span className="char-author-label mono">创作者</span>
-                        <span className="char-author-name">{selected.authorNickname || '匿名'}</span>
-                      </span>
-                      <span className="char-author-arrow">→</span>
-                    </Link>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                      </svg>
+                      {t('characters.editTitle')}
+                    </button>
                   )}
-                  {user && selected.authorUserId === user.id && (
-                    <div className="char-owner-actions">
-                      <button type="button" className="btn-ghost" onClick={startEdit}>
-                        编辑
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => setManageOpen((v) => !v)}
-                      >
-                        管理
-                      </button>
-                    </div>
+
+                  <button
+                    type="button"
+                    className={`char-action-btn ${copiedJson ? 'active' : ''}`}
+                    onClick={onCopyJson}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    {copiedJson ? t('characters.copiedCardData') : t('characters.copyCardData')}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="char-action-btn"
+                    onClick={() => {
+                      navigator.clipboard.writeText(String(selected.id));
+                      window.alert(t('common.copied'));
+                    }}
+                  >
+                    {t('characters.copyId')}
+                  </button>
+
+                  {selected.popularity > 0 && (
+                    <span className="char-popularity-badge mono">
+                      🔥 {selected.popularity}
+                    </span>
                   )}
                 </div>
-                {manageOpen && user && selected.authorUserId === user.id && (
+
+                {/* 作者条：昵称+头像跳转创作者主页；管理面板（删除） */}
+                {(selected.authorUserId || isAuthor) && (
+                  <div className="char-author-row">
+                    {selected.authorUserId && (
+                      <Link
+                        className="char-author-chip"
+                        to={`/u/${selected.authorUserId}`}
+                        onClick={() => setSelected(null)}
+                        title={t('characters.authorProfile')}
+                      >
+                        <span className="bubble-avatar sm">
+                          {selected.authorAvatar ? (
+                            <img
+                              src={selected.authorAvatar}
+                              alt=""
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            <span>{(selected.authorNickname || '?').charAt(0).toUpperCase()}</span>
+                          )}
+                        </span>
+                        <span className="char-author-meta">
+                          <span className="char-author-label mono">{t('characters.authorLabel')}</span>
+                          <span className="char-author-name">{selected.authorNickname || t('characters.authorAnonymous')}</span>
+                        </span>
+                        <span className="char-author-arrow">→</span>
+                      </Link>
+                    )}
+                    {isAuthor && (
+                      <div className="char-owner-actions">
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          onClick={() => setManageOpen((v) => !v)}
+                        >
+                          {t('characters.manage')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {manageOpen && isAuthor && (
                   <div className="char-manage-row">
-                    <span className="char-manage-hint mono">删除后不可恢复，App 端同步消失</span>
+                    <span className="char-manage-hint mono">{t('characters.deleteHint')}</span>
                     <button
                       type="button"
                       className="char-danger-btn"
                       onClick={onDelete}
                       disabled={delBusy}
                     >
-                      {delBusy ? '删除中…' : '删除此角色卡'}
+                      {delBusy ? t('characters.deleting') : t('characters.deleteBtn')}
                     </button>
                   </div>
                 )}
-              </section>
-            )}
 
                 {selected.description && (
                   <p className="char-detail-brief">{selected.description}</p>
@@ -600,106 +718,415 @@ export default function Characters() {
               </div>
             </div>
 
-            <div className="char-detail-body">
-            {selected.persona && (
-              <section className="sheet-sec">
-                <h4 className="mono">// PERSONA</h4>
-                <p>{selected.persona}</p>
-              </section>
-            )}
-            {selected.greeting && (
-              <section className="sheet-sec">
-                <h4 className="mono">// GREETING</h4>
-                <p className="sheet-quote">{selected.greeting}</p>
-              </section>
-            )}
-            {selected.firstMessage && (
-              <section className="sheet-sec">
-                <h4 className="mono">// FIRST MESSAGE</h4>
-                <pre className="sheet-quote">{selected.firstMessage}</pre>
-              </section>
-            )}
+            {/* 4 个子标签页导航 */}
+            <div className="char-detail-nav-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={detailTab === 'persona'}
+                className={`char-detail-nav-tab ${detailTab === 'persona' ? 'active' : ''}`}
+                onClick={() => setDetailTab('persona')}
+              >
+                📖 {t('characters.tabPersona')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={detailTab === 'dialogue'}
+                className={`char-detail-nav-tab ${detailTab === 'dialogue' ? 'active' : ''}`}
+                onClick={() => setDetailTab('dialogue')}
+              >
+                💬 {t('characters.tabDialogue')}
+                {totalGreetingsCount > 1 && (
+                  <span className="char-tab-badge mono">{totalGreetingsCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={detailTab === 'book'}
+                className={`char-detail-nav-tab ${detailTab === 'book' ? 'active' : ''}`}
+                onClick={() => setDetailTab('book')}
+              >
+                📚 {t('characters.tabBook')}
+                {totalBookEntriesCount > 0 && (
+                  <span className="char-tab-badge mono">{totalBookEntriesCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={detailTab === 'advanced'}
+                className={`char-detail-nav-tab ${detailTab === 'advanced' ? 'active' : ''}`}
+                onClick={() => setDetailTab('advanced')}
+              >
+                ⚙️ {t('characters.tabAdvanced')}
+              </button>
+            </div>
 
-            <footer className="sheet-foot mono">
-              在 App 中导入该角色卡即可开始对话
-            </footer>
+            <div className="char-detail-body">
+              {/* Tab 1: 设定与背景 */}
+              {detailTab === 'persona' && (
+                <div className="char-tab-content">
+                  {/* 思考模式 / 认知推理规则 */}
+                  <section className="sheet-sec">
+                    <div className="char-thought-card">
+                      <div className="char-thought-header">
+                        <div className="char-thought-title">
+                          <span className="char-thought-icon">🧠</span>
+                          <h4>{t('characters.thoughtPattern')}</h4>
+                          <span className="char-thought-badge mono">&lt;think&gt; Protocol</span>
+                        </div>
+                      </div>
+                      {thoughtPatternText ? (
+                        <div className="char-thought-content">
+                          <pre className="mono">{thoughtPatternText}</pre>
+                        </div>
+                      ) : (
+                        <div className="char-empty-tip mono">
+                          {t('characters.thoughtPatternEmpty')}
+                        </div>
+                      )}
+                    </div>
+                  </section>
+
+                  {/* 性格设定 */}
+                  {selected.personality && (
+                    <section className="sheet-sec">
+                      <h4 className="mono">// {t('characters.personality')}</h4>
+                      <div className="sheet-quote" style={{ fontStyle: 'normal' }}>
+                        {selected.personality}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* 场景设定 */}
+                  {selected.scenario && (
+                    <section className="sheet-sec">
+                      <h4 className="mono">// {t('characters.scenario')}</h4>
+                      <div className="sheet-quote" style={{ fontStyle: 'normal' }}>
+                        {selected.scenario}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* 创作者寄语（支持多语言切换） */}
+                  {(selected.creator_notes || (selected.creator_notes_multilingual && Object.keys(selected.creator_notes_multilingual).length > 0)) && (
+                    <section className="sheet-sec">
+                      <div className="char-notes-header">
+                        <h4 className="mono">// {t('characters.creatorNotes')}</h4>
+                        {availableNotesLangs.length > 1 && (
+                          <div className="char-notes-lang-pills">
+                            {availableNotesLangs.map((lang) => (
+                              <button
+                                key={lang}
+                                type="button"
+                                className={`char-lang-pill ${notesLang === lang ? 'active' : ''}`}
+                                onClick={() => setNotesLang(lang)}
+                              >
+                                {lang === 'default' ? 'Default' : lang.toUpperCase()}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="sheet-quote" style={{ fontStyle: 'normal', borderColor: '#e58029' }}>
+                        {displayedNotesText}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* 来源归属 (Source Attribution) */}
+                  {selected.source && selected.source.length > 0 && (
+                    <section className="sheet-sec">
+                      <h4 className="mono">// SOURCE ATTRIBUTION</h4>
+                      <div className="char-source-list">
+                        {selected.source.map((src, i) => {
+                          const isUrl = /^https?:\/\//i.test(src.trim());
+                          return isUrl ? (
+                            <a
+                              key={i}
+                              href={src.trim()}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="char-source-link mono"
+                            >
+                              🔗 {src}
+                            </a>
+                          ) : (
+                            <span key={i} className="char-source-badge mono">
+                              📌 {src}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
+
+              {/* Tab 2: 对话与问候 */}
+              {detailTab === 'dialogue' && (
+                <div className="char-tab-content">
+                  {/* 开场白与备选开场白（含群聊专属） */}
+                  {allGreetings.length > 0 && (
+                    <section className="sheet-sec">
+                      <div className="char-sec-header">
+                        <h4 className="mono">// GREETING {allGreetings.length > 1 ? `(${allGreetings.length})` : ''}</h4>
+                        <button
+                          type="button"
+                          className="char-copy-mini-btn"
+                          onClick={() => onCopyGreeting(activeGreetingText)}
+                        >
+                          {copiedGreeting ? t('common.copied') : t('characters.copyGreeting')}
+                        </button>
+                      </div>
+                      {allGreetings.length > 1 && (
+                        <div className="char-greeting-tabs" role="tablist">
+                          {allGreetings.map((gItem, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              role="tab"
+                              aria-selected={greetingTab === idx}
+                              className={`char-greeting-tab ${greetingTab === idx ? 'active' : ''} ${gItem.isGroup ? 'group-pill' : ''}`}
+                              onClick={() => setGreetingTab(idx)}
+                            >
+                              {gItem.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="sheet-quote">{activeGreetingText}</div>
+                    </section>
+                  )}
+
+                  {/* 示例对话（聊天气泡可视化） */}
+                  {selected.example_messages && selected.example_messages.length > 0 ? (
+                    <section className="sheet-sec">
+                      <h4 className="mono">// {t('characters.exampleMessages')} ({selected.example_messages.length})</h4>
+                      <div className="char-dialogues-list">
+                        {selected.example_messages.map((m, idx) => {
+                          const isUser = m.role?.toLowerCase() === 'user';
+                          return (
+                            <div key={idx} className={`char-dialogue-item ${isUser ? 'user' : 'char'}`}>
+                              <span className="char-dialogue-author mono">
+                                {isUser ? '{{user}}' : (m.name || selected.name || '{{char}}')}
+                              </span>
+                              <div className="char-dialogue-bubble">
+                                {m.message}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ) : selected.mes_example ? (
+                    <section className="sheet-sec">
+                      <h4 className="mono">// {t('characters.exampleMessages')}</h4>
+                      <pre className="sheet-quote mono">{selected.mes_example}</pre>
+                    </section>
+                  ) : (
+                    <div className="char-empty-tip mono">暂无对话示例</div>
+                  )}
+                </div>
+              )}
+
+              {/* Tab 3: 世界书 */}
+              {detailTab === 'book' && (
+                <div className="char-tab-content">
+                  {selected.character_book ? (
+                    <section className="sheet-sec">
+                      <div className="char-book-card">
+                        <div className="char-book-header">
+                          <div className="char-book-title-box">
+                            <span className="char-book-icon">📚</span>
+                            <span className="char-book-name">
+                              {selected.character_book.name || 'Character Book'}
+                            </span>
+                          </div>
+                          <span className="char-book-count mono">
+                            {t('characters.entriesCount', { count: totalBookEntriesCount })}
+                          </span>
+                        </div>
+                        {selected.character_book.description && (
+                          <p className="char-detail-brief">{selected.character_book.description}</p>
+                        )}
+
+                        {totalBookEntriesCount > 0 && (
+                          <div className="char-book-search-box">
+                            <input
+                              type="text"
+                              className="char-book-search-input"
+                              placeholder={t('characters.bookSearchPlaceholder')}
+                              value={bookSearch}
+                              onChange={(e) => setBookSearch(e.target.value)}
+                            />
+                            {bookSearch && (
+                              <button
+                                type="button"
+                                className="char-book-clear-btn"
+                                onClick={() => setBookSearch('')}
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="char-book-entries-list">
+                          {filteredBookEntries.length > 0 ? (
+                            filteredBookEntries.map((entry, idx) => {
+                              const entryId = entry.id ?? idx;
+                              const isExpanded = expandedEntries[entryId] ?? (idx < 3);
+                              const keys = Array.isArray(entry.keys) ? entry.keys : [];
+                              return (
+                                <div key={entryId} className="char-book-entry-item">
+                                  <div
+                                    className="char-book-entry-header"
+                                    onClick={() => setExpandedEntries((prev) => ({ ...prev, [entryId]: !isExpanded }))}
+                                  >
+                                    <div className="char-book-entry-title">
+                                      <span className="char-book-entry-arrow">{isExpanded ? '▼' : '▶'}</span>
+                                      <span className="char-book-entry-comment">
+                                        {entry.comment || entry.name || `Entry #${idx + 1}`}
+                                      </span>
+                                    </div>
+                                    <div className="char-book-entry-meta">
+                                      {entry.insertion_order != null && (
+                                        <span className="char-book-order-pill mono">order: {entry.insertion_order}</span>
+                                      )}
+                                      {entry.enabled === false && (
+                                        <span className="char-book-disabled-pill mono">disabled</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {keys.length > 0 && (
+                                    <div className="char-book-entry-keys">
+                                      {keys.map((k, kIdx) => (
+                                        <span key={kIdx} className="char-book-key-pill mono">{k}</span>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {isExpanded && (
+                                    <div className="char-book-entry-content">
+                                      <pre className="sheet-quote mono">{entry.content}</pre>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <div className="char-empty-tip mono">
+                              {bookSearch ? '没有找到匹配的世界书条目' : '世界书没有条目'}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  ) : (
+                    <div className="char-empty-tip mono">
+                      {t('characters.bookEmpty')}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tab 4: 提示词与高级 */}
+              {detailTab === 'advanced' && (
+                <div className="char-tab-content">
+                  {/* 系统设定 */}
+                  <section className="sheet-sec">
+                    <div className="char-sec-header">
+                      <h4 className="mono">// {t('characters.systemPrompt')}</h4>
+                      {selected.system_prompt && (
+                        <button
+                          type="button"
+                          className="char-copy-mini-btn"
+                          onClick={() => onCopyPrompt('system', selected.system_prompt)}
+                        >
+                          {copiedPrompt === 'system' ? t('common.copied') : t('characters.copyPrompt')}
+                        </button>
+                      )}
+                    </div>
+                    {selected.system_prompt ? (
+                      <pre className="sheet-quote mono dark-code">{selected.system_prompt}</pre>
+                    ) : (
+                      <div className="char-empty-tip mono">未配置独立系统设定</div>
+                    )}
+                  </section>
+
+                  {/* 后置指令 */}
+                  <section className="sheet-sec">
+                    <div className="char-sec-header">
+                      <h4 className="mono">// {t('characters.postHistoryInstructions')}</h4>
+                      {selected.post_history_instructions && (
+                        <button
+                          type="button"
+                          className="char-copy-mini-btn"
+                          onClick={() => onCopyPrompt('post', selected.post_history_instructions)}
+                        >
+                          {copiedPrompt === 'post' ? t('common.copied') : t('characters.copyPrompt')}
+                        </button>
+                      )}
+                    </div>
+                    {selected.post_history_instructions ? (
+                      <pre className="sheet-quote mono dark-code">{selected.post_history_instructions}</pre>
+                    ) : (
+                      <div className="char-empty-tip mono">未配置后置指令</div>
+                    )}
+                  </section>
+
+                  {/* 规范与元信息网格 */}
+                  <section className="sheet-sec">
+                    <h4 className="mono">// SPECIFICATIONS & EXTENSIONS</h4>
+                    <div className="char-spec-grid mono">
+                      <div className="char-spec-cell">
+                        <span className="char-spec-label">SPEC:</span>
+                        <span className="char-spec-val">{selected.spec || 'chara_card_v2 / v3'}</span>
+                      </div>
+                      <div className="char-spec-cell">
+                        <span className="char-spec-label">VERSION:</span>
+                        <span className="char-spec-val">v{selected.character_version || '1.0'}</span>
+                      </div>
+                      <div className="char-spec-cell">
+                        <span className="char-spec-label">ASSETS:</span>
+                        <span className="char-spec-val">{selected.assets?.length || 0}</span>
+                      </div>
+                      <div className="char-spec-cell">
+                        <span className="char-spec-label">UPDATED:</span>
+                        <span className="char-spec-val">{selected.updated_at ? new Date(selected.updated_at).toLocaleDateString() : 'N/A'}</span>
+                      </div>
+                    </div>
+                    {selected.extensions && Object.keys(selected.extensions).length > 0 && (
+                      <div className="char-extensions-box">
+                        <span className="char-spec-label mono">EXTENSIONS:</span>
+                        <pre className="sheet-quote mono dark-code">
+                          {JSON.stringify(selected.extensions, null, 2)}
+                        </pre>
+                      </div>
+                    )}
+                  </section>
+                </div>
+              )}
+
+              <footer className="sheet-foot mono">
+                {t('characters.appFoot')}
+              </footer>
             </div>
           </article>
         </div>
       )}
 
-      {/* 上传角色卡弹层 */}
-      {showUpload && (
-        <div className="veil" onClick={() => !upBusy && closeUpload()}>
-          <div className="sheet upload-sheet" onClick={(e) => e.stopPropagation()}>
-            <button
-              className="sheet-close"
-              onClick={() => !upBusy && closeUpload()}
-              aria-label="关闭"
-            >
-              ×
-            </button>
-            <h2 className="upload-title">{editId ? '编辑角色卡' : '上传角色卡'}</h2>
-            {user && (
-              <p className="upload-hint mono">
-                以身份 {user.nickname || user.email} 发布
-              </p>
-            )}
-            <form className="upload-form" onSubmit={onUpload}>
-              <label className="upload-field">
-                <span className="upload-label">角色卡文件（.json 或 .png 立绘卡）</span>
-                <input
-                  type="file"
-                  accept=".json,application/json,.png,image/png"
-                  onChange={onPickCard}
-                />
-              </label>
-              <p className="upload-hint mono">或直接粘贴角色卡 JSON：</p>
-              <textarea
-                className="upload-json"
-                value={upText}
-                onChange={(e) => setUpText(e.target.value)}
-                placeholder='{"name":"角色名","description":"...","tags":["治愈"]}'
-                spellCheck={false}
-              />
-              <label className="upload-field">
-                <span className="upload-label">立绘（可选）</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setUpAvatar(e.target.files?.[0] ?? null)}
-                />
-              </label>
-              <label className="upload-publish">
-                <input
-                  type="checkbox"
-                  checked={upPublish}
-                  onChange={(e) => setUpPublish(e.target.checked)}
-                />
-                <span>发布到社区（取消勾选则存为草稿，仅自己可见）</span>
-              </label>
-              {upName && <div className="upload-name mono">解析到：{upName}</div>}
-              {upMsg && <div className={`upload-msg ${upMsg.type}`}>{upMsg.text}</div>}
-              <div className="upload-actions">
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => closeUpload()}
-                  disabled={upBusy}
-                >
-                  取消
-                </button>
-                <button
-                  type="submit"
-                  className="upload-submit"
-                  disabled={upBusy || !upText.trim()}
-                >
-                  {upBusy ? '上传中…' : '发布'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* 角色卡编辑 / 上传可视化弹层 */}
+      {editorTarget && (
+        <CharacterEditorModal
+          isOpen={!!editorTarget}
+          character={editorTarget}
+          currentUser={user}
+          onClose={() => setEditorTarget(null)}
+          onSaved={handleEditorSaved}
+        />
       )}
     </div>
   );

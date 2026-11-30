@@ -5,66 +5,196 @@ import 'package:virtual_background/mes_example_parser.dart';
 /// 种子角色卡 → API 输出 / 数据库行的双向映射
 ///
 /// 单一事实来源（single source of truth）：
-/// - 种子数据里统一使用 **CCv3 snake_case**（与 Character Card 规范一致，
+/// - 种子数据与标准规范统一使用 **CCv3 snake_case**（与 Character Card 规范一致，
 ///   便于直接导入 App 而无需二次改名）
-/// - 对外 API 统一输出 **camelCase**（与 App `OnlineCharacter` 解析保持一致，
-///   App 侧解析逻辑零改动）
+/// - 对外 API 统一输出 **snake_case 权威字段**，同时提供 **camelCase 镜像别名**，
+///   保证既有客户端零改动向后兼容，所有标准字段均具备确定空默认值，绝无缺漏。
 class CharacterCardMapper {
   const CharacterCardMapper._();
 
-  /// API 输出的角色卡字段（camelCase 顺序与现有字段保持一致，向后兼容）
+  /// API 输出的角色卡详情字段
+  /// 
+  /// 遵循 CCv2/CCv3 标准规范，以标准 lowercase snake_case 为权威字段，
+  /// 同时提供 camelCase 镜像别名确保向后兼容。
+  /// 所有字段 100% 具备确定键名，空字段给予规范默认值（""、[]、{} 或 null），绝不缺漏。
   static Map<String, dynamic> toApiJson(
     Map<String, dynamic> c, {
     String? avatarUrl,
   }) {
+    final id = c['id']?.toString() ?? '';
+    final name = c['name']?.toString() ?? '';
+    final nickname = c['nickname']?.toString() ?? '';
+    final description = c['description']?.toString() ?? '';
+    final personality =
+        c['personality']?.toString() ?? c['persona']?.toString() ?? '';
+    final scenario = c['scenario']?.toString() ?? '';
+    final firstMes = c['first_mes']?.toString() ??
+        c['first_message']?.toString() ??
+        c['firstMessage']?.toString() ??
+        c['greeting']?.toString() ??
+        '';
+    final exampleMessages = decodeJson<List<dynamic>>(
+      c['example_messages'] ?? c['exampleMessages'],
+      const <dynamic>[],
+    );
+    final mesExample = c['mes_example']?.toString() ??
+        (exampleMessages.isNotEmpty
+            ? examplePairsToMesExample(exampleMessages)
+            : '');
+    final systemPrompt = c['system_prompt']?.toString() ??
+        c['systemPrompt']?.toString() ??
+        '';
+    final postHistoryInstructions = c['post_history_instructions']?.toString() ??
+        c['postHistoryInstructions']?.toString() ??
+        '';
+    final creatorNotes = c['creator_notes']?.toString() ??
+        c['creatorNotes']?.toString() ??
+        '';
+    final creator = c['creator']?.toString() ?? '';
+    final characterVersion = c['character_version']?.toString() ??
+        c['characterVersion']?.toString() ??
+        '1.0';
+    final source = c['source']?.toString() ?? '';
+    final avatar =
+        avatarUrl ?? c['avatar_url']?.toString() ?? c['avatarUrl']?.toString();
+    final tags = decodeJson<List<String>>(c['tags'], const <String>[]);
+    final alternateGreetings = decodeJson<List<String>>(
+      c['alternate_greetings'] ?? c['alternateGreetings'],
+      const <String>[],
+    );
+    final groupOnlyGreetings = decodeJson<List<String>>(
+      c['group_only_greetings'] ?? c['groupOnlyGreetings'],
+      const <String>[],
+    );
+    final extensions = decodeJson<Map<String, dynamic>>(
+      c['extensions'],
+      const <String, dynamic>{},
+    );
+    final creatorNotesMultilingual = decodeJson<Map<String, dynamic>>(
+      c['creator_notes_multilingual'] ?? c['creatorNotesMultilingual'],
+      const <String, dynamic>{},
+    );
+    final rawCard = decodeJson<Map<String, dynamic>>(c['raw_card'], const {});
+    final thoughtPattern = c['thought_pattern']?.toString() ??
+        c['thoughtPattern']?.toString() ??
+        rawCard['thought_pattern']?.toString() ??
+        rawCard['thoughtPattern']?.toString() ??
+        '';
+    final characterBook = decodeJson<Map<String, dynamic>?>(
+      c['character_book'] ?? c['characterBook'],
+      null,
+    );
+    final authorUserId =
+        c['author_user_id']?.toString() ?? c['authorUserId']?.toString();
+    final authorNickname =
+        c['author_nickname']?.toString() ?? c['authorNickname']?.toString();
+    final authorAvatar =
+        c['author_avatar']?.toString() ?? c['authorAvatar']?.toString();
+    final published = c['published'] == null ? true : (c['published'] == true);
+    final updatedAt = c['updated_at']?.toString() ?? c['updatedAt']?.toString();
+    final popularity =
+        c['popularity'] is num ? (c['popularity'] as num).toInt() : 0;
+
     return {
-      'id': c['id'],
-      'name': c['name'],
-      'description': c['description'],
-      'avatarUrl': avatarUrl ?? c['avatar_url'] ?? c['avatarUrl'],
-      'tags': c['tags'] ?? const <String>[],
-      // 兼容旧字段
-      'greeting': c['greeting'] ?? c['first_mes'],
-      'persona': c['persona'],
-      // 完整角色卡字段（CCv3 对齐）
-      'nickname': c['nickname'],
-      'firstMessage': c['first_mes'] ?? c['firstMessage'],
-      'personality': c['personality'],
-      'scenario': c['scenario'],
-      'systemPrompt': c['system_prompt'],
-      'postHistoryInstructions': c['post_history_instructions'],
-      'creatorNotes': c['creator_notes'],
-      'creator': c['creator'],
-      'characterVersion': c['character_version'],
-      'source': c['source'],
-      'alternateGreetings': c['alternate_greetings'] ?? const <String>[],
-      'groupOnlyGreetings': c['group_only_greetings'] ?? const <String>[],
-      'exampleMessages': c['example_messages'] ?? const <dynamic>[],
-      'extensions': c['extensions'] ?? const <String, dynamic>{},
-      'creatorNotesMultilingual':
-          c['creator_notes_multilingual'] ?? const <String, String>{},
+      // 权威 CCv2/CCv3 + 平台标准 snake_case 字段
+      'id': id,
+      'name': name,
+      'nickname': nickname,
+      'description': description,
+      'personality': personality,
+      'scenario': scenario,
+      'first_mes': firstMes,
+      'mes_example': mesExample,
+      'system_prompt': systemPrompt,
+      'post_history_instructions': postHistoryInstructions,
+      'creator_notes': creatorNotes,
+      'creator': creator,
+      'character_version': characterVersion,
+      'tags': tags,
+      'alternate_greetings': alternateGreetings,
+      'group_only_greetings': groupOnlyGreetings,
+      'avatar_url': avatar,
+      'source': source,
+      'example_messages': exampleMessages,
+      'extensions': extensions,
+      'creator_notes_multilingual': creatorNotesMultilingual,
+      'thought_pattern': thoughtPattern,
+      'character_book': characterBook,
+      'author_user_id': authorUserId,
+      'author_nickname': authorNickname,
+      'author_avatar': authorAvatar,
+      'published': published,
+      'updated_at': updatedAt,
+      'popularity': popularity,
+
+      // 兼容历史 camelCase 镜像字段
+      'avatarUrl': avatar,
+      'greeting': firstMes,
+      'firstMessage': firstMes,
+      'persona': personality,
+      'systemPrompt': systemPrompt,
+      'postHistoryInstructions': postHistoryInstructions,
+      'creatorNotes': creatorNotes,
+      'thoughtPattern': thoughtPattern,
+      'characterVersion': characterVersion,
+      'alternateGreetings': alternateGreetings,
+      'groupOnlyGreetings': groupOnlyGreetings,
+      'exampleMessages': exampleMessages,
+      'creatorNotesMultilingual': creatorNotesMultilingual,
+      'characterBook': characterBook,
+      'authorUserId': authorUserId,
+      'authorNickname': authorNickname,
+      'authorAvatar': authorAvatar,
+      'updatedAt': updatedAt,
     };
   }
 
-  /// 列表端精简字段：只保留卡片墙需要的内容，避免 example_messages 打到面板上
+  /// 列表端精简字段：只保留卡片墙需要的内容，包含权威 snake_case 与 camelCase 镜像
   static Map<String, dynamic> toSummaryJson(
     Map<String, dynamic> c, {
     String? avatarUrl,
   }) {
+    final avatar =
+        avatarUrl ?? c['avatar_url']?.toString() ?? c['avatarUrl']?.toString();
+    final greeting = c['first_mes']?.toString() ??
+        c['first_message']?.toString() ??
+        c['firstMessage']?.toString() ??
+        c['greeting']?.toString() ??
+        '';
+    final personality =
+        c['personality']?.toString() ?? c['persona']?.toString() ?? '';
+    final version = c['character_version']?.toString() ??
+        c['characterVersion']?.toString() ??
+        '1.0';
+    final updatedAt = c['updated_at']?.toString() ?? c['updatedAt']?.toString();
+    final popularity = c['popularity'] is num
+        ? (c['popularity'] as num).toInt()
+        : 0;
+    final tags = decodeJson<List<String>>(c['tags'], const <String>[]);
+    final published = c['published'] == null ? true : (c['published'] == true);
+
     return {
-      'id': c['id'],
-      'name': c['name'],
-      'description': c['description'],
-      'avatarUrl': avatarUrl ?? c['avatar_url'] ?? c['avatarUrl'],
-      'tags': c['tags'] ?? const <String>[],
-      'greeting': c['greeting'] ?? c['first_mes'],
-      'persona': c['persona'],
-      'creator': c['creator'],
-      'characterVersion': c['character_version'],
-      'updatedAt': c['updated_at'],
-      'popularity': c['popularity'] is num
-          ? (c['popularity'] as num).toInt()
-          : 0,
+      // 权威 snake_case 标准字段
+      'id': c['id']?.toString() ?? '',
+      'name': c['name']?.toString() ?? '',
+      'description': c['description']?.toString() ?? '',
+      'avatar_url': avatar,
+      'tags': tags,
+      'first_mes': greeting,
+      'personality': personality,
+      'creator': c['creator']?.toString() ?? '',
+      'character_version': version,
+      'updated_at': updatedAt,
+      'popularity': popularity,
+      'published': published,
+
+      // 兼容历史 camelCase 镜像字段
+      'avatarUrl': avatar,
+      'greeting': greeting,
+      'firstMessage': greeting,
+      'persona': personality,
+      'characterVersion': version,
+      'updatedAt': updatedAt,
     };
   }
 
@@ -178,7 +308,7 @@ INSERT INTO characters (
                 scenario, first_message, system_prompt, post_history_instructions,
                 creator_notes, creator, source, avatar_url, tags,
                 alternate_greetings, group_only_greetings, example_messages,
-                creator_notes_multilingual, extensions, character_book, raw_card
+                creator_notes_multilingual, extensions, character_book, thought_pattern, raw_card
             )
             VALUES (
                 @id, @character_version, @name, @nickname, @description, @personality,
@@ -186,7 +316,7 @@ INSERT INTO characters (
                 @creator_notes, @creator, @source, @avatar_url, @tags::jsonb,
                 @alternate_greetings::jsonb, @group_only_greetings::jsonb,
                 @example_messages::jsonb, @creator_notes_multilingual::jsonb,
-                @extensions::jsonb, @character_book::jsonb, @raw_card::jsonb
+                @extensions::jsonb, @character_book::jsonb, @thought_pattern, @raw_card::jsonb
             )
             ON CONFLICT (id, character_version) DO UPDATE SET
               name = EXCLUDED.name, nickname = EXCLUDED.nickname,
@@ -205,6 +335,7 @@ INSERT INTO characters (
               creator_notes_multilingual = EXCLUDED.creator_notes_multilingual,
               extensions = EXCLUDED.extensions,
               character_book = EXCLUDED.character_book,
+              thought_pattern = EXCLUDED.thought_pattern,
               raw_card = EXCLUDED.raw_card,
               updated_at = NOW()''';
 
@@ -229,35 +360,79 @@ INSERT INTO characters (
         ? cardVersion
         : '1.0';
 
+    final firstMes = data['first_mes']?.toString() ??
+        data['first_message']?.toString() ??
+        data['firstMessage']?.toString() ??
+        data['greeting']?.toString();
+
+    final dynamic exMsgs = data['example_messages'] ?? data['exampleMessages'];
+    final dynamic resolvedExamples =
+        (exMsgs is List && exMsgs.isNotEmpty)
+            ? exMsgs
+            : parseMesExample(data['mes_example'], charName: name);
+
+    final rawSource = data['source']?.toString().trim();
+    final resolvedSource = (rawSource != null && rawSource.isNotEmpty)
+        ? rawSource
+        : 'Character Card upload';
+
     return <String, dynamic>{
       'id': characterId ?? slugify(name),
       'character_version': version,
       'name': name,
       'nickname': data['nickname']?.toString(),
       'description': data['description']?.toString(),
-      'personality': data['personality']?.toString(),
+      'personality': data['personality']?.toString() ?? data['persona']?.toString(),
       'scenario': data['scenario']?.toString(),
-      'first_message': data['first_mes']?.toString(),
-      'system_prompt': data['system_prompt']?.toString(),
-      'post_history_instructions': data['post_history_instructions']
-          ?.toString(),
-      'creator_notes': data['creator_notes']?.toString(),
+      'first_message': firstMes,
+      'system_prompt': data['system_prompt']?.toString() ??
+          data['systemPrompt']?.toString(),
+      'post_history_instructions': data['post_history_instructions']?.toString() ??
+          data['postHistoryInstructions']?.toString(),
+      'creator_notes': data['creator_notes']?.toString() ??
+          data['creatorNotes']?.toString(),
       'creator': data['creator']?.toString(),
-      'source': 'Character Card upload',
+      'source': resolvedSource,
       'avatar_url': avatarUrl,
       'tags': jsonb(data['tags'] ?? const []),
-      'alternate_greetings': jsonb(data['alternate_greetings'] ?? const []),
-      'group_only_greetings': jsonb(data['group_only_greetings'] ?? const []),
-      'example_messages': jsonb(
-        parseMesExample(data['mes_example'], charName: name),
+      'alternate_greetings': jsonb(
+        data['alternate_greetings'] ?? data['alternateGreetings'] ?? const [],
       ),
+      'group_only_greetings': jsonb(
+        data['group_only_greetings'] ?? data['groupOnlyGreetings'] ?? const [],
+      ),
+      'example_messages': jsonb(resolvedExamples),
       'creator_notes_multilingual': jsonb(
-        data['creator_notes_multilingual'] ?? const {},
+        data['creator_notes_multilingual'] ??
+            data['creatorNotesMultilingual'] ??
+            const {},
       ),
       'extensions': jsonb(data['extensions'] ?? const {}),
-      'character_book': jsonb(data['character_book'] ?? const {}),
+      'character_book': jsonb(
+        data['character_book'] ?? data['characterBook'] ?? const {},
+      ),
+      'thought_pattern': data['thought_pattern']?.toString() ??
+          data['thoughtPattern']?.toString(),
       'raw_card': jsonb(data),
     };
+  }
+
+  /// 自动计算下一个版本号（例如 1.0 -> 1.1，1.9 -> 1.10，1.0.0 -> 1.0.1）
+  static String nextVersion(String currentVersion) {
+    final v = currentVersion.trim().replaceFirst(RegExp(r'^[vV]'), '');
+    if (v.isEmpty) return '1.1';
+    final parts = v.split('.');
+    if (parts.length == 1) {
+      final num = int.tryParse(parts[0]);
+      if (num != null) return '$num.1';
+      return '$v.1';
+    }
+    final lastPart = int.tryParse(parts.last);
+    if (lastPart != null) {
+      parts[parts.length - 1] = (lastPart + 1).toString();
+      return parts.join('.');
+    }
+    return '$v.1';
   }
 
   /// DB 行 → CCv2 `data`（导出用）。
@@ -306,6 +481,7 @@ INSERT INTO characters (
         row['creator_notes_multilingual'],
         const {},
       ),
+      'thought_pattern': row['thought_pattern']?.toString() ?? '',
     };
   }
 

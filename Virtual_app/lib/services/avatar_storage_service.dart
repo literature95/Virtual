@@ -47,8 +47,9 @@ class AvatarStorageService {
   Future<Directory?> getAvatarDirectory() async {
     if (kIsWeb) return null;
     final Directory baseDir;
-    if (_customDirProvider != null) {
-      baseDir = await _customDirProvider!();
+    final provider = _customDirProvider;
+    if (provider != null) {
+      baseDir = await provider();
     } else {
       baseDir = await getApplicationDocumentsDirectory();
     }
@@ -92,7 +93,7 @@ class AvatarStorageService {
       if (dir == null) return null;
 
       final safeId = _sanitizeTargetId(targetId);
-      final filename = 'char_${safeId}.$ext';
+      final filename = 'char_$safeId.$ext';
       final file = File('${dir.path}/$filename');
 
       await file.writeAsBytes(bytes, flush: true);

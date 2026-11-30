@@ -102,6 +102,7 @@ class AppDatabase {
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS group_only_greetings JSONB',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS extensions JSONB',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS creator_notes_multilingual JSONB',
+    'ALTER TABLE characters ADD COLUMN IF NOT EXISTS thought_pattern TEXT',
     // --- 角色发布协议 §1（docs/character-publish-design.md）---
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS character_book JSONB',
     'ALTER TABLE characters ADD COLUMN IF NOT EXISTS raw_card JSONB',

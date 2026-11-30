@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
+import { useI18n } from '../i18n';
+import { normalizeCharacter } from '../lib/character';
 
 const summaryOf = (p) => {
   const text = (p.content || '').replace(/\s+/g, ' ').trim();
@@ -24,6 +26,7 @@ const timeOf = (t) => {
 export default function CreatorProfile({ id, embedded = false }) {
   const { user } = useAuth();
   const { openAuth } = useAuthDialog();
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -55,7 +58,10 @@ export default function CreatorProfile({ id, embedded = false }) {
     api
       .charactersByAuthor(id)
       .then((list) => {
-        if (alive) setCards(Array.isArray(list) ? list : []);
+        if (alive) {
+          const arr = Array.isArray(list) ? list : [];
+          setCards(arr.map(normalizeCharacter));
+        }
       })
       .catch(() => {
         if (alive) setCards([]);
@@ -116,12 +122,12 @@ export default function CreatorProfile({ id, embedded = false }) {
   };
 
   const isMe = user && (user.id === id || user.id === data?.id);
-  const name = data?.nickname || data?.name || '?';
+  const name = data?.nickname || data?.name || t('profile.anonymous');
   const posts = data?.posts ?? [];
 
   return (
     <div className={`profile-page${embedded ? ' embedded' : ''}`}>
-      {loading && <div className="loading mono">加载中…</div>}
+      {loading && <div className="loading mono">{t('common.loading')}</div>}
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
       {!loading && !error && data && (
         <>
@@ -144,22 +150,24 @@ export default function CreatorProfile({ id, embedded = false }) {
                 <h1 className="profile-name">{name}</h1>
                 <div className="profile-stats mono">
                   <span>
-                    动态 <b>{data.postCount ?? 0}</b>
+                    {t('profile.postsCount', { n: data.postCount ?? 0 })}
                   </span>
                   <span>
-                    粉丝 <b>{data.followerCount ?? 0}</b>
+                    {t('profile.followersCount', { n: data.followerCount ?? 0 })}
                   </span>
                   <span>
-                    关注 <b>{data.followingCount ?? 0}</b>
+                    {t('profile.followingCount', { n: data.followingCount ?? 0 })}
                   </span>
                 </div>
                 <div className="profile-meta mono">
-                  虚拟号：{(data.id || '').slice(0, 8)}
+                  {t('profile.virtualNo', { id: (data.id || '').slice(0, 8) })}
                 </div>
                 {isMe && data.coinBalance != null && (
                   <div className="profile-meta mono profile-coin">
-                    虚拟币：{data.coinBalance}
-                    {(data.coinFrozen ?? 0) > 0 ? ` · 冻结 ${data.coinFrozen}` : ''}
+                    {t('profile.coinsMeta', {
+                      bal: data.coinBalance,
+                      frozen: (data.coinFrozen ?? 0) > 0 ? t('profile.frozenCoins', { frozen: data.coinFrozen }) : '',
+                    })}
                   </div>
                 )}
                 {data.bio && <p className="profile-bio">{data.bio}</p>}
@@ -168,7 +176,7 @@ export default function CreatorProfile({ id, embedded = false }) {
               <div className="profile-side">
                 {isMe ? (
                   <Link to="/account" className="profile-follow following">
-                    编辑资料
+                    {t('profile.editProfile')}
                   </Link>
                 ) : (
                   <button
@@ -177,7 +185,7 @@ export default function CreatorProfile({ id, embedded = false }) {
                     onClick={toggleFollow}
                     disabled={followBusy}
                   >
-                    {following ? '已关注' : '+ 关注'}
+                    {following ? t('profile.following') : t('profile.follow')}
                   </button>
                 )}
               </div>
@@ -190,14 +198,14 @@ export default function CreatorProfile({ id, embedded = false }) {
               className={tab === 'posts' ? 'active' : ''}
               onClick={() => setTab('posts')}
             >
-              动态 {posts.length}
+              {t('profile.tabPosts', { n: posts.length })}
             </button>
             <button
               type="button"
               className={tab === 'cards' ? 'active' : ''}
               onClick={() => setTab('cards')}
             >
-              角色卡 {cards ? cards.length : ''}
+              {t('profile.tabCards', { n: cards ? cards.length : '' })}
             </button>
           </nav>
 
@@ -205,7 +213,7 @@ export default function CreatorProfile({ id, embedded = false }) {
             {tab === 'posts' && (
               <>
                 {posts.length === 0 && (
-                  <div className="char-empty mono">还没有发过动态</div>
+                  <div className="char-empty mono">{t('profile.noPosts')}</div>
                 )}
                 {posts.length > 0 && (
                   <div className="works-grid">
@@ -216,7 +224,7 @@ export default function CreatorProfile({ id, embedded = false }) {
                           <span className="work-time">{timeOf(p.createdAt)}</span>
                         </div>
                         {p.title && <h3 className="work-title">{p.title}</h3>}
-                        <p className="work-excerpt">{summaryOf(p) || '（无文字内容）'}</p>
+                        <p className="work-excerpt">{summaryOf(p) || t('profile.noTextContent')}</p>
                         <footer className="work-foot mono">
                           <span>♥ {p.likes ?? 0}</span>
                           <span>💬 {p.comments ?? 0}</span>
@@ -230,9 +238,9 @@ export default function CreatorProfile({ id, embedded = false }) {
 
             {tab === 'cards' && (
               <>
-                {cards === null && <div className="loading mono">加载中…</div>}
+                {cards === null && <div className="loading mono">{t('common.loading')}</div>}
                 {cards !== null && cards.length === 0 && (
-                  <div className="char-empty mono">还没有发布角色卡</div>
+                  <div className="char-empty mono">{t('profile.noCards')}</div>
                 )}
                 {cards !== null && cards.length > 0 && (
                   <div className="char-grid profile-cards">

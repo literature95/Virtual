@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
+import { useI18n } from '../i18n';
+import { normalizeCharacter } from '../lib/character';
 import CreatorProfile from '../components/CreatorProfile';
 import PostList from '../components/PostList';
 
@@ -88,9 +90,10 @@ function MenuIcon({ name }) {
 
 /** 我的主页面板：与 /u/:id 创作者主页同一视图（动态 + 角色卡 tab） */
 function HomePanel({ me }) {
+  const { t } = useI18n();
   return (
     <section className="acct-panel">
-      <h2>我的主页</h2>
+      <h2>{t('account.myHome')}</h2>
       <CreatorProfile id={me.id} embedded />
     </section>
   );
@@ -98,6 +101,7 @@ function HomePanel({ me }) {
 
 /** 我的角色卡面板：GET /api/characters?mine=1，按发布状态分「已发布 / 未发布」 */
 function CardsPanel() {
+  const { t } = useI18n();
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
   const [pubBusy, setPubBusy] = useState(null); // 正在切换发布状态的卡 id
@@ -105,7 +109,10 @@ function CardsPanel() {
   const load = () => {
     api
       .charactersMine()
-      .then((d) => setList(Array.isArray(d) ? d : []))
+      .then((d) => {
+        const arr = Array.isArray(d) ? d : [];
+        setList(arr.map(normalizeCharacter));
+      })
       .catch((e) => setError(e.message));
   };
 
@@ -120,7 +127,7 @@ function CardsPanel() {
       await api.setCharacterPublished(id, true);
       load();
     } catch (e) {
-      window.alert(e.message || '发布失败');
+      window.alert(e.message || t('characters.uploadFailed'));
     } finally {
       setPubBusy(null);
     }
@@ -131,19 +138,19 @@ function CardsPanel() {
 
   return (
     <section className="acct-panel">
-      <h2>我的角色卡</h2>
+      <h2>{t('account.myCards')}</h2>
       <p className="acct-panel-sub">
-        已发布进社区列表；草稿只有自己可见，随时可发布
+        {t('account.cardsSub')}
       </p>
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
-      {!error && list === null && <div className="loading mono">加载中…</div>}
+      {!error && list === null && <div className="loading mono">{t('common.loading')}</div>}
       {!error && list && (
         <>
           <h3 className="mono section-tag acct-subtag">
-            // 已发布 · {published.length}
+            {t('account.publishedTag', { count: published.length })}
           </h3>
           {published.length === 0 && (
-            <div className="char-empty mono">还没有发布到社区的角色卡</div>
+            <div className="char-empty mono">{t('account.noPublishedCards')}</div>
           )}
           {published.length > 0 && (
             <div className="char-grid mine-grid">
@@ -177,11 +184,11 @@ function CardsPanel() {
           )}
 
           <h3 className="mono section-tag acct-subtag">
-            // 未发布 · {drafts.length}
+            {t('account.draftsTag', { count: drafts.length })}
           </h3>
           {drafts.length === 0 && (
             <div className="char-empty mono">
-              没有草稿 · 上传时取消「发布到社区」即可存为草稿
+              {t('account.noDrafts')}
             </div>
           )}
           {drafts.length > 0 && (
@@ -194,7 +201,7 @@ function CardsPanel() {
                   <span className="draft-meta">
                     <span className="draft-name">{c.name}</span>
                     <span className="draft-sub mono">
-                      草稿 · v{c.characterVersion ?? '1.0'} · 仅自己可见
+                      {t('account.draftVersionMeta', { version: c.characterVersion ?? '1.0' })}
                     </span>
                   </span>
                   <button
@@ -203,7 +210,7 @@ function CardsPanel() {
                     onClick={() => publishDraft(c.id)}
                     disabled={pubBusy === c.id}
                   >
-                    {pubBusy === c.id ? '发布中…' : '发布'}
+                    {pubBusy === c.id ? t('studio.publishing') : t('studio.publishBtn')}
                   </button>
                 </li>
               ))}
@@ -217,6 +224,7 @@ function CardsPanel() {
 
 /** 我的关注面板：GET /api/follows */
 function FollowsPanel() {
+  const { t } = useI18n();
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
 
@@ -237,12 +245,12 @@ function FollowsPanel() {
 
   return (
     <section className="acct-panel">
-      <h2>我的关注</h2>
-      <p className="acct-panel-sub">点击头像或昵称进入 TA 的主页</p>
+      <h2>{t('account.myFollows')}</h2>
+      <p className="acct-panel-sub">{t('account.followsSub')}</p>
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
-      {!error && list === null && <div className="loading mono">加载中…</div>}
+      {!error && list === null && <div className="loading mono">{t('common.loading')}</div>}
       {!error && list && list.length === 0 && (
-        <div className="char-empty mono">还没有关注任何人 · 在动态里点「关注作者」即可</div>
+        <div className="char-empty mono">{t('account.noFollows')}</div>
       )}
       {!error && list && list.length > 0 && (
         <ul className="follow-list">
@@ -252,7 +260,7 @@ function FollowsPanel() {
                 <span className="bubble-avatar sm">
                   <span>{(u.name || '?').charAt(0).toUpperCase()}</span>
                 </span>
-                <span className="follow-name">{u.name || '匿名'}</span>
+                <span className="follow-name">{u.name || t('profile.anonymous')}</span>
                 <span className="follow-arrow">→</span>
               </Link>
             </li>
@@ -265,6 +273,7 @@ function FollowsPanel() {
 
 /** 我的点赞面板：GET /api/posts?liked=1 */
 function LikesPanel() {
+  const { t } = useI18n();
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
 
@@ -285,28 +294,30 @@ function LikesPanel() {
 
   return (
     <section className="acct-panel">
-      <h2>我的点赞</h2>
-      <p className="acct-panel-sub">我点赞过的动态，按点赞时间倒序</p>
+      <h2>{t('account.myLikes')}</h2>
+      <p className="acct-panel-sub">{t('account.likesSub')}</p>
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
-      {!error && list === null && <div className="loading mono">加载中…</div>}
-      {!error && list && <PostList posts={list} emptyText="还没有点赞任何动态" />}
+      {!error && list === null && <div className="loading mono">{t('common.loading')}</div>}
+      {!error && list && <PostList posts={list} emptyText={t('account.noLikes')} />}
     </section>
   );
 }
 
 /** 开发中占位面板 */
 function PlaceholderPanel({ title, desc }) {
+  const { t } = useI18n();
   return (
     <section className="acct-panel">
       <h2>{title}</h2>
       <p className="acct-panel-sub">{desc}</p>
-      <div className="char-empty mono">该功能正在开发中，敬请期待</div>
+      <div className="char-empty mono">{t('account.comingSoon')}</div>
     </section>
   );
 }
 
 /** 账号设置面板：昵称 / 简介 / 密码 */
 function SettingsPanel({ me }) {
+  const { t } = useI18n();
   const [nickname, setNickname] = useState(me.nickname || '');
   const [bio, setBio] = useState(me.bio || '');
   const [pMsg, setPMsg] = useState(null);
@@ -327,7 +338,7 @@ function SettingsPanel({ me }) {
         ...(bio !== (me.bio || '') ? { bio } : {}),
       });
       await refresh();
-      setPMsg({ type: 'ok', text: '资料已更新' });
+      setPMsg({ type: 'ok', text: t('account.profileUpdated') });
     } catch (err) {
       setPMsg({ type: 'err', text: err.message });
     }
@@ -337,13 +348,13 @@ function SettingsPanel({ me }) {
     e.preventDefault();
     if (wMsg?.busy) return;
     if (newPass !== pass2) {
-      setWMsg({ type: 'err', text: '两次输入的新密码不一致' });
+      setWMsg({ type: 'err', text: t('auth.passMismatch') });
       return;
     }
     setWMsg({ busy: true });
     try {
       await api.changePassword(oldPass, newPass);
-      setWMsg({ type: 'ok', text: '密码已修改' });
+      setWMsg({ type: 'ok', text: t('account.passwordChanged') });
       setOldPass('');
       setNewPass('');
       setPass2('');
@@ -354,27 +365,27 @@ function SettingsPanel({ me }) {
 
   return (
     <section className="acct-panel">
-      <h2>账号设置</h2>
+      <h2>{t('account.tabSettings')}</h2>
       <p className="acct-panel-sub mono">{me.email}</p>
 
       <form className="auth-form" onSubmit={saveProfile}>
         <label className="auth-field">
-          <span className="auth-label">昵称</span>
+          <span className="auth-label">{t('account.nickname')}</span>
           <input
             type="text"
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
-            placeholder="社区里展示的名字"
+            placeholder={t('auth.nicknamePlaceholder')}
             maxLength={24}
           />
         </label>
         <label className="auth-field">
-          <span className="auth-label">简介</span>
+          <span className="auth-label">{t('account.bio')}</span>
           <textarea
             className="auth-textarea"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            placeholder="一句话介绍自己（可选，最多 200 字）"
+            placeholder={t('account.bioPlaceholder')}
             maxLength={200}
             rows={2}
           />
@@ -383,7 +394,7 @@ function SettingsPanel({ me }) {
           <div className={`auth-msg ${pMsg.type}`}>{pMsg.text}</div>
         )}
         <button type="submit" className="auth-btn" disabled={!!pMsg?.busy}>
-          {pMsg?.busy ? '保存中…' : '保存资料'}
+          {pMsg?.busy ? t('account.saving') : t('account.saveProfile')}
         </button>
       </form>
 
@@ -392,7 +403,7 @@ function SettingsPanel({ me }) {
       <form className="auth-form" onSubmit={changePassword}>
         <h3 className="mono acct-subtag">// PASSWORD</h3>
         <label className="auth-field">
-          <span className="auth-label">当前密码</span>
+          <span className="auth-label">{t('account.currentPassword')}</span>
           <input
             type="password"
             value={oldPass}
@@ -402,18 +413,18 @@ function SettingsPanel({ me }) {
           />
         </label>
         <label className="auth-field">
-          <span className="auth-label">新密码</span>
+          <span className="auth-label">{t('account.newPassword')}</span>
           <input
             type="password"
             value={newPass}
             onChange={(e) => setNewPass(e.target.value)}
-            placeholder="至少 6 位"
+            placeholder={t('auth.passwordHint')}
             autoComplete="new-password"
             required
           />
         </label>
         <label className="auth-field">
-          <span className="auth-label">确认新密码</span>
+          <span className="auth-label">{t('account.confirmNewPassword')}</span>
           <input
             type="password"
             value={pass2}
@@ -426,7 +437,7 @@ function SettingsPanel({ me }) {
           <div className={`auth-msg ${wMsg.type}`}>{wMsg.text}</div>
         )}
         <button type="submit" className="auth-btn" disabled={!!wMsg?.busy}>
-          {wMsg?.busy ? '提交中…' : '修改密码'}
+          {wMsg?.busy ? t('auth.submitting') : t('account.changePassword')}
         </button>
       </form>
     </section>
@@ -436,6 +447,7 @@ function SettingsPanel({ me }) {
 /** 我的钱包面板：虚拟币余额 + 充值档位（支付通道接入中） */
 function WalletPanel() {
   const { user, refresh } = useAuth();
+  const { t } = useI18n();
   const [msg, setMsg] = useState(null);
   const [busyPack, setBusyPack] = useState(null);
 
@@ -448,9 +460,9 @@ function WalletPanel() {
     try {
       await api.recharge(amount);
       await refresh();
-      setMsg({ type: 'ok', text: `充值 ${amount} 虚拟币成功` });
+      setMsg({ type: 'ok', text: t('account.rechargeSuccess', { amount }) });
     } catch (err) {
-      setMsg({ type: 'err', text: err.message || '充值失败，请稍后重试' });
+      setMsg({ type: 'err', text: err.message || t('account.rechargeFailed') });
     } finally {
       setBusyPack(null);
     }
@@ -458,24 +470,24 @@ function WalletPanel() {
 
   return (
     <section className="acct-panel">
-      <h2>我的钱包</h2>
+      <h2>{t('account.walletTitle')}</h2>
       <p className="acct-panel-sub">
-        虚拟币与「虚拟号」一样是账号自带属性；注册自动赠送 100，发委托等消费不够时在这里充值
+        {t('account.walletSub')}
       </p>
 
       <div className="wallet-cards">
         <div className="wallet-card">
-          <span className="wallet-label">可用虚拟币</span>
+          <span className="wallet-label">{t('account.availableCoin')}</span>
           <span className="wallet-num mono">{user.coinBalance ?? 0}</span>
         </div>
         <div className="wallet-card frozen">
-          <span className="wallet-label">托管冻结</span>
+          <span className="wallet-label">{t('account.frozenCoin')}</span>
           <span className="wallet-num mono">{user.coinFrozen ?? 0}</span>
         </div>
       </div>
 
-      <h3 className="mono acct-subtag">// 充值</h3>
-      <p className="acct-panel-sub">选择档位，支付成功后虚拟币实时到账</p>
+      <h3 className="mono acct-subtag">// RECHARGE</h3>
+      <p className="acct-panel-sub">{t('account.rechargeSub')}</p>
       <div className="wallet-packs">
         {packs.map((n) => (
           <button
@@ -486,61 +498,61 @@ function WalletPanel() {
             disabled={!!busyPack}
           >
             <b className="mono">{n}</b>
-            <span>虚拟币</span>
+            <span>{t('account.coins')}</span>
             <span className="wallet-pack-cta">
-              {busyPack === n ? '处理中…' : '充值'}
+              {busyPack === n ? t('account.processing') : t('account.recharge')}
             </span>
           </button>
         ))}
       </div>
       {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
       <p className="wallet-note mono">
-        发布委托会把预算从可用转入托管冻结，创作者交付、你确认完成后才划给创作者；要求修改会把订单退回进行中（冻结款不动）。
+        {t('account.walletNote')}
       </p>
     </section>
   );
 }
 
-/** 订单状态文案与时间 */
-const ORDER_STATUS = {
-  pending: '待接单',
-  processing: '进行中',
-  delivered: '已交付',
-  completed: '已完成',
-  cancelled: '已取消',
-};
-
-function timeAgo(iso) {
+function timeAgo(iso, t) {
   const ms = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ms) || ms < 0) return '';
   const min = Math.floor(ms / 60000);
-  if (min < 1) return '刚刚';
-  if (min < 60) return `${min} 分钟前`;
+  if (min < 1) return t ? t('common.timeJustNow') : '刚刚';
+  if (min < 60) return t ? t('common.timeMinutesAgo', { n: min }) : `${min} 分钟前`;
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h} 小时前`;
+  if (h < 24) return t ? t('common.timeHoursAgo', { n: h }) : `${h} 小时前`;
   const d = Math.floor(h / 24);
-  if (d < 30) return `${d} 天前`;
-  return new Date(iso).toLocaleDateString('zh-CN');
+  if (d < 30) return t ? t('common.timeDaysAgo', { n: d }) : `${d} 天前`;
+  return new Date(iso).toLocaleDateString();
 }
 
 /** 订单卡片主体（我的委托 / 我的接单共用） */
 function OrderCard({ o, role, busy, onAction, children }) {
+  const { t } = useI18n();
   const other = role === 'buyer' ? o.creator : o.buyer;
-  const otherLabel = role === 'buyer' ? '创作者' : '买家';
+  const otherLabel = role === 'buyer' ? t('orders.creator') : t('orders.buyer');
+  const statusMap = {
+    pending: t('orders.statusPending'),
+    processing: t('orders.statusProcessing'),
+    delivered: t('orders.statusDelivered'),
+    completed: t('orders.statusCompleted'),
+    cancelled: t('orders.statusCancelled'),
+  };
+
   return (
     <article className="acct-order">
       <header className="acct-order-top">
         <span className={`order-badge st-${o.status}`}>
-          {ORDER_STATUS[o.status] ?? o.status}
+          {statusMap[o.status] ?? o.status}
         </span>
         {o.isR18 && <span className="order-badge r18">R18</span>}
-        <span className="acct-order-time mono">{timeAgo(o.createdAt)}</span>
+        <span className="acct-order-time mono">{timeAgo(o.createdAt, t)}</span>
       </header>
       <h3 className="acct-order-title">{o.title}</h3>
       {o.description && <p className="acct-order-desc">{o.description}</p>}
       <footer className="acct-order-meta mono">
-        <span>预算 {o.budget} 虚拟币</span>
-        {o.targetModel && <span>模型 {o.targetModel}</span>}
+        <span>{t('studio.budgetLabel', { budget: o.budget })}</span>
+        {o.targetModel && <span>{t('orders.targetModelMeta', { model: o.targetModel })}</span>}
         <span>
           {otherLabel} {other ? other.name : '—'}
         </span>
@@ -555,6 +567,7 @@ function OrderCard({ o, role, busy, onAction, children }) {
 /** 我的委托（买家视角）：自己发布的单子 + 验收 / 要求修改 / 取消 */
 function MyOrdersPanel() {
   const { refresh } = useAuth();
+  const { t } = useI18n();
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -594,16 +607,16 @@ function MyOrdersPanel() {
 
   return (
     <section className="acct-panel">
-      <h2>我的委托</h2>
+      <h2>{t('account.myOrders')}</h2>
       <p className="acct-panel-sub">
-        我发布的委托（买家视角）；创作者交付后在这里验收，验收通过冻结款划给创作者
+        {t('account.myOrdersSub')}
       </p>
       {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
-      {!error && list === null && <div className="loading mono">加载中…</div>}
+      {!error && list === null && <div className="loading mono">{t('common.loading')}</div>}
       {!error && list && list.length === 0 && (
         <div className="char-empty mono">
-          还没有发过委托 · 顶栏「发布委托」即可发一个
+          {t('account.noOrdersBuyer')}
         </div>
       )}
       {!error && list && list.length > 0 && (
@@ -615,13 +628,13 @@ function MyOrdersPanel() {
                   type="button"
                   className="order-mini-btn ghost"
                   disabled={busyId === o.id}
-                  onClick={() => act(o, { status: 'cancelled' }, '已取消，托管款已退回')}
+                  onClick={() => act(o, { status: 'cancelled' }, t('account.orderCancelledToast'))}
                 >
-                  取消委托
+                  {t('orders.cancelAction')}
                 </button>
               )}
               {o.status === 'processing' && (
-                <span className="order-hint mono">进行中 · 等待创作者交付</span>
+                <span className="order-hint mono">{t('account.orderWaitingDelivery')}</span>
               )}
               {o.status === 'delivered' && (
                 <>
@@ -629,25 +642,25 @@ function MyOrdersPanel() {
                     type="button"
                     className="order-mini-btn primary"
                     disabled={busyId === o.id}
-                    onClick={() => act(o, { status: 'completed' }, '验收通过，冻结款已划给创作者')}
+                    onClick={() => act(o, { status: 'completed' }, t('account.orderApprovedToast'))}
                   >
-                    验收通过
+                    {t('account.orderApprove')}
                   </button>
                   <button
                     type="button"
                     className="order-mini-btn ghost"
                     disabled={busyId === o.id}
-                    onClick={() => act(o, { action: 'revise' }, '已退回进行中，等待创作者修改')}
+                    onClick={() => act(o, { action: 'revise' }, t('account.orderRevisedToast'))}
                   >
-                    要求修改
+                    {t('account.orderRevise')}
                   </button>
                 </>
               )}
               {o.status === 'completed' && (
-                <span className="order-hint mono">已完成 · 预算已划给创作者</span>
+                <span className="order-hint mono">{t('account.orderCompletedNote')}</span>
               )}
               {o.status === 'cancelled' && (
-                <span className="order-hint mono">已取消 · 托管款已退回</span>
+                <span className="order-hint mono">{t('account.orderCancelledNote')}</span>
               )}
             </OrderCard>
           ))}
@@ -659,6 +672,7 @@ function MyOrdersPanel() {
 
 /** 我的接单（创作者视角）：可接单 + 进行中提交交付 */
 function MyJobsPanel() {
+  const { t } = useI18n();
   const { user, refresh } = useAuth();
   const [scope, setScope] = useState('open'); // open | active
   const [openList, setOpenList] = useState(null);
@@ -715,14 +729,14 @@ function MyJobsPanel() {
 
   return (
     <section className="acct-panel">
-      <h2>我的接单</h2>
+      <h2>{t('account.myJobs')}</h2>
       <p className="acct-panel-sub">
-        创作者视角：接别人的 pending 单，交付后等买家验收；要求修改会退回进行中
+        {t('account.myJobsSub')}
       </p>
       {msg && <div className={`auth-msg ${msg.type}`}>{msg.text}</div>}
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
 
-      <div className="seg order-grade-seg" role="tablist" aria-label="接单视角">
+      <div className="seg order-grade-seg" role="tablist" aria-label={t('account.myJobs')}>
         <button
           type="button"
           role="tab"
@@ -730,7 +744,7 @@ function MyJobsPanel() {
           className={scope === 'open' ? 'active' : ''}
           onClick={() => setScope('open')}
         >
-          可接单 {openList ? openList.length : ''}
+          {t('account.jobOpenTab', { count: openList ? openList.length : '' })}
         </button>
         <button
           type="button"
@@ -739,7 +753,7 @@ function MyJobsPanel() {
           className={scope === 'active' ? 'active' : ''}
           onClick={() => setScope('active')}
         >
-          进行中 / 已交付 {active.length || ''}
+          {t('account.jobActiveTab', { count: active.length || '' })}
         </button>
         <button
           type="button"
@@ -748,15 +762,15 @@ function MyJobsPanel() {
           className={scope === 'done' ? 'active' : ''}
           onClick={() => setScope('done')}
         >
-          历史 {done.length || ''}
+          {t('account.jobDoneTab', { count: done.length || '' })}
         </button>
       </div>
 
       {scope === 'open' && (
         <>
-          {openList === null && !error && <div className="loading mono">加载中…</div>}
+          {openList === null && !error && <div className="loading mono">{t('common.loading')}</div>}
           {openList && openList.length === 0 && (
-            <div className="char-empty mono">暂时没有可接的委托 · 去广场看看</div>
+            <div className="char-empty mono">{t('account.noOpenJobs')}</div>
           )}
           {openList && openList.length > 0 && (
             <div className="acct-orders">
@@ -766,9 +780,9 @@ function MyJobsPanel() {
                     type="button"
                     className="order-mini-btn primary"
                     disabled={busyId === o.id}
-                    onClick={() => act(o, { status: 'processing' }, '接单成功，开始干活吧')}
+                    onClick={() => act(o, { status: 'processing' }, t('account.jobAcceptedToast'))}
                   >
-                    接单
+                    {t('account.acceptJob')}
                   </button>
                 </OrderCard>
               ))}
@@ -779,9 +793,9 @@ function MyJobsPanel() {
 
       {scope === 'active' && (
         <>
-          {mineList === null && !error && <div className="loading mono">加载中…</div>}
+          {mineList === null && !error && <div className="loading mono">{t('common.loading')}</div>}
           {mineList !== null && active.length === 0 && (
-            <div className="char-empty mono">还没有进行中的单子 · 去「可接单」接一个</div>
+            <div className="char-empty mono">{t('account.noActiveJobs')}</div>
           )}
           {active.length > 0 && (
             <div className="acct-orders">
@@ -792,13 +806,13 @@ function MyJobsPanel() {
                       type="button"
                       className="order-mini-btn primary"
                       disabled={busyId === o.id}
-                      onClick={() => act(o, { status: 'delivered' }, '已提交交付，等买家验收')}
+                      onClick={() => act(o, { status: 'delivered' }, t('account.jobDeliveredToast'))}
                     >
-                      提交交付
+                      {t('account.submitDelivery')}
                     </button>
                   )}
                   {o.status === 'delivered' && (
-                    <span className="order-hint mono">已交付 · 等买家验收（可能被要求修改）</span>
+                    <span className="order-hint mono">{t('account.jobDeliveredHint')}</span>
                   )}
                 </OrderCard>
               ))}
@@ -809,9 +823,9 @@ function MyJobsPanel() {
 
       {scope === 'done' && (
         <>
-          {mineList === null && !error && <div className="loading mono">加载中…</div>}
+          {mineList === null && !error && <div className="loading mono">{t('common.loading')}</div>}
           {mineList !== null && done.length === 0 && (
-            <div className="char-empty mono">还没有已完成 / 已取消的接单</div>
+            <div className="char-empty mono">{t('account.noDoneJobs')}</div>
           )}
           {done.length > 0 && (
             <div className="acct-orders">
@@ -827,21 +841,22 @@ function MyJobsPanel() {
 }
 
 const MENU = [
-  { key: 'home', label: '我的主页', icon: 'home' },
-  { key: 'wallet', label: '我的钱包', icon: 'wallet' },
-  { key: 'orders', label: '我的委托', icon: 'order' },
-  { key: 'jobs', label: '我的接单', icon: 'briefcase' },
-  { key: 'cards', label: '我的角色卡', icon: 'card' },
-  { key: 'follows', label: '我的关注', icon: 'follow' },
-  { key: 'favorites', label: '我的收藏', icon: 'star' },
-  { key: 'likes', label: '我的点赞', icon: 'heart' },
-  { key: 'verify', label: '实名认证', icon: 'shield' },
-  { key: 'apikeys', label: 'API 密钥', icon: 'key' },
-  { key: 'settings', label: '账号设置', icon: 'gear' },
+  { key: 'home', labelKey: 'account.menuHome', icon: 'home' },
+  { key: 'wallet', labelKey: 'account.menuWallet', icon: 'wallet' },
+  { key: 'orders', labelKey: 'account.menuOrders', icon: 'order' },
+  { key: 'jobs', labelKey: 'account.menuJobs', icon: 'briefcase' },
+  { key: 'cards', labelKey: 'account.menuCards', icon: 'card' },
+  { key: 'follows', labelKey: 'account.menuFollows', icon: 'follow' },
+  { key: 'favorites', labelKey: 'account.menuFavorites', icon: 'star' },
+  { key: 'likes', labelKey: 'account.menuLikes', icon: 'heart' },
+  { key: 'verify', labelKey: 'account.menuVerify', icon: 'shield' },
+  { key: 'apikeys', labelKey: 'account.menuApikeys', icon: 'key' },
+  { key: 'settings', labelKey: 'account.menuSettings', icon: 'gear' },
 ];
 
 /** 个人中心：左侧信息卡 + 常驻余额 + 菜单，右侧内容区；?tab= 直达（顶栏「账号设置」用） */
 export default function Account() {
+  const { t } = useI18n();
   const { user, ready, logout } = useAuth();
   const { openAuth } = useAuthDialog();
   const nav = useNavigate();
@@ -849,13 +864,13 @@ export default function Account() {
   const tab = MENU.some((m) => m.key === params.get('tab'))
     ? params.get('tab')
     : 'home';
-  const setTab = (t) =>
-    setParams(t === 'home' ? {} : { tab: t }, { replace: true });
+  const setTab = (tabKey) =>
+    setParams(tabKey === 'home' ? {} : { tab: tabKey }, { replace: true });
 
   if (!ready) {
     return (
       <div className="auth-page">
-        <div className="loading mono">加载中…</div>
+        <div className="loading mono">{t('common.loading')}</div>
       </div>
     );
   }
@@ -863,21 +878,21 @@ export default function Account() {
     return (
       <div className="auth-page">
         <div className="auth-card acct-guest-card">
-          <h2 className="auth-title">登录后查看个人中心</h2>
-          <p className="auth-sub">个人主页、我的角色卡、点赞与账号设置都在这里</p>
+          <h2 className="auth-title">{t('account.guestTitle')}</h2>
+          <p className="auth-sub">{t('account.guestSub')}</p>
           <button
             type="button"
             className="auth-btn"
             onClick={() => openAuth('login')}
           >
-            登录 / 注册
+            {t('account.guestLoginBtn')}
           </button>
         </div>
       </div>
     );
   }
 
-  const name = user.nickname || (user.email || '').split('@')[0] || '我';
+  const name = user.nickname || (user.email || '').split('@')[0] || t('account.myHome');
 
   const doLogout = () => {
     logout();
@@ -898,19 +913,19 @@ export default function Account() {
         </div>
 
         {/* 当前余额：侧栏常驻，点按进钱包 */}
-        <Link to="/account?tab=wallet" className="acct-balance" title="进入我的钱包">
-          <span className="acct-balance-label">当前余额</span>
+        <Link to="/account?tab=wallet" className="acct-balance" title={t('account.enterWallet')}>
+          <span className="acct-balance-label">{t('account.currentBalance')}</span>
           <span className="acct-balance-num mono">{user.coinBalance ?? 0}</span>
-          <span className="acct-balance-unit">虚拟币</span>
+          <span className="acct-balance-unit">{t('account.coins')}</span>
           {(user.coinFrozen ?? 0) > 0 ? (
-            <span className="acct-balance-frozen mono">冻结 {user.coinFrozen}</span>
+            <span className="acct-balance-frozen mono">{t('account.frozenCoins', { n: user.coinFrozen })}</span>
           ) : (
-            <span className="acct-balance-frozen mono">无冻结</span>
+            <span className="acct-balance-frozen mono">{t('account.noFrozen')}</span>
           )}
         </Link>
         {user.bio && <p className="acct-bio">{user.bio}</p>}
 
-        <nav className="acct-menu" aria-label="个人中心菜单">
+        <nav className="acct-menu" aria-label={t('account.title')}>
           {MENU.map((m) => (
             <button
               key={m.key}
@@ -919,14 +934,14 @@ export default function Account() {
               onClick={() => setTab(m.key)}
             >
               <MenuIcon name={m.icon} />
-              <span>{m.label}</span>
+              <span>{t(m.labelKey)}</span>
             </button>
           ))}
         </nav>
 
         <div className="acct-spacer" />
         <button type="button" className="acct-logout" onClick={doLogout}>
-          退出登录
+          {t('account.logout')}
         </button>
       </aside>
 
@@ -939,21 +954,21 @@ export default function Account() {
         {tab === 'follows' && <FollowsPanel />}
         {tab === 'favorites' && (
           <PlaceholderPanel
-            title="我的收藏"
-            desc="收藏喜欢的动态与角色卡，方便随时回看"
+            title={t('account.menuFavorites')}
+            desc={t('account.favSub')}
           />
         )}
         {tab === 'likes' && <LikesPanel />}
         {tab === 'verify' && (
           <PlaceholderPanel
-            title="实名认证"
-            desc="社区创作者实名信息认证"
+            title={t('account.menuVerify')}
+            desc={t('account.verifySub')}
           />
         )}
         {tab === 'apikeys' && (
           <PlaceholderPanel
-            title="API 密钥"
-            desc="开放接口调用凭证管理"
+            title={t('account.menuApikeys')}
+            desc={t('account.apiKeysSub')}
           />
         )}
         {tab === 'settings' && <SettingsPanel me={user} />}

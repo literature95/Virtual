@@ -3,10 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../models/character.dart';
 import '../models/chat_message.dart';
-import '../models/conversation.dart';
-import '../models/lorebook.dart';
 
 /// 客户端本地 SQLite 存储引擎（解决超长会话性能悬崖）
 ///

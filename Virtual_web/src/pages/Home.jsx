@@ -1,34 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-
-/* 漂浮玻璃胶囊 —— 顶部悬浮的玻璃质感技能标签 */
-const CAPSULES = [
-  { icon: '◈', label: '多模型接入', cls: 'c1' },
-  { icon: '☽', label: '深夜食堂', cls: 'c2' },
-  { icon: '✦', label: '本地优先', cls: 'c3' },
-  { icon: '⌁', label: '流式对话', cls: 'c4' },
-  { icon: '❋', label: '角色卡', cls: 'c5' },
-];
-
-/* 手机 mockup 里的模拟聊天 */
-const MOCK = {
-  name: '晓夜',
-  scene: ['🏮 : 深夜 · 便利店', '📍 : 街角'],
-  lines: [
-    { who: 'sys', text: '暖黄的灯光洒在湿漉漉的地板上。' },
-    { who: 'ai', text: '「欢迎光临~ 这么晚了还没休息吗？需要帮你热一碗关东煮吗？」' },
-  ],
-};
-
-const FEATURES = [
-  { no: '01', title: '跨模型自由接入', desc: 'OpenAI · Anthropic · Gemini · DeepSeek，一个应用切换全部主流模型。', accent: '#7E4DF1' },
-  { no: '02', title: '角色卡扮演系统', desc: '导入 SillyTavern 角色卡，或从零捏出你的专属角色，世界书与正则齐备。', accent: '#E3756E' },
-  { no: '03', title: '本地优先存储', desc: '对话与角色数据留在你的设备里，离线可用，隐私自己掌管。', accent: '#34d399' },
-  { no: '04', title: '沉浸式流式对话', desc: '打字机实时输出，立绘、状态标签与多模态消息，如临真实对话。', accent: '#E58029' },
-];
+import { useI18n } from '../i18n';
+import { normalizeCharacter } from '../lib/character';
 
 export default function Home() {
+  const { t } = useI18n();
   const [appInfo, setAppInfo] = useState(null);
   const [chars, setChars] = useState([]);
   const [live, setLive] = useState(false);
@@ -37,9 +14,37 @@ export default function Home() {
     api.appInfo().then(setAppInfo).catch(() => {});
     api.health().then(() => setLive(true)).catch(() => setLive(false));
     api.characters()
-      .then((list) => setChars((list.value ?? list).slice(0, 4)))
+      .then((list) => {
+        const raw = list.value ?? list;
+        const arr = Array.isArray(raw) ? raw : [];
+        setChars(arr.slice(0, 4).map(normalizeCharacter));
+      })
       .catch(() => {});
   }, []);
+
+  const capsules = [
+    { icon: '◈', label: t('home.capsuleModels'), cls: 'c1' },
+    { icon: '☽', label: t('home.capsuleMidnight'), cls: 'c2' },
+    { icon: '✦', label: t('home.capsuleLocal'), cls: 'c3' },
+    { icon: '⌁', label: t('home.capsuleStream'), cls: 'c4' },
+    { icon: '❋', label: t('home.capsuleCards'), cls: 'c5' },
+  ];
+
+  const mock = {
+    name: t('home.mockName'),
+    scene: [t('home.mockScene1'), t('home.mockScene2')],
+    lines: [
+      { who: 'sys', text: t('home.mockSys') },
+      { who: 'ai', text: t('home.mockAi') },
+    ],
+  };
+
+  const features = [
+    { no: '01', title: t('home.feat1Title'), desc: t('home.feat1Desc'), accent: '#7E4DF1' },
+    { no: '02', title: t('home.feat2Title'), desc: t('home.feat2Desc'), accent: '#E3756E' },
+    { no: '03', title: t('home.feat3Title'), desc: t('home.feat3Desc'), accent: '#34d399' },
+    { no: '04', title: t('home.feat4Title'), desc: t('home.feat4Desc'), accent: '#E58029' },
+  ];
 
   return (
     <div className="home">
@@ -48,16 +53,16 @@ export default function Home() {
         <div className="hero-copy">
           <div className="hero-status reveal">
             <span className={`live-dot ${live ? 'on' : ''}`} />
-            <span className="mono">{live ? 'VIRTUAL_BACKGROUND ONLINE' : 'OFFLINE DEMO'}</span>
+            <span className="mono">{live ? t('home.liveOnline') : t('home.liveOffline')}</span>
           </div>
 
           <h1 className="hero-title">
-            <span className="reveal r1">与虚拟角色</span>
-            <span className="reveal r2">畅所欲言</span>
+            <span className="reveal r1">{t('home.heroTitle1')}</span>
+            <span className="reveal r2">{t('home.heroTitle2')}</span>
           </h1>
 
           <p className="hero-slogan reveal r3">
-            构建专属你的 <em>AI 社交世界</em> —— 角色扮演 · 本地优先 · 跨模型
+            {t('home.heroSlogan')} <em>{t('home.heroSloganEm')}</em> {t('home.heroSloganSub')}
           </p>
 
           <div className="hero-cta reveal r4" id="download">
@@ -66,10 +71,10 @@ export default function Home() {
                 <path d="M12 3v12m0 0l-5-5m5 5l5-5" />
                 <path d="M4 21h16" />
               </svg>
-              下载 Android 版
+              {t('home.downloadAndroid')}
             </a>
             <Link className="btn-ghost" to="/characters">
-              浏览角色卡 <span className="arrow">→</span>
+              {t('home.browseCharacters')} <span className="arrow">→</span>
             </Link>
           </div>
 
@@ -82,27 +87,27 @@ export default function Home() {
 
         {/* 漂浮胶囊 + 手机 mockup */}
         <div className="hero-visual">
-          {CAPSULES.map((c, i) => (
+          {capsules.map((c, i) => (
             <span key={c.cls} className={`capsule ${c.cls} reveal`} style={{ animationDelay: `${0.5 + i * 0.12}s` }}>
               <b>{c.icon}</b> {c.label}
             </span>
           ))}
 
-          <div className="phone reveal r3" role="img" aria-label="应用界面预览">
+          <div className="phone reveal r3" role="img" aria-label={t('home.appPreviewAlt')}>
             <div className="phone-notch" />
             <div className="phone-screen">
               <div className="chat-top">
                 <span className="chat-menu">≡</span>
-                <span className="chat-name">{MOCK.name}</span>
+                <span className="chat-name">{mock.name}</span>
                 <span className="chat-refresh">⟳</span>
               </div>
               <div className="chat-body">
                 <div className="chat-scenes">
-                  {MOCK.scene.map((s) => (
+                  {mock.scene.map((s) => (
                     <span key={s} className="scene-tag mono">{s}</span>
                   ))}
                 </div>
-                {MOCK.lines.map((l, i) => (
+                {mock.lines.map((l, i) => (
                   <div key={i} className={`bubble ${l.who}`}>
                     {l.text}
                   </div>
@@ -110,7 +115,7 @@ export default function Home() {
               </div>
               <div className="chat-input">
                 <span className="plus">＋</span>
-                <span className="placeholder">说点什么…</span>
+                <span className="placeholder">{t('home.mockPlaceholder')}</span>
                 <span className="send">↑</span>
               </div>
             </div>
@@ -122,11 +127,11 @@ export default function Home() {
       {/* ============ FEATURES ============ */}
       <section className="features">
         <div className="features-head">
-          <span className="mono section-tag">// WHY VIRTUAL</span>
-          <h2>为沉浸而生</h2>
+          <span className="mono section-tag">{t('home.whyTag')}</span>
+          <h2>{t('home.whyTitle')}</h2>
         </div>
         <div className="feature-list">
-          {FEATURES.map((f, i) => (
+          {features.map((f) => (
             <article className="feature-row" key={f.no} style={{ '--accent': f.accent }}>
               <span className="feature-no mono">{f.no}</span>
               <div className="feature-text">
@@ -142,8 +147,8 @@ export default function Home() {
       {chars.length > 0 && (
         <section className="peek">
           <div className="features-head">
-            <span className="mono section-tag">// CHARACTERS</span>
-            <h2>正在等待你的角色</h2>
+            <span className="mono section-tag">{t('home.charTag')}</span>
+            <h2>{t('home.charTitle')}</h2>
           </div>
           <div className="peek-grid">
             {chars.map((c) => (
@@ -163,8 +168,8 @@ export default function Home() {
                   <h3>{c.name}</h3>
                   <p>{c.description}</p>
                   <span className="peek-tags">
-                    {(c.tags ?? []).slice(0, 3).map((t) => (
-                      <span key={t} className="mono">{t}</span>
+                    {(c.tags ?? []).slice(0, 3).map((tg) => (
+                      <span key={tg} className="mono">{tg}</span>
                     ))}
                   </span>
                 </span>
@@ -172,17 +177,17 @@ export default function Home() {
             ))}
           </div>
           <Link to="/characters" className="peek-more">
-            查看全部角色 <span className="arrow">→</span>
+            {t('home.viewAllCharacters')} <span className="arrow">→</span>
           </Link>
         </section>
       )}
 
       {/* ============ DOWNLOAD BAND ============ */}
       <section className="band">
-        <h2>现在，开启你的故事</h2>
-        <p>{appInfo?.description ?? '本地优先 · 角色扮演 · 跨模型接入的 AI 角色聊天客户端'}</p>
+        <h2>{t('home.bandTitle')}</h2>
+        <p>{appInfo?.description ?? t('home.bandDesc')}</p>
         <a className="btn-grad big" href="/app-release.apk" download="Virtual-Android.apk">
-          免费下载 <span className="mono">APK</span>
+          {t('home.freeDownloadApk')} <span className="mono">APK</span>
         </a>
       </section>
     </div>
