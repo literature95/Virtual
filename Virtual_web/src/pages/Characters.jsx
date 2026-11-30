@@ -70,6 +70,7 @@ export default function Characters() {
   const [page, setPage] = useState(1);
   const [activeTags, setActiveTags] = useState([]); // 多选（OR）
   const [sort, setSort] = useState('new'); // 'new' | 'hot'
+  const [expandedTags, setExpandedTags] = useState(false);
 
   // 角色卡可视化编辑 / 上传弹窗状态
   const [editorTarget, setEditorTarget] = useState(null);
@@ -202,6 +203,12 @@ export default function Characters() {
   const clearTags = () => {
     setActiveTags([]);
     setPage(1);
+  };
+
+  const handleTagWheel = (e) => {
+    if (e.deltaY !== 0 && !expandedTags) {
+      e.currentTarget.scrollLeft += e.deltaY;
+    }
   };
 
   // 页码序列（首尾固定 + 当前页附近窗口，其余省略为 …）
@@ -394,11 +401,34 @@ export default function Characters() {
         <p>{t('characters.headerDesc')}</p>
       </header>
 
-      {/* 顶部居中搜索栏 */}
-      <div className="char-search">
-        <form className="search-box" onSubmit={submitSearch} role="search">
+      {/* 综合控制栏：排序 + 搜索 + 上传 */}
+      <div className="char-control-bar">
+        <div className="char-control-left">
+          <div className="seg" role="tablist" aria-label="排序方式">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sort === 'new'}
+              className={sort === 'new' ? 'active' : ''}
+              onClick={() => setSort('new')}
+            >
+              {t('characters.sortNew')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sort === 'hot'}
+              className={sort === 'hot' ? 'active' : ''}
+              onClick={() => setSort('hot')}
+            >
+              {t('characters.sortHot')}
+            </button>
+          </div>
+        </div>
+
+        <form className="char-search-box" onSubmit={submitSearch} role="search">
           <span className="search-ico" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="7" />
               <path d="M21 21l-4.3-4.3" />
             </svg>
@@ -410,67 +440,92 @@ export default function Characters() {
             placeholder={t('characters.searchPlaceholder')}
             aria-label={t('characters.searchPlaceholder')}
           />
-          <button type="submit" className="search-btn">{t('characters.searchBtn')}</button>
-        </form>
-      </div>
-
-      {/* 工具栏：排序 + 上传 */}
-      <div className="char-toolbar">
-        <div className="seg" role="tablist" aria-label="排序方式">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sort === 'new'}
-            className={sort === 'new' ? 'active' : ''}
-            onClick={() => setSort('new')}
-          >
-            {t('characters.sortNew')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sort === 'hot'}
-            className={sort === 'hot' ? 'active' : ''}
-            onClick={() => setSort('hot')}
-          >
-            {t('characters.sortHot')}
-          </button>
-        </div>
-        <div className="toolbar-spacer" />
-        <button
-          type="button"
-          className="upload-btn"
-          onClick={openUpload}
-          title={user ? t('characters.uploadTip') : t('characters.uploadLoginTip')}
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 16V4M7 9l5-5 5 5" />
-            <path d="M5 20h14" />
-          </svg>
-          {t('characters.uploadCard')}
-        </button>
-      </div>
-
-      {/* 标签筛选 */}
-      {allTags.length > 0 && (
-        <div className="char-tags">
-          <button
-            type="button"
-            className={`tag-chip ${activeTags.length === 0 ? 'active' : ''}`}
-            onClick={clearTags}
-          >
-            {t('characters.allTags')}
-          </button>
-          {allTags.map((tTag) => (
+          {input && (
             <button
               type="button"
-              key={tTag}
-              className={`tag-chip ${activeTags.includes(tTag) ? 'active' : ''}`}
-              onClick={() => toggleTag(tTag)}
+              className="search-clear-btn"
+              onClick={() => {
+                setInput('');
+                setQuery('');
+                setPage(1);
+              }}
+              aria-label="清空搜索"
+              title="清空"
             >
-              {tTag}
+              ×
             </button>
-          ))}
+          )}
+          <button type="submit" className="search-btn">{t('characters.searchBtn')}</button>
+        </form>
+
+        <div className="char-control-right">
+          <button
+            type="button"
+            className="upload-btn"
+            onClick={openUpload}
+            title={user ? t('characters.uploadTip') : t('characters.uploadLoginTip')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 16V4M7 9l5-5 5 5" />
+              <path d="M5 20h14" />
+            </svg>
+            {t('characters.uploadCard')}
+          </button>
+        </div>
+      </div>
+
+      {/* 标签栏：单行横向滑动，支持展开/收起全部标签 */}
+      {allTags.length > 0 && (
+        <div className={`char-tags-bar ${expandedTags ? 'is-expanded' : ''}`}>
+          <div
+            className="char-tags-scroll"
+            onWheel={handleTagWheel}
+          >
+            <button
+              type="button"
+              className={`tag-chip ${activeTags.length === 0 ? 'active' : ''}`}
+              onClick={clearTags}
+            >
+              {t('characters.allTags')}
+            </button>
+            {allTags.map((tTag) => (
+              <button
+                type="button"
+                key={tTag}
+                className={`tag-chip ${activeTags.includes(tTag) ? 'active' : ''}`}
+                onClick={() => toggleTag(tTag)}
+              >
+                {tTag}
+              </button>
+            ))}
+          </div>
+
+          {allTags.length > 8 && (
+            <button
+              type="button"
+              className="tag-expand-btn"
+              onClick={() => setExpandedTags(!expandedTags)}
+              aria-label={expandedTags ? t('characters.collapseTags') : t('characters.expandTags')}
+            >
+              <span>{expandedTags ? t('characters.collapseTags') : `${t('characters.expandTags')} (${allTags.length})`}</span>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{
+                  transform: expandedTags ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.22s ease',
+                }}
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+          )}
         </div>
       )}
 
@@ -483,11 +538,32 @@ export default function Characters() {
 
       {!loading && !error && (
         <>
-          <div className="char-count mono">
-            {filterActive
-              ? t('characters.matchCount', { match: filtered.length, total: chars.length })
-              : t('characters.totalCount', { total: chars.length })}
-            {totalPages > 1 && t('characters.pageInfo', { current, total: totalPages })}
+          <div className="char-meta-bar">
+            <div className="char-count mono">
+              {filterActive
+                ? t('characters.matchCount', { match: filtered.length, total: chars.length })
+                : t('characters.totalCount', { total: chars.length })}
+              {totalPages > 1 && (
+                <span className="char-page-sub"> · {t('characters.pageInfo', { current, total: totalPages })}</span>
+              )}
+            </div>
+
+            {filterActive && (
+              <button
+                type="button"
+                className="char-clear-filter mono"
+                onClick={() => {
+                  setInput('');
+                  setQuery('');
+                  clearTags();
+                }}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+                {t('characters.clearFilters')}
+              </button>
+            )}
           </div>
 
           {pageItems.length === 0 ? (

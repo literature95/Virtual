@@ -95,6 +95,8 @@ export default {
     searchHint: 'Search character name, personality, creator…',
     searchBtn: 'Search',
     allTags: 'All',
+    expandTags: 'All Tags',
+    collapseTags: 'Collapse',
     sortNew: 'Latest',
     sortHot: 'Popular',
     uploadCard: 'Upload Card',

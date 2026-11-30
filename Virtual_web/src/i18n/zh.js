@@ -95,6 +95,8 @@ export default {
     searchHint: '搜索角色名称、设定、创作者…',
     searchBtn: '搜索',
     allTags: '全部',
+    expandTags: '全部标签',
+    collapseTags: '收起',
     sortNew: '最新',
     sortHot: '最热',
     uploadCard: '上传角色卡',

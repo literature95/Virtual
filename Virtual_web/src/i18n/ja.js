@@ -95,6 +95,8 @@ export default {
     searchHint: 'キャラクター名、設定、作者名で検索…',
     searchBtn: '検索',
     allTags: 'すべて',
+    expandTags: '全タグ',
+    collapseTags: '折りたたむ',
     sortNew: '新着順',
     sortHot: '人気順',
     uploadCard: 'カードをアップロード',
