@@ -395,10 +395,20 @@ export default function Characters() {
 
   return (
     <div className="characters-page">
-      <header className="page-head">
-        <span className="mono section-tag">// CHARACTERS</span>
+      {/* 顶部标题行：单行排版（标题 + 描述 + 计数） */}
+      <header className="page-head char-head-row">
         <h1>{t('characters.title')}</h1>
-        <p>{t('characters.headerDesc')}</p>
+        <p className="char-head-desc">
+          <span>{t('characters.headerDesc')}</span>
+          {!loading && chars.length > 0 && (
+            <span className="char-head-count">
+              {' · '}
+              {filterActive
+                ? t('characters.matchCount', { match: filtered.length, total: chars.length })
+                : t('characters.totalCount', { total: chars.length })}
+            </span>
+          )}
+        </p>
       </header>
 
       {/* 综合控制栏：排序 + 搜索 + 上传 */}
@@ -538,33 +548,32 @@ export default function Characters() {
 
       {!loading && !error && (
         <>
-          <div className="char-meta-bar">
-            <div className="char-count mono">
-              {filterActive
-                ? t('characters.matchCount', { match: filtered.length, total: chars.length })
-                : t('characters.totalCount', { total: chars.length })}
-              {totalPages > 1 && (
-                <span className="char-page-sub"> · {t('characters.pageInfo', { current, total: totalPages })}</span>
+          {(filterActive || totalPages > 1) && (
+            <div className="char-meta-bar">
+              <div className="char-count mono">
+                {totalPages > 1 && (
+                  <span className="char-page-sub">{t('characters.pageInfo', { current, total: totalPages }).replace(/^[ ·]+/, '')}</span>
+                )}
+              </div>
+
+              {filterActive && (
+                <button
+                  type="button"
+                  className="char-clear-filter mono"
+                  onClick={() => {
+                    setInput('');
+                    setQuery('');
+                    clearTags();
+                  }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <path d="M18 6L6 18M6 6l12 12" />
+                  </svg>
+                  {t('characters.clearFilters')}
+                </button>
               )}
             </div>
-
-            {filterActive && (
-              <button
-                type="button"
-                className="char-clear-filter mono"
-                onClick={() => {
-                  setInput('');
-                  setQuery('');
-                  clearTags();
-                }}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
-                {t('characters.clearFilters')}
-              </button>
-            )}
-          </div>
+          )}
 
           {pageItems.length === 0 ? (
             <div className="char-empty mono">{t('characters.emptyList')}</div>
