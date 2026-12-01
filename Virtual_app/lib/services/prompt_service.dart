@@ -113,6 +113,7 @@ class PromptService {
   static String renderGreeting({
     required Character character,
     Persona? persona,
+    String? greetingTemplate,
   }) {
     final macros = _buildMacros(
       character: character,
@@ -120,7 +121,8 @@ class PromptService {
       userMessage: '',
       persona: persona,
     );
-    return _applyMacros(character.firstMessage?.trim() ?? '', macros);
+    final raw = greetingTemplate ?? character.firstMessage ?? '';
+    return _applyMacros(raw.trim(), macros);
   }
 
   /// 构建完整的聊天消息列表（OpenAI 格式）

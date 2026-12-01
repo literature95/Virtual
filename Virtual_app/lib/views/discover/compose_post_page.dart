@@ -15,7 +15,22 @@ import '../common/inset_app_bar.dart';
 /// 布局对齐常见社区 App：顶栏返回 + 发布，大标题栏 + 正文区，
 /// 底部分区/话题 chips。发布成功时 `Navigator.pop` 返回新建帖子。
 class ComposePostPage extends StatefulWidget {
-  const ComposePostPage({super.key});
+  final String? initialTitle;
+  final String? initialContent;
+  final String? initialCommunity;
+  final String? characterId;
+  final String? postType;
+  final List<Map<String, dynamic>>? dialogue;
+
+  const ComposePostPage({
+    super.key,
+    this.initialTitle,
+    this.initialContent,
+    this.initialCommunity,
+    this.characterId,
+    this.postType,
+    this.dialogue,
+  });
 
   @override
   State<ComposePostPage> createState() => _ComposePostPageState();
@@ -24,10 +39,10 @@ class ComposePostPage extends StatefulWidget {
 class _ComposePostPageState extends State<ComposePostPage> {
   static const int _titleMax = 30;
 
-  final _titleC = TextEditingController();
-  final _contentC = TextEditingController();
+  late final TextEditingController _titleC;
+  late final TextEditingController _contentC;
   final _api = CommunityApiService();
-  String _community = '综合';
+  late String _community;
   bool _submitting = false;
   AmapPlace? _place;
   bool _locating = false;
@@ -35,6 +50,9 @@ class _ComposePostPageState extends State<ComposePostPage> {
   @override
   void initState() {
     super.initState();
+    _titleC = TextEditingController(text: widget.initialTitle ?? '');
+    _contentC = TextEditingController(text: widget.initialContent ?? '');
+    _community = widget.initialCommunity ?? '综合';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = context.read<AuthProvider>();
       if (!auth.isLoggedIn) {
@@ -136,6 +154,9 @@ class _ComposePostPageState extends State<ComposePostPage> {
         title: title,
         content: _contentC.text.trim(),
         community: _community,
+        type: widget.postType ?? (widget.characterId != null ? 'character' : 'text'),
+        characterId: widget.characterId,
+        dialogue: widget.dialogue,
         location: _place?.toJson(),
       );
       if (!mounted) return;
@@ -224,6 +245,37 @@ class _ComposePostPageState extends State<ComposePostPage> {
               ),
             ),
           ),
+          if (widget.characterId != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 4),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: scheme.outlineVariant),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.person_pin_rounded, size: 14, color: scheme.primary),
+                        const SizedBox(width: 4),
+                        Text(
+                          '已关联角色卡',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.5)),
           // 正文
           Expanded(

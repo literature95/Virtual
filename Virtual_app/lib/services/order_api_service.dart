@@ -155,6 +155,22 @@ class OrderApiService {
   }) =>
       _performAction(backend, orderId, token: token, action: 'cancel');
 
+  /// 创作者操作：接取委托（状态变为 processing，当前登录用户成为承接创作者）
+  Future<({OrderItem order, int myCoinBalance, int myCoinFrozen})> acceptOrder(
+    String backend,
+    String orderId, {
+    required String token,
+  }) =>
+      _performAction(backend, orderId, token: token, action: 'accept');
+
+  /// 创作者操作：交付成果（状态变为 delivered，等待买家验收）
+  Future<({OrderItem order, int myCoinBalance, int myCoinFrozen})> deliverOrder(
+    String backend,
+    String orderId, {
+    required String token,
+  }) =>
+      _performAction(backend, orderId, token: token, action: 'deliver');
+
   /// 买家操作：确认验收通过（托管资金划转给创作者，状态变为 completed）
   Future<({OrderItem order, int myCoinBalance, int myCoinFrozen})> completeOrder(
     String backend,

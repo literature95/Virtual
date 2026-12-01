@@ -139,10 +139,56 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
           await _importCharacter(characters, backend, c);
       if (!mounted) return;
 
-      final conv = chats.latestConversationOf(local.id) ??
+      final allGreetings = <String>[
+        if (c.firstMessage != null && c.firstMessage!.isNotEmpty) c.firstMessage!,
+        ...c.alternateGreetings,
+      ];
+      final activeGreeting = allGreetings.isNotEmpty && _greetingIndex < allGreetings.length
+          ? allGreetings[_greetingIndex]
+          : null;
+
+      final existingConv = chats.latestConversationOf(local.id);
+      if (existingConv != null && _greetingIndex > 0 && activeGreeting != null) {
+        // 用户显式选中了副开场白情境，且已有历史会话：提示是开启新情境还是继续历史
+        final title = _extractScenarioTitle(activeGreeting, _greetingIndex + 1);
+        final choice = await showDialog<String>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('选择对话情境'),
+            content: Text('您当前选中了【$title】。\n\n是否为该情境开启全新对话，还是继续此前的历史会话？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'continue'),
+                child: const Text('继续历史对话'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, 'new'),
+                child: const Text('开启新情境'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (choice == null) return;
+        if (choice == 'continue') {
+          context.push('/chat/${existingConv.id}');
+          return;
+        }
+        final newConv = await chats.createConversation(
+          characterId: local.id,
+          title: '${local.name} · $title',
+          initialGreeting: activeGreeting,
+        );
+        if (!mounted) return;
+        context.push('/chat/${newConv.id}');
+        return;
+      }
+
+      final conv = existingConv ??
           await chats.createConversation(
             characterId: local.id,
             title: local.name,
+            initialGreeting: activeGreeting,
           );
       if (!mounted) return;
       context.push('/chat/${conv.id}');
@@ -154,6 +200,19 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
     } finally {
       if (mounted) setState(() => _importing = false);
     }
+  }
+
+  String _extractScenarioTitle(String greeting, int index) {
+    final match =
+        RegExp(r'[［【](?:情境背景[ /·\-_]*)?([^］】\n]+)[］】]').firstMatch(greeting);
+    if (match != null && match.group(1)!.trim().isNotEmpty) {
+      return match.group(1)!.trim();
+    }
+    final firstLine = greeting.trim().split('\n').first.trim();
+    if (firstLine.length > 14) {
+      return '${firstLine.substring(0, 12)}...';
+    }
+    return firstLine.isNotEmpty ? firstLine : '情境 $index';
   }
 
   Future<Character> _importCharacter(
@@ -693,6 +752,78 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
     );
   }
 
+  Future<void> _forwardCharacter() async {
+    final c = _character;
+    if (c == null) return;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.dynamic_feed, color: TavoColors.violet),
+                title: const Text('转发推荐到社区动态'),
+                subtitle: const Text('生成角色卡推荐贴，与同好分享互动'),
+                onTap: () => Navigator.pop(ctx, 'post'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.link, color: Color(0xFF6366F1)),
+                title: const Text('复制角色卡分享口令'),
+                subtitle: const Text('复制角色名与介绍至剪贴板'),
+                onTap: () => Navigator.pop(ctx, 'copy'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (action == 'post' && mounted) {
+      final title = '推荐角色：${c.name}';
+      final intro = (c.personality?.isNotEmpty == true)
+          ? c.personality!
+          : (c.scenario ?? '');
+      final content = '给大家推荐一个非常有意思的角色【${c.name}】！\n\n'
+          '${intro.isNotEmpty ? intro : "快来看看TA的故事吧~"}\n\n'
+          '#角色推荐 #${c.name}';
+      context.push('/compose', extra: {
+        'title': title,
+        'content': content,
+        'community': '讨论',
+        'characterId': c.id,
+      });
+      setState(() => _shareCount++);
+    } else if (action == 'copy' && mounted) {
+      final intro = (c.personality?.isNotEmpty == true)
+          ? c.personality!
+          : (c.scenario ?? '');
+      final shareText =
+          '【Virtual 虚拟角色】推荐角色「${c.name}」：$intro';
+      await Clipboard.setData(ClipboardData(text: shareText));
+      if (mounted) {
+        _toast('已复制角色推荐信息到剪贴板');
+        setState(() => _shareCount++);
+      }
+    }
+  }
+
   // ════════════════════════════════════════════════════
   // 互动条：点赞 / 转发 / 评分
   // ════════════════════════════════════════════════════
@@ -741,7 +872,7 @@ class _CharacterDetailPageState extends State<CharacterDetailPage> {
               icon: Icons.repeat_rounded,
               color: scheme.onSurfaceVariant,
               count: _shareCount,
-              onTap: () => _toast('转发功能开发中'),
+              onTap: _forwardCharacter,
               scheme: scheme,
             ),
           ],

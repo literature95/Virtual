@@ -4,12 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/character_provider.dart';
+import '../../providers/chat_provider.dart';
 import '../../providers/endpoint_provider.dart';
 import '../../theme/tavo_brand.dart';
 import '../common/cached_app_image.dart';
 
-/// 我的 —— 用户区块 + 本地资产概览 + 导航入口
-/// （API接入 / 更多 在此页面内点击进入）
+/// 我的 —— 用户区块 + 5大核心入口（消息/委托/虚拟币/角色/API）+ 资产概览与导航
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
@@ -20,6 +20,8 @@ class ProfilePage extends StatelessWidget {
         context.watch<CharacterProvider>().shelfCharacters.length;
     final endpointCount =
         context.watch<EndpointProvider>().llmEndpoints.length;
+    final chatCount =
+        context.watch<ChatProvider>().conversations.length;
     final auth = context.watch<AuthProvider>();
 
     return ListView(
@@ -35,80 +37,137 @@ class ProfilePage extends StatelessWidget {
             onLongPress: auth.isLoggedIn ? () => _confirmLogout(context) : null,
             child: Row(
               children: [
-              // 头像：已设置 avatarUrl 用网络图，否则品牌渐变气泡 + 首字母
-              _avatar(auth, scheme),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GestureDetector(
-                      onTap: () => auth.isLoggedIn
-                          ? context.push('/profile/edit')
-                          : context.push('/login'),
-                      child: Text(
-                        auth.isLoggedIn
-                            ? (auth.user!.nickname?.isNotEmpty == true
-                                ? auth.user!.nickname!
-                                : 'Virtual 用户')
-                            : '点击登录 / 注册',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    GestureDetector(
-                      onTap: () =>
-                          auth.isLoggedIn ? null : context.push('/register'),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 2.5),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: scheme.outlineVariant),
-                        ),
+                _avatar(auth, scheme),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GestureDetector(
+                        onTap: () => auth.isLoggedIn
+                            ? context.push('/profile/edit')
+                            : context.push('/login'),
                         child: Text(
                           auth.isLoggedIn
-                              ? auth.user!.email
-                              : 'ID · LOCAL-0001 · 本地模式',
+                              ? (auth.user!.nickname?.isNotEmpty == true
+                                  ? auth.user!.nickname!
+                                  : 'Virtual 用户')
+                              : '点击登录 / 注册',
                           style: TextStyle(
-                            fontSize: 11,
-                            color: scheme.onSurfaceVariant,
-                            letterSpacing: 0.6,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      GestureDetector(
+                        onTap: () =>
+                            auth.isLoggedIn ? null : context.push('/register'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Text(
+                            auth.isLoggedIn
+                                ? auth.user!.email
+                                : 'ID · LOCAL-0001 · 本地模式',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.onSurfaceVariant,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (auth.isLoggedIn)
-                IconButton(
-                  icon: Icon(Icons.logout,
-                      size: 20, color: scheme.onSurfaceVariant),
-                  tooltip: '退出登录',
-                  onPressed: () => _confirmLogout(context),
-                ),
-            ],
+                if (auth.isLoggedIn)
+                  IconButton(
+                    icon: Icon(Icons.logout,
+                        size: 20, color: scheme.onSurfaceVariant),
+                    tooltip: '退出登录',
+                    onPressed: () => _confirmLogout(context),
+                  ),
+              ],
             ),
           ),
         ),
         const SizedBox(height: 14),
 
-        // ── 第二区块：我的钱包与委托（交易闭环）──
+        // ── 第二区块：5大核心功能金刚区（消息 · 委托 · 虚拟币 · 角色 · API）──
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _quickNavItem(
+                scheme: scheme,
+                icon: Icons.chat_bubble_outline_rounded,
+                iconColor: const Color(0xFF6366F1),
+                title: '消息',
+                badgeText: chatCount > 0 ? '$chatCount' : null,
+                onTap: () => context.push('/chat'),
+              ),
+              _quickNavItem(
+                scheme: scheme,
+                icon: Icons.assignment_outlined,
+                iconColor: TavoColors.violet,
+                title: '委托',
+                badgeText: auth.isLoggedIn && (auth.user?.coinFrozen ?? 0) > 0
+                    ? '进行中'
+                    : null,
+                onTap: () => auth.isLoggedIn
+                    ? context.push('/orders')
+                    : context.push('/login'),
+              ),
+              _quickNavItem(
+                scheme: scheme,
+                icon: Icons.account_balance_wallet_outlined,
+                iconColor: TavoColors.amber,
+                title: '虚拟币',
+                badgeText: auth.isLoggedIn ? '${auth.user!.coinBalance}' : null,
+                onTap: () => context.push('/wallet'),
+              ),
+              _quickNavItem(
+                scheme: scheme,
+                icon: Icons.face_3_outlined,
+                iconColor: TavoColors.coral,
+                title: '角色',
+                badgeText: characterCount > 0 ? '$characterCount' : null,
+                onTap: () => context.go('/characters'),
+              ),
+              _quickNavItem(
+                scheme: scheme,
+                icon: Icons.api_rounded,
+                iconColor: TavoColors.cosmosGreen,
+                title: 'API',
+                badgeText: endpointCount > 0 ? '$endpointCount' : null,
+                onTap: () => context.push('/endpoints'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // ── 第三区块：我的钱包与委托（交易与资产闭环）──
         _section(
           scheme: scheme,
           child: Column(
             children: [
-              // 钱包余额栏：可用币 / 托管冻结
+              // 钱包余额栏：可用币 / 托管冻结（点击直达 /wallet 页面）
               InkWell(
-                onTap: () => auth.isLoggedIn
-                    ? context.push('/orders')
-                    : context.push('/login'),
+                onTap: () => context.push('/wallet'),
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -156,7 +215,7 @@ class ProfilePage extends StatelessWidget {
                             Text(
                               auth.isLoggedIn
                                   ? '可用 ${auth.user!.coinBalance} 币  ·  冻结 ${auth.user!.coinFrozen} 币'
-                                  : '登录查看虚拟币与托管资产',
+                                  : '查看虚拟币明细与托管保障',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: auth.isLoggedIn
@@ -211,22 +270,38 @@ class ProfilePage extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // ── 第三区块：我的角色卡 ──
+        // ── 第四区块：我的角色卡与消息会话 ──
         _section(
           scheme: scheme,
-          child: _assetRow(
-            scheme: scheme,
-            icon: Icons.face_3,
-            iconColor: TavoColors.violet,
-            title: '我的角色卡',
-            subtitle: '已加入角色库的角色',
-            count: characterCount,
-            onTap: () => context.go('/characters'),
+          child: Column(
+            children: [
+              _assetRow(
+                scheme: scheme,
+                icon: Icons.face_3,
+                iconColor: TavoColors.violet,
+                title: '我的角色卡',
+                subtitle: '已加入角色库的角色与书架',
+                count: characterCount,
+                onTap: () => context.go('/characters'),
+              ),
+              Divider(
+                  height: 16,
+                  indent: 46,
+                  color: scheme.outlineVariant),
+              _navRow(
+                scheme: scheme,
+                icon: Icons.chat_bubble_outline_rounded,
+                iconColor: const Color(0xFF6366F1),
+                title: '消息与对话中心',
+                desc: '$chatCount 个进行中对话 · 随时恢复扮演',
+                onTap: () => context.push('/chat'),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 14),
 
-        // ── 第三区块：我的 API / 主题 等 ──
+        // ── 第五区块：我的 API / 主题 / 插件 ──
         _section(
           scheme: scheme,
           child: Column(
@@ -268,7 +343,7 @@ class ProfilePage extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // ── 第四区块：更多 ──
+        // ── 第六区块：更多 ──
         _section(
           scheme: scheme,
           child: _navRow(
@@ -281,6 +356,85 @@ class ProfilePage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  /// 快捷金刚区单项组件
+  Widget _quickNavItem({
+    required ColorScheme scheme,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    String? badgeText,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: iconColor.withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Icon(icon, color: iconColor, size: 21),
+                ),
+                if (badgeText != null && badgeText.isNotEmpty)
+                  Positioned(
+                    top: -4,
+                    right: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4.5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: iconColor,
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: [
+                          BoxShadow(
+                            color: iconColor.withValues(alpha: 0.4),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      constraints: const BoxConstraints(minWidth: 16),
+                      child: Text(
+                        badgeText,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

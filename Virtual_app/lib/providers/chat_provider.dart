@@ -81,6 +81,9 @@ class ChatProvider extends ChangeNotifier {
 
   bool _isStopRequested = false;
 
+  /// 新建会话指定的初始开场白模板（情境切换 / 指定开场白支持）
+  final Map<String, String> _pendingInitialGreetings = {};
+
   String? _currentEndpointId;
   String? get currentEndpointId => _currentEndpointId;
 
@@ -182,6 +185,7 @@ class ChatProvider extends ChangeNotifier {
     String? endpointId,
     String title = '新对话',
     ChatSettings? settings,
+    String? initialGreeting,
   }) async {
     final now = DateTime.now();
     final conv = Conversation(
@@ -194,6 +198,10 @@ class ChatProvider extends ChangeNotifier {
       createdAt: now,
       updatedAt: now,
     );
+
+    if (initialGreeting != null && initialGreeting.trim().isNotEmpty) {
+      _pendingInitialGreetings[conv.id] = initialGreeting.trim();
+    }
 
     await _db.saveConversation(conv);
     await loadConversations();
@@ -329,9 +337,11 @@ class ChatProvider extends ChangeNotifier {
     if (_messages.isEmpty) {
       final character = _characterProvider?.getCharacter(conv.characterId) ??
           _db.getCharacter(conv.characterId);
+      final greetingTemplate =
+          _pendingInitialGreetings.remove(conv.id) ?? character?.firstMessage;
       if (character != null &&
-          character.firstMessage != null &&
-          character.firstMessage!.trim().isNotEmpty) {
+          greetingTemplate != null &&
+          greetingTemplate.trim().isNotEmpty) {
         // 开场白渲染 {{user}} 等宏:persona 走 resolvePersona 链
         // (绑定 > 激活 > 账号昵称 > 'User'),插入时渲染并落库。
         final persona =
@@ -339,6 +349,7 @@ class ChatProvider extends ChangeNotifier {
         final greetingText = PromptService.renderGreeting(
           character: character,
           persona: persona,
+          greetingTemplate: greetingTemplate,
         );
         final greetingMsg = ChatMessage(
           id: _uuid.v4(),
@@ -899,6 +910,132 @@ class ChatProvider extends ChangeNotifier {
     if (_currentConversation == null) return;
     _messages.removeWhere((m) => m.id == messageId);
     await _db.deleteMessage(_currentConversation!.id, messageId);
+    notifyListeners();
+  }
+
+  /// 编辑消息内容并持久化
+  Future<void> editMessage(String messageId, String newContent) async {
+    final conv = _currentConversation;
+    if (conv == null) return;
+    final index = _messages.indexWhere((m) => m.id == messageId);
+    if (index == -1) return;
+
+    final updated = _messages[index].copyWith(content: newContent);
+    _messages[index] = updated;
+    await _db.saveMessage(conv.id, updated);
+
+    // 若修改的是末尾消息，刷新对话预览
+    if (index == _messages.length - 1) {
+      final updatedConv = conv.copyWith(
+        lastMessagePreview: _truncatePreview(newContent),
+      );
+      _currentConversation = updatedConv;
+      await _db.saveConversation(updatedConv);
+      await loadConversations();
+    }
+    notifyListeners();
+  }
+
+  /// 撤销上一轮对话：移除最新 AI 回复及对应的用户提问，返回被撤回的用户提问内容（用于重新填入输入框）
+  Future<String?> undoLastRound() async {
+    final conv = _currentConversation;
+    if (conv == null || _messages.isEmpty) return null;
+    if (_isGenerating) return null;
+
+    final visible = _messages.where((m) => !m.isHidden).toList();
+    if (visible.isEmpty) return null;
+
+    final last = visible.last;
+    String? recalledPrompt;
+
+    if (last.role == MessageRole.assistant) {
+      final lastIdx = _messages.indexOf(last);
+      _messages.removeAt(lastIdx);
+      await _db.deleteMessage(conv.id, last.id);
+
+      // 向上寻找匹配的用户消息
+      for (int i = lastIdx - 1; i >= 0; i--) {
+        if (_messages[i].role == MessageRole.user) {
+          final userMsg = _messages[i];
+          recalledPrompt = userMsg.content;
+          _messages.removeAt(i);
+          await _db.deleteMessage(conv.id, userMsg.id);
+          break;
+        }
+      }
+    } else if (last.role == MessageRole.user) {
+      recalledPrompt = last.content;
+      _messages.remove(last);
+      await _db.deleteMessage(conv.id, last.id);
+    }
+
+    // 释放本地引擎推理上下文，确保后续生成状态与消息历史严格同步
+    await _apiService.releaseLocalContext(conv.id);
+
+    // 刷新会话最后消息预览
+    final lastRemaining = _messages.isNotEmpty ? _messages.last.content : '';
+    final updatedConv = conv.copyWith(
+      lastMessageAt: DateTime.now(),
+      lastMessagePreview: _truncatePreview(lastRemaining),
+    );
+    _currentConversation = updatedConv;
+    await _db.saveConversation(updatedConv);
+    await loadConversations();
+    notifyListeners();
+
+    return recalledPrompt;
+  }
+
+  /// 重新生成最新一条 AI 回复（快速重试）
+  Future<bool> retryLastReply() async {
+    final visible = visibleMessages;
+    if (visible.isEmpty) return false;
+    final last = visible.last;
+    if (last.role != MessageRole.assistant) return false;
+    return regenerateMessage(last.id);
+  }
+
+  /// 切换当前会话情境（开场白）：清空当前会话历史并以指定开场白重新开始
+  Future<void> switchScenario(String greetingTemplate) async {
+    final conv = _currentConversation;
+    if (conv == null) return;
+    final character = _characterProvider?.getCharacter(conv.characterId) ??
+        _db.getCharacter(conv.characterId);
+    if (character == null) return;
+
+    // 清空现有消息与引擎上下文
+    _db.clearMessages(conv.id);
+    await _apiService.releaseLocalContext(conv.id);
+    _messages.clear();
+
+    final persona = resolvePersona(conv.settings.personaId ?? character.personaId);
+    final greetingText = PromptService.renderGreeting(
+      character: character,
+      persona: persona,
+      greetingTemplate: greetingTemplate,
+    );
+
+    final greetingMsg = ChatMessage(
+      id: _uuid.v4(),
+      conversationId: conv.id,
+      role: MessageRole.assistant,
+      source: MessageSource.model,
+      variant: MessageVariant.standard,
+      content: greetingText,
+      isGenerating: false,
+      createdAt: DateTime.now(),
+    );
+
+    _messages.add(greetingMsg);
+    await _db.saveMessage(conv.id, greetingMsg);
+
+    final updatedConv = conv.copyWith(
+      lastMessageAt: DateTime.now(),
+      lastMessagePreview: _truncatePreview(greetingText),
+    );
+    _currentConversation = updatedConv;
+    await _db.saveConversation(updatedConv);
+    await loadConversations();
     notifyListeners();
   }
 

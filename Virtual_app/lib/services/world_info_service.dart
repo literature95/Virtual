@@ -21,6 +21,12 @@ class WorldInfoService {
   /// 未设置 scan_depth 时的默认扫描深度（对齐 SillyTavern 默认）
   static const int defaultScanDepth = 4;
 
+  /// 未设置 token_budget 时的安全默认预算（约 700 token ≈ 1400 字符，防爆窗）
+  static const int defaultTokenBudget = 700;
+
+  /// 单次动态触发条目最大数量保护
+  static const int maxDynamicEntries = 4;
+
   /// 从最近消息文本中选出应注入的条目
   ///
   /// [recentTexts] 按时间正序的消息文本（调用方保证已过滤隐藏/系统消息）；
@@ -37,25 +43,42 @@ class WorldInfoService {
         : recentTexts.sublist(recentTexts.length - depth);
     final haystack = window.join('\n');
 
-    final selected = <LorebookEntry>[];
+    final constants = <LorebookEntry>[];
+    final dynamicMatches = <LorebookEntry>[];
+
     for (final entry in book.entries) {
       if (!entry.enabled) continue;
       if (entry.content.trim().isEmpty) continue;
-      if (!entry.constant && !_matches(entry, haystack, window)) continue;
-      if (entry.probability < 100 && Random().nextInt(100) >= entry.probability) {
-        continue;
+      if (entry.constant) {
+        constants.add(entry);
+      } else if (_matches(entry, haystack, window)) {
+        if (entry.probability < 100 &&
+            Random().nextInt(100) >= entry.probability) {
+          continue;
+        }
+        dynamicMatches.add(entry);
       }
-      selected.add(entry);
     }
 
     // 冲突排序：优先级高者在前；同级按插入序（与 ST 的 order 语义一致）
-    selected.sort((a, b) {
+    int comparator(LorebookEntry a, LorebookEntry b) {
       final pa = a.priority.compareTo(b.priority);
       if (pa != 0) return -pa; // priority desc
       return a.order.compareTo(b.order); // insertion_order asc
-    });
+    }
 
-    return _applyBudget(selected, book.tokenBudget);
+    constants.sort(comparator);
+    dynamicMatches.sort(comparator);
+
+    // 动态条目限制最大触发条数，防止单轮命中过多导致爆窗
+    final cappedDynamics = dynamicMatches.length > maxDynamicEntries
+        ? dynamicMatches.sublist(0, maxDynamicEntries)
+        : dynamicMatches;
+
+    final selected = [...constants, ...cappedDynamics];
+
+    final budget = book.tokenBudget > 0 ? book.tokenBudget : defaultTokenBudget;
+    return _applyBudget(selected, budget);
   }
 
   /// 渲染为四个注入块（各块内部已换行拼接、保持选择时的排序）

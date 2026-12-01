@@ -9,9 +9,9 @@ import 'package:virtual/services/amap_location_service.dart';
 import 'package:virtual/services/community_api_service.dart';
 
 class _Rec implements HttpClientAdapter {
-  _Rec({this.status = 200, this.body});
+  _Rec({this.body});
 
-  final int status;
+  final int status = 200;
   final Object? body;
   RequestOptions? last;
 

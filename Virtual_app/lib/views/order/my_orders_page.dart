@@ -22,6 +22,7 @@ class _MyOrdersPageState extends State<MyOrdersPage>
   late TabController _tabController;
   final _apiService = OrderApiService();
 
+  String _roleMode = 'buyer'; // 'buyer' | 'creator' | 'hall'
   List<OrderItem> _orders = [];
   bool _loading = true;
   String? _error;
@@ -73,7 +74,8 @@ class _MyOrdersPageState extends State<MyOrdersPage>
       final res = await _apiService.getOrders(
         backend,
         token: auth.token,
-        mine: 'buyer',
+        mine: _roleMode == 'hall' ? '' : _roleMode,
+        status: _roleMode == 'hall' ? 'pending' : null,
         limit: 100,
       );
 
@@ -240,7 +242,36 @@ class _MyOrdersPageState extends State<MyOrdersPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('我的委托'),
+        title: PopupMenuButton<String>(
+          initialValue: _roleMode,
+          tooltip: '切换委托视图',
+          onSelected: (m) {
+            if (_roleMode != m) {
+              setState(() => _roleMode = m);
+              _load();
+            }
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _roleMode == 'buyer'
+                    ? '我发起的委托'
+                    : _roleMode == 'creator'
+                        ? '我承接的委托'
+                        : '委托广场 (待接单)',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.arrow_drop_down, size: 20),
+            ],
+          ),
+          itemBuilder: (ctx) => const [
+            PopupMenuItem(value: 'buyer', child: Text('我发起的委托')),
+            PopupMenuItem(value: 'creator', child: Text('我承接的委托')),
+            PopupMenuItem(value: 'hall', child: Text('委托广场 (可接单)')),
+          ],
+        ),
         centerTitle: true,
         leading: BackButton(
           onPressed: () {
@@ -599,8 +630,8 @@ class _MyOrdersPageState extends State<MyOrdersPage>
               ],
             ),
 
-            // 买家操作栏（快捷按钮）
-            if (o.isPending || o.isDelivered) ...[
+            // 操作栏（快捷按钮）
+            if (o.isPending || o.isDelivered || (_roleMode == 'creator' && o.isProcessing)) ...[
               const SizedBox(height: 12),
               Divider(
                 height: 1,
@@ -610,56 +641,109 @@ class _MyOrdersPageState extends State<MyOrdersPage>
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (o.isPending)
-                    OutlinedButton(
-                      onPressed: isBusy ? null : () => _cancelOrder(o),
+                  if (o.isPending) ...[
+                    if (_roleMode == 'buyer')
+                      OutlinedButton(
+                        onPressed: isBusy ? null : () => _cancelOrder(o),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: TavoColors.coral,
+                          side: const BorderSide(color: TavoColors.coral),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: isBusy
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('取消委托'),
+                      )
+                    else
+                      FilledButton.icon(
+                        onPressed: () async {
+                          await context.push('/orders/${o.id}');
+                          _load();
+                        },
+                        icon: const Icon(Icons.handshake_outlined, size: 14),
+                        label: Text('接单 (${o.budget}币)'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF6366F1),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                  ],
+                  if (_roleMode == 'creator' && o.isProcessing) ...[
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/character/new'),
+                      icon: const Icon(Icons.edit_note, size: 14),
+                      label: const Text('去创作'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: TavoColors.coral,
-                        side: const BorderSide(color: TavoColors.coral),
+                        foregroundColor: const Color(0xFF6366F1),
+                        side: const BorderSide(color: Color(0xFF6366F1)),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
+                            horizontal: 12, vertical: 6),
                         visualDensity: VisualDensity.compact,
                       ),
-                      child: isBusy
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('取消委托'),
-                    ),
-                  if (o.isDelivered) ...[
-                    OutlinedButton(
-                      onPressed: isBusy ? null : () => _reviseOrder(o),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: TavoColors.amber,
-                        side: const BorderSide(color: TavoColors.amber),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: const Text('要求修改'),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: isBusy ? null : () => _completeOrder(o),
+                    FilledButton.icon(
+                      onPressed: () async {
+                        await context.push('/orders/${o.id}');
+                        _load();
+                      },
+                      icon: const Icon(Icons.send_rounded, size: 14),
+                      label: const Text('去交付'),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF10B981),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 6),
+                            horizontal: 14, vertical: 6),
                         visualDensity: VisualDensity.compact,
                       ),
-                      child: isBusy
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text('验收通过'),
                     ),
+                  ],
+                  if (o.isDelivered) ...[
+                    if (_roleMode == 'buyer') ...[
+                      OutlinedButton(
+                        onPressed: isBusy ? null : () => _reviseOrder(o),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: TavoColors.amber,
+                          side: const BorderSide(color: TavoColors.amber),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: const Text('要求修改'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: isBusy ? null : () => _completeOrder(o),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 6),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: isBusy
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('验收通过'),
+                      ),
+                    ] else ...[
+                      const Text(
+                        '已交付，待买家验收',
+                        style: TextStyle(fontSize: 12, color: TavoColors.violet),
+                      ),
+                    ],
                   ],
                 ],
               ),

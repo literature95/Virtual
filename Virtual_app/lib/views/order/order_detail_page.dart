@@ -200,6 +200,110 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     }
   }
 
+  Future<void> _acceptOrder() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('接取委托'),
+        content: Text(
+          '接取后您将成为本委托的承接创作者。\n'
+          '委托预算：${_order?.budget ?? 0} 虚拟币（已由平台托管）\n\n'
+          '请按照买家需求认真创作，并在完成后交付。确认接单？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('再考虑下'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+            child: const Text('确认接单'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _actionBusy = true);
+    try {
+      final backend = context.read<SettingsProvider>().backendBaseUrl;
+      final auth = context.read<AuthProvider>();
+      if (!auth.isLoggedIn || auth.token == null) {
+        ToastUtil.info(context, '请先登录后再接单');
+        return;
+      }
+      final res = await _apiService.acceptOrder(
+        backend,
+        widget.orderId,
+        token: auth.token!,
+      );
+      auth.updateBalance(res.myCoinBalance, res.myCoinFrozen);
+      setState(() => _order = res.order);
+      if (mounted) {
+        ToastUtil.success(context, '接单成功！请开始创作角色');
+      }
+    } on OrderException catch (e) {
+      if (mounted) ToastUtil.error(context, e.message);
+    } catch (_) {
+      if (mounted) ToastUtil.error(context, '操作失败，请重试');
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Future<void> _deliverOrder() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('交付委托成果'),
+        content: const Text(
+          '交付后订单将进入「待验收」状态，等待买家进行验收。\n'
+          '买家验收通过后，托管资金将自动结算至您的钱包账户。\n\n'
+          '确认现在交付成果？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('继续完善'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+            ),
+            child: const Text('确认交付'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _actionBusy = true);
+    try {
+      final backend = context.read<SettingsProvider>().backendBaseUrl;
+      final auth = context.read<AuthProvider>();
+      final res = await _apiService.deliverOrder(
+        backend,
+        widget.orderId,
+        token: auth.token!,
+      );
+      auth.updateBalance(res.myCoinBalance, res.myCoinFrozen);
+      setState(() => _order = res.order);
+      if (mounted) {
+        ToastUtil.success(context, '成果交付成功！已通知买家验收');
+      }
+    } on OrderException catch (e) {
+      if (mounted) ToastUtil.error(context, e.message);
+    } catch (_) {
+      if (mounted) ToastUtil.error(context, '操作失败，请重试');
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -720,7 +824,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   Widget? _buildBottomBar(ColorScheme scheme) {
     if (_order == null || _loading) return null;
     final o = _order!;
+    final auth = context.watch<AuthProvider>();
+    final currentUserId = auth.user?.id;
+    final isBuyer = currentUserId != null && currentUserId == o.buyer.id;
+    final isCreator = currentUserId != null && currentUserId == o.creator?.id;
 
+    // 1. 待接单阶段
     if (o.isPending) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -731,62 +840,208 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         child: SafeArea(
           child: Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _actionBusy ? null : _cancelOrder,
-                  icon: const Icon(Icons.cancel_outlined, size: 18),
-                  label: _actionBusy
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('取消委托并全额退款'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: TavoColors.coral,
-                    side: const BorderSide(color: TavoColors.coral),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+              if (isBuyer)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _actionBusy ? null : _cancelOrder,
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: _actionBusy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('取消委托并全额退款'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: TavoColors.coral,
+                      side: const BorderSide(color: TavoColors.coral),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _actionBusy ? null : _acceptOrder,
+                    icon: const Icon(Icons.handshake_outlined, size: 18),
+                    label: _actionBusy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text('接取委托 (${o.budget} 虚拟币)'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF6366F1),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
       );
     }
 
+    // 2. 进行中阶段（创作者创作与交付）
+    if (o.isProcessing) {
+      if (isCreator) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: SafeArea(
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      context.push('/character/new');
+                    },
+                    icon: const Icon(Icons.edit_note, size: 18),
+                    label: const Text('去创作角色'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF6366F1),
+                      side: const BorderSide(color: Color(0xFF6366F1)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: _actionBusy ? null : _deliverOrder,
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: _actionBusy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('完成交付'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      } else if (isBuyer) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: const SafeArea(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.brush, size: 16, color: Color(0xFF6366F1)),
+                SizedBox(width: 8),
+                Text(
+                  '创作者正在根据您的需求用心创作中，请耐心等待',
+                  style: TextStyle(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+
+    // 3. 待验收阶段
     if (o.isDelivered) {
+      if (isBuyer) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: SafeArea(
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _actionBusy ? null : _reviseOrder,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: TavoColors.amber,
+                      side: const BorderSide(color: TavoColors.amber),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('要求修改'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    onPressed: _actionBusy ? null : _completeOrder,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('确认验收并通过'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      } else if (isCreator) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: SafeArea(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.hourglass_top, size: 16, color: TavoColors.amber),
+                const SizedBox(width: 8),
+                Text(
+                  '您已完成交付，等待买家验收并结算 ${o.budget} 虚拟币',
+                  style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+
+    // 4. 已完成
+    if (o.isCompleted) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: scheme.surfaceContainer,
           border: Border(top: BorderSide(color: scheme.outlineVariant)),
         ),
-        child: SafeArea(
+        child: const SafeArea(
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _actionBusy ? null : _reviseOrder,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: TavoColors.amber,
-                    side: const BorderSide(color: TavoColors.amber),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text('要求修改'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: FilledButton(
-                  onPressed: _actionBusy ? null : _completeOrder,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF10B981),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text('确认验收并通过'),
-                ),
+              Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF10B981)),
+              SizedBox(width: 8),
+              Text(
+                '委托已顺利完成交付并结清款项',
+                style: TextStyle(fontSize: 13),
               ),
             ],
           ),

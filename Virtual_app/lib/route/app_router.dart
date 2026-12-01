@@ -42,6 +42,7 @@ import '../views/auth/register_page.dart';
 import '../views/order/create_order_page.dart';
 import '../views/order/my_orders_page.dart';
 import '../views/order/order_detail_page.dart';
+import '../views/wallet/wallet_page.dart';
 
 /// 应用路由表。
 ///
@@ -87,7 +88,27 @@ class AppRouter {
       // 发布动态：全页编辑器（底栏「+」/ 发现页入口），独立于 Shell
       GoRoute(
         path: '/compose',
-        builder: (context, state) => const ComposePostPage(),
+        builder: (context, state) {
+          final extra = state.extra;
+          if (extra is Map<String, dynamic>) {
+            return ComposePostPage(
+              initialTitle: extra['title'] as String?,
+              initialContent: extra['content'] as String?,
+              initialCommunity: extra['community'] as String?,
+              characterId: extra['characterId'] as String?,
+              postType: extra['type'] as String?,
+              dialogue: (extra['dialogue'] as List?)?.cast<Map<String, dynamic>>(),
+            );
+          }
+          final q = state.uri.queryParameters;
+          return ComposePostPage(
+            initialTitle: q['title'],
+            initialContent: q['content'],
+            initialCommunity: q['community'],
+            characterId: q['characterId'],
+            postType: q['type'],
+          );
+        },
       ),
 
       // ─────────────────────────────────────────────────────────────
@@ -119,6 +140,12 @@ class AppRouter {
           final id = state.pathParameters['id']!;
           return OrderDetailPage(orderId: id);
         },
+      ),
+
+      // 虚拟币钱包
+      GoRoute(
+        path: '/wallet',
+        builder: (context, state) => const WalletPage(),
       ),
 
       // 端点（API 接入）

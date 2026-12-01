@@ -56,7 +56,7 @@ void main() {
 
   // ── 1. 菜单形态与条目 ──────────────────────────────────────────────
 
-  testWidgets('右上角三点：从右侧下拉弹出（不是底部弹层），五个条目齐全',
+  testWidgets('右上角三点：从右侧下拉弹出（不是底部弹层），条目齐全',
       (tester) async {
     final (prefs, db) = await setup();
     await seedConversation(db);
@@ -78,8 +78,8 @@ void main() {
     // 形态：下拉菜单，而非底部弹层
     expect(
       find.byWidgetPredicate((w) => w is PopupMenuItem),
-      findsNWidgets(5),
-      reason: '应当渲染 5 个 PopupMenuItem（下拉菜单）',
+      findsNWidgets(6),
+      reason: '应当渲染 6 个 PopupMenuItem（下拉菜单）',
     );
     expect(
       find.byType(BottomSheet),
@@ -90,6 +90,7 @@ void main() {
     // 条目：顺序与文案
     for (final label in const [
       '角色信息',
+      '切换情境 / 开场白',
       '对话背景',
       '导出为 Markdown',
       '模型选择',

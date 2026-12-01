@@ -20,6 +20,7 @@ import '../../services/app_image_cache.dart';
 import '../../services/chat_action_policy.dart' show kContinueInstruction;
 import '../common/inset_app_bar.dart';
 import 'chat_background.dart';
+import 'roleplay_message_view.dart';
 
 /// 聊天页面
 ///
@@ -184,6 +185,8 @@ class _ChatPageState extends State<ChatPage> {
     switch (action) {
       case _ChatMenuAction.characterInfo:
         _openCharacterInfo();
+      case _ChatMenuAction.switchScenario:
+        _showScenarioSwitcher(context);
       case _ChatMenuAction.background:
         _openChatBackground();
       case _ChatMenuAction.exportMarkdown:
@@ -543,6 +546,8 @@ class _ChatPageState extends State<ChatPage> {
             itemBuilder: (context) => [
               _menuItem(
                   _ChatMenuAction.characterInfo, Icons.badge_outlined, '角色信息'),
+              _menuItem(_ChatMenuAction.switchScenario,
+                  Icons.auto_stories_outlined, '切换情境 / 开场白'),
               _menuItem(_ChatMenuAction.background, Icons.wallpaper_outlined,
                   '对话背景'),
               _menuItem(_ChatMenuAction.exportMarkdown,
@@ -698,32 +703,66 @@ class _ChatPageState extends State<ChatPage> {
                     style: TextStyle(fontSize: 12, color: scheme.error),
                   ),
                 ),
-              Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: busy
-                        ? null
-                        : () => provider.generatePlotOptions(
-                              refresh: options.isNotEmpty,
-                            ),
-                    icon: const Icon(Icons.auto_awesome, size: 17),
-                    label: Text(options.isEmpty ? '生成选项' : '换一批',
-                        style: const TextStyle(fontSize: 12.5)),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => provider.generatePlotOptions(
+                                refresh: options.isNotEmpty,
+                              ),
+                      icon: const Icon(Icons.auto_awesome, size: 17),
+                      label: Text(options.isEmpty ? '生成选项' : '换一批',
+                          style: const TextStyle(fontSize: 12.5)),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 2),
-                  TextButton.icon(
-                    onPressed: busy ? null : _continueGeneration,
-                    icon: const Icon(Icons.play_arrow, size: 19),
-                    label: const Text('继续',
-                        style: TextStyle(fontSize: 12.5)),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                    const SizedBox(width: 2),
+                    TextButton.icon(
+                      onPressed: busy ? null : _continueGeneration,
+                      icon: const Icon(Icons.play_arrow, size: 19),
+                      label: const Text('继续',
+                          style: TextStyle(fontSize: 12.5)),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 2),
+                    TextButton.icon(
+                      onPressed: busy ? null : () => _retryReply(provider),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('重试',
+                          style: TextStyle(fontSize: 12.5)),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    TextButton.icon(
+                      onPressed: busy ? null : () => _undoRound(provider),
+                      icon: const Icon(Icons.undo_rounded, size: 18),
+                      label: const Text('撤销',
+                          style: TextStyle(fontSize: 12.5)),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    TextButton.icon(
+                      onPressed:
+                          busy ? null : () => _showScenarioSwitcher(context),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                      label: const Text('切换情境',
+                          style: TextStyle(fontSize: 12.5)),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -755,6 +794,243 @@ class _ChatPageState extends State<ChatPage> {
       return;
     }
     _scrollToBottom();
+  }
+
+  /// 重新生成最新一条 AI 回复
+  Future<void> _retryReply(ChatProvider provider) async {
+    final ok = await provider.retryLastReply();
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('当前正在生成中，请稍候')),
+      );
+    }
+  }
+
+  /// 撤销上一轮对话并将用户输入恢复到输入框
+  Future<void> _undoRound(ChatProvider provider) async {
+    final recalled = await provider.undoLastRound();
+    if (recalled != null && mounted) {
+      _textController.text = recalled;
+      _textController.selection = TextSelection.fromPosition(
+        TextPosition(offset: recalled.length),
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('已撤销上一轮对话，内容已恢复至输入框'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  /// 弹出情境 / 开场白切换面板
+  void _showScenarioSwitcher(BuildContext context) {
+    final chat = context.read<ChatProvider>();
+    final conv = chat.currentConversation;
+    if (conv == null) return;
+    final charProvider = context.read<CharacterProvider>();
+    final character = charProvider.getCharacter(conv.characterId);
+    if (character == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('未找到当前角色信息')),
+      );
+      return;
+    }
+
+    final greetings = <String>[
+      if (character.firstMessage != null &&
+          character.firstMessage!.trim().isNotEmpty)
+        character.firstMessage!.trim(),
+      ...character.alternateGreetings
+          .map((g) => g.trim())
+          .where((g) => g.isNotEmpty),
+    ];
+
+    if (greetings.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('当前角色暂无可切换的情境或开场白')),
+      );
+      return;
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetCtx).size.height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_stories_rounded,
+                        color: scheme.primary, size: 22),
+                    const SizedBox(width: 8),
+                    Text(
+                      '切换情境 / 开场白 (${greetings.length})',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  '选择不同剧情情境可体验不同的人物状态与开场走向',
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                ),
+              ),
+              const Divider(height: 16),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  itemCount: greetings.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (ctx, idx) {
+                    final greeting = greetings[idx];
+                    final title = _extractScenarioTitle(greeting, idx);
+                    final preview = greeting.length > 90
+                        ? '${greeting.substring(0, 90)}…'
+                        : greeting;
+
+                    return Material(
+                      color: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          Navigator.pop(sheetCtx);
+                          _confirmSwitchScenario(greeting, title);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: idx == 0
+                                          ? scheme.primary.withValues(alpha: 0.15)
+                                          : scheme.secondary.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      idx == 0 ? '默认开场' : '情境 $idx',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: idx == 0
+                                            ? scheme.primary
+                                            : scheme.secondary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      title,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Icon(Icons.chevron_right,
+                                      size: 18, color: scheme.onSurfaceVariant),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                preview,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: scheme.onSurfaceVariant,
+                                  height: 1.4,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 二次确认切换情境
+  void _confirmSwitchScenario(String greeting, String title) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('切换情境'),
+        content: Text('切换至「$title」将重置当前对话并以该情境重新开场。确定切换吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final chat = context.read<ChatProvider>();
+              await chat.switchScenario(greeting);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('已切换至情境：$title'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
+            },
+            child: const Text('切换'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 提取情境标题
+  String _extractScenarioTitle(String greeting, int index) {
+    final bracketMatch = RegExp(r'[【\[]([^】\]]+)[】\]]').firstMatch(greeting);
+    if (bracketMatch != null && bracketMatch.group(1)!.trim().isNotEmpty) {
+      return bracketMatch.group(1)!.trim();
+    }
+    final firstLine = greeting.trim().split('\n').first.trim();
+    if (firstLine.isNotEmpty && firstLine.length <= 18) {
+      return firstLine;
+    }
+    return index == 0 ? '默认开场白' : '分支情境 $index';
   }
 
   Widget _buildInputBar({required bool transparent}) {
@@ -1029,67 +1305,18 @@ class _MessageBubbleState extends State<_MessageBubble> {
       return imageWidgets;
     }
 
-    // 使用 Markdown 渲染（有图片时上下包裹）
-    final markdown = MarkdownBody(
-      data: msg.content,
-      selectable: true,
-      shrinkWrap: true,
-      styleSheet: MarkdownStyleSheet(
-        p: TextStyle(color: textColor, fontSize: 15, height: 1.5),
-        h1: TextStyle(
-          color: textColor,
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
-        ),
-        h2: TextStyle(
-          color: textColor,
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-        ),
-        h3: TextStyle(
-          color: textColor,
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-        ),
-        code: TextStyle(
-          color: textColor,
-          fontFamily: 'monospace',
-          fontSize: 13,
-          backgroundColor: isBubbleStyle && isUser
-              ? Colors.white.withValues(alpha: 0.15)
-              : Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
-        ),
-        codeblockDecoration: BoxDecoration(
-          color: isBubbleStyle && isUser
-              ? Colors.white.withValues(alpha: 0.1)
-              : Theme.of(context).colorScheme.surface.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        listBullet: TextStyle(color: textColor),
-        blockquote: TextStyle(color: textColor),
-        blockquoteDecoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(
-              color: textColor.withValues(alpha: 0.4),
-              width: 3,
-            ),
-          ),
-        ),
-        a: TextStyle(
-          color: isBubbleStyle && isUser
-              ? Colors.white
-              : Theme.of(context).colorScheme.primary,
-          decoration: TextDecoration.underline,
-        ),
-        strong: TextStyle(
-          color: textColor,
-          fontWeight: FontWeight.bold,
-        ),
-        em: TextStyle(
-          color: textColor,
-          fontStyle: FontStyle.italic,
-        ),
-      ),
+    final charProvider = context.watch<CharacterProvider>();
+    final chatProvider = context.watch<ChatProvider>();
+    final conv = chatProvider.currentConversation;
+    final character =
+        conv != null ? charProvider.getCharacter(conv.characterId) : null;
+
+    final roleplayBody = RoleplayMessageView(
+      content: msg.content,
+      isUser: isUser,
+      characterName: character?.name,
+      textColor: textColor,
+      isBubbleStyle: isBubbleStyle,
     );
 
     if (imageWidgets != null) {
@@ -1099,11 +1326,11 @@ class _MessageBubbleState extends State<_MessageBubble> {
         children: [
           imageWidgets,
           const SizedBox(height: 6),
-          markdown,
+          roleplayBody,
         ],
       );
     }
-    return markdown;
+    return roleplayBody;
   }
 
   /// 构建推理过程折叠面板
@@ -1290,6 +1517,40 @@ class _MessageBubbleState extends State<_MessageBubble> {
                 },
               ),
             ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('编辑消息'),
+              onTap: () {
+                Navigator.pop(context);
+                _showEditMessageDialog(context, chatProvider, msg);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.dynamic_feed_rounded,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: const Text('分享对话到社区动态'),
+              onTap: () {
+                Navigator.pop(context);
+                final conv = chatProvider.currentConversation;
+                final character = conv != null
+                    ? context.read<CharacterProvider>().getCharacter(conv.characterId)
+                    : null;
+                final charName = character?.name ?? '虚拟角色';
+                final title = '与$charName的精彩对白';
+                final content = '分享一段与【$charName】的心动互动高光：\n\n'
+                    '${msg.content}\n\n'
+                    '#对话高光 #$charName';
+                context.push('/compose', extra: {
+                  'title': title,
+                  'content': content,
+                  'community': '讨论',
+                  'characterId': character?.id,
+                  'type': 'dialogue',
+                });
+              },
+            ),
+            ListTile(
               leading: Icon(Icons.delete,
                   color: Theme.of(context).colorScheme.error),
               title: Text('删除消息',
@@ -1331,11 +1592,55 @@ class _MessageBubbleState extends State<_MessageBubble> {
       ),
     );
   }
+
+  /// 弹出编辑消息对话框
+  void _showEditMessageDialog(
+    BuildContext context,
+    ChatProvider chatProvider,
+    ChatMessage msg,
+  ) {
+    final editController = TextEditingController(text: msg.content);
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(msg.role == MessageRole.user ? '编辑用户消息' : '编辑角色回复'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: TextField(
+            controller: editController,
+            maxLines: 8,
+            minLines: 3,
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              hintText: '修改消息内容...',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final newText = editController.text.trim();
+              if (newText.isNotEmpty && newText != msg.content) {
+                await chatProvider.editMessage(msg.id, newText);
+              }
+              if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 聊天页右上角「更多」菜单的条目
 enum _ChatMenuAction {
   characterInfo,
+  switchScenario,
   background,
   exportMarkdown,
   modelInfo,
