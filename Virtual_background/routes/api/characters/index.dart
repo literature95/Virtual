@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:virtual_background/character_card_mapper.dart';
 import 'package:virtual_background/config.dart';
 import 'package:virtual_background/database/db.dart';
 import 'package:virtual_background/database/seed.dart';
+import 'package:virtual_background/image_thumbnail.dart';
 
 /// GET  /api/characters — 角色卡列表（按身份去重，只回最新版）
 /// POST /api/characters — 发布角色卡（multipart：card + avatar，一次打完整包）
@@ -369,6 +371,9 @@ Future<Response> _onPost(RequestContext context) async {
       final dir = Directory('public/uploads');
       if (!dir.existsSync()) dir.createSync(recursive: true);
       File('public/uploads/$filename').writeAsBytesSync(bytes, flush: true);
+      unawaited(
+        ImageThumbnail.generateWebPThumbnails('public/uploads/$filename'),
+      );
     } catch (e) {
       return Response(
         statusCode: 500,

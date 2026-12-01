@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
 import { useI18n } from '../i18n';
-import { normalizeCharacter } from '../lib/character';
+import { normalizeCharacter, getAvatarThumbUrl } from '../lib/character';
 
 const summaryOf = (p) => {
   const text = (p.content || '').replace(/\s+/g, ' ').trim();
@@ -256,11 +256,16 @@ export default function CreatorProfile({ id, embedded = false }) {
                         {c.avatarUrl && (
                           <img
                             className="char-cover"
-                            src={c.avatarUrl}
+                            src={c.avatarThumbUrl || c.avatar_thumb_url || getAvatarThumbUrl(c.avatarUrl)}
                             alt={c.name}
                             loading="lazy"
+                            decoding="async"
                             onError={(e) => {
-                              e.currentTarget.style.display = 'none';
+                              if (e.currentTarget.src !== c.avatarUrl) {
+                                e.currentTarget.src = c.avatarUrl;
+                              } else {
+                                e.currentTarget.style.display = 'none';
+                              }
                             }}
                           />
                         )}

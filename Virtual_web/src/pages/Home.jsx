@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useI18n } from '../i18n';
-import { normalizeCharacter } from '../lib/character';
+import { normalizeCharacter, getAvatarThumbUrl } from '../lib/character';
 
 export default function Home() {
   const { t } = useI18n();
@@ -156,10 +156,17 @@ export default function Home() {
                 {c.avatarUrl && (
                   <img
                     className="char-photo"
-                    src={c.avatarUrl}
+                    src={c.avatarThumbUrl || c.avatar_thumb_url || getAvatarThumbUrl(c.avatarUrl)}
                     alt={c.name}
                     loading="lazy"
-                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    decoding="async"
+                    onError={(e) => {
+                      if (e.currentTarget.src !== c.avatarUrl) {
+                        e.currentTarget.src = c.avatarUrl;
+                      } else {
+                        e.currentTarget.style.display = 'none';
+                      }
+                    }}
                   />
                 )}
                 <span className="char-fallback" aria-hidden="true">{c.name.charAt(0)}</span>

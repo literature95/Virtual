@@ -57,6 +57,13 @@ class CharacterCardMapper {
     final source = c['source']?.toString() ?? '';
     final avatar =
         avatarUrl ?? c['avatar_url']?.toString() ?? c['avatarUrl']?.toString();
+    final avatarThumb = avatar != null && avatar.isNotEmpty
+        ? (avatar.endsWith('.webp')
+            ? (avatar.endsWith('.thumb.webp')
+                ? avatar
+                : avatar.replaceAll(RegExp(r'\.webp$'), '.thumb.webp'))
+            : avatar.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '.thumb.webp'))
+        : avatar;
     final tags = decodeJson<List<String>>(c['tags'], const <String>[]);
     final alternateGreetings = decodeJson<List<String>>(
       c['alternate_greetings'] ?? c['alternateGreetings'],
@@ -114,6 +121,7 @@ class CharacterCardMapper {
       'alternate_greetings': alternateGreetings,
       'group_only_greetings': groupOnlyGreetings,
       'avatar_url': avatar,
+      'avatar_thumb_url': avatarThumb,
       'source': source,
       'example_messages': exampleMessages,
       'extensions': extensions,
@@ -129,6 +137,7 @@ class CharacterCardMapper {
 
       // 兼容历史 camelCase 镜像字段
       'avatarUrl': avatar,
+      'avatarThumbUrl': avatarThumb,
       'greeting': firstMes,
       'firstMessage': firstMes,
       'persona': personality,
@@ -156,6 +165,13 @@ class CharacterCardMapper {
   }) {
     final avatar =
         avatarUrl ?? c['avatar_url']?.toString() ?? c['avatarUrl']?.toString();
+    final avatarThumb = avatar != null && avatar.isNotEmpty
+        ? (avatar.endsWith('.webp')
+            ? (avatar.endsWith('.thumb.webp')
+                ? avatar
+                : avatar.replaceAll(RegExp(r'\.webp$'), '.thumb.webp'))
+            : avatar.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '.thumb.webp'))
+        : avatar;
     final greeting = c['first_mes']?.toString() ??
         c['first_message']?.toString() ??
         c['firstMessage']?.toString() ??
@@ -179,6 +195,7 @@ class CharacterCardMapper {
       'name': c['name']?.toString() ?? '',
       'description': c['description']?.toString() ?? '',
       'avatar_url': avatar,
+      'avatar_thumb_url': avatarThumb,
       'tags': tags,
       'first_mes': greeting,
       'personality': personality,
@@ -190,6 +207,7 @@ class CharacterCardMapper {
 
       // 兼容历史 camelCase 镜像字段
       'avatarUrl': avatar,
+      'avatarThumbUrl': avatarThumb,
       'greeting': greeting,
       'firstMessage': greeting,
       'persona': personality,

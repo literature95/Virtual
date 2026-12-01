@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
 import CharacterEditorModal from '../components/CharacterEditorModal';
-import { normalizeCharacter } from '../lib/character';
+import { normalizeCharacter, getAvatarThumbUrl } from '../lib/character';
 import { useI18n } from '../i18n';
 
 // 每页 30 张（一行 6 个 × 5 行）；列数由 CSS 控制，随屏宽自适应。
@@ -582,6 +582,7 @@ export default function Characters() {
               {pageItems.map((c, i) => {
                 const summary = coverSummaryOf(c.description) || c.description || c.personality;
                 const avatar = c.avatar_url || c.avatarUrl;
+                const avatarThumb = c.avatar_thumb_url || c.avatarThumbUrl || getAvatarThumbUrl(avatar);
                 return (
                   <button
                     key={c.id}
@@ -595,10 +596,17 @@ export default function Characters() {
                     {avatar && (
                       <img
                         className="char-cover"
-                        src={avatar}
+                        src={avatarThumb}
                         alt={c.name}
                         loading="lazy"
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                        decoding="async"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== avatar) {
+                            e.currentTarget.src = avatar;
+                          } else {
+                            e.currentTarget.style.display = 'none';
+                          }
+                        }}
                       />
                     )}
                     <span className="tile-shade" />

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,7 @@ import 'package:virtual_background/avatar_url.dart';
 import 'package:virtual_background/character_card_mapper.dart';
 import 'package:virtual_background/database/db.dart';
 import 'package:virtual_background/database/seed.dart';
+import 'package:virtual_background/image_thumbnail.dart';
 import 'package:virtual_background/path_param.dart';
 
 /// 立绘大小上限（防滥用）
@@ -351,6 +353,9 @@ Future<Response> _onUpdate(RequestContext context, String characterId) async {
         final dir = Directory('public/uploads');
         if (!dir.existsSync()) dir.createSync(recursive: true);
         File('public/uploads/$filename').writeAsBytesSync(bytes, flush: true);
+        unawaited(
+          ImageThumbnail.generateWebPThumbnails('public/uploads/$filename'),
+        );
         newAvatarUrl = '/uploads/$filename';
       } catch (e) {
         return Response.json(statusCode: 500, body: {'error': '保存头像失败: $e'});

@@ -94,6 +94,18 @@ export function formatExampleMessages(list) {
 }
 
 /**
+ * 计算立绘缩略图 URL（WebP 格式）
+ * @param {string} url
+ * @returns {string}
+ */
+export function getAvatarThumbUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  if (url.endsWith('.thumb.webp')) return url;
+  if (url.endsWith('.webp')) return url.replace(/\.webp$/, '.thumb.webp');
+  return url.replace(/\.[a-zA-Z0-9]+$/, '.thumb.webp');
+}
+
+/**
  * 将后端返回或外部导入的角色卡数据标准化为完整 28 字段结构
  * 权威标准为 snake_case，并提供 camelCase 镜像别名保证向前兼容。
  *
@@ -200,6 +212,9 @@ export function normalizeCharacter(raw) {
   const avatarUrl = String(
     data.avatar_url ?? raw.avatar_url ?? data.avatarUrl ?? raw.avatarUrl ?? ''
   );
+  const avatarThumbUrl = String(
+    data.avatar_thumb_url ?? raw.avatar_thumb_url ?? data.avatarThumbUrl ?? raw.avatarThumbUrl ?? ''
+  ) || getAvatarThumbUrl(avatarUrl);
 
   const authorUserId = raw.author_user_id ?? raw.authorUserId ?? null;
   const authorNickname = String(raw.author_nickname ?? raw.authorNickname ?? '');
@@ -253,6 +268,7 @@ export function normalizeCharacter(raw) {
     character_book: characterBook,
     extensions,
     avatar_url: avatarUrl,
+    avatar_thumb_url: avatarThumbUrl,
     author_user_id: authorUserId,
     author_nickname: authorNickname,
     author_avatar: authorAvatar,
@@ -267,6 +283,7 @@ export function normalizeCharacter(raw) {
 
     // 驼峰式镜像别名（向后兼容既有代码）
     avatarUrl,
+    avatarThumbUrl,
     characterVersion,
     alternateGreetings,
     creatorNotes,
@@ -308,6 +325,7 @@ export function createEmptyCharacter() {
     character_book: null,
     extensions: {},
     avatar_url: '',
+    avatar_thumb_url: '',
     author_user_id: null,
     author_nickname: '',
     author_avatar: '',
@@ -321,6 +339,7 @@ export function createEmptyCharacter() {
     example_messages: [],
 
     avatarUrl: '',
+    avatarThumbUrl: '',
     characterVersion: '1.0',
     alternateGreetings: [],
     creatorNotes: '',
