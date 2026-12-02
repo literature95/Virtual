@@ -189,6 +189,7 @@ export default function Studio() {
 
   const [chip, setChip] = useState('character'); // character | post | order
   const [draftsOnly, setDraftsOnly] = useState(false);
+  const [charSubTab, setCharSubTab] = useState('all'); // all | published | draft
   const [cards, setCards] = useState(null);
   const [posts, setPosts] = useState(null);
   const [orders, setOrders] = useState(null);
@@ -296,11 +297,19 @@ export default function Studio() {
   const publishedCards = (cards ?? []).filter((c) => c.published);
   const draftCards = (cards ?? []).filter((c) => !c.published);
 
-  // 草稿箱只看角色卡草稿（动态 / 委托没有草稿态）；平时 chip=character 只出已发布
+  // 角色卡草稿与已发布拆分
   const showCharacters = draftsOnly || chip === 'character';
   const showPosts = !draftsOnly && chip === 'post';
   const showOrders = !draftsOnly && chip === 'order';
-  const listCards = draftsOnly ? draftCards : publishedCards;
+
+  // 默认查看「全部角色卡」（包含草稿，附草稿标识与一键发布快捷入口）
+  const listCards = draftsOnly
+    ? draftCards
+    : charSubTab === 'published'
+      ? publishedCards
+      : charSubTab === 'draft'
+        ? draftCards
+        : (cards ?? []);
 
   return (
     <div className="studio-page">
@@ -356,13 +365,24 @@ export default function Studio() {
 
       <div className="studio-works-head">
         <h2 className="studio-h2">{t('studio.myWorks')}</h2>
-        <button
-          type="button"
-          className={`studio-draft-toggle${draftsOnly ? ' active' : ''}`}
-          onClick={() => setDraftsOnly((v) => !v)}
-        >
-          {t('studio.drafts')} {draftCards.length > 0 ? draftCards.length : ''}
-        </button>
+        {draftCards.length > 0 && (
+          <button
+            type="button"
+            className={`studio-draft-toggle${draftsOnly || charSubTab === 'draft' ? ' active' : ''}`}
+            onClick={() => {
+              if (draftsOnly || charSubTab === 'draft') {
+                setDraftsOnly(false);
+                setCharSubTab('all');
+              } else {
+                setChip('character');
+                setDraftsOnly(false);
+                setCharSubTab('draft');
+              }
+            }}
+          >
+            {t('studio.drafts')} ({draftCards.length})
+          </button>
+        )}
       </div>
 
       {!draftsOnly && (
@@ -374,9 +394,15 @@ export default function Studio() {
               role="tab"
               aria-selected={chip === tChip.key}
               className={`studio-chip${chip === tChip.key ? ' active' : ''}`}
-              onClick={() => setChip(tChip.key)}
+              onClick={() => {
+                setChip(tChip.key);
+                setDraftsOnly(false);
+              }}
             >
               {tChip.label}
+              {tChip.key === 'character' && cards ? ` (${cards.length})` : ''}
+              {tChip.key === 'post' && posts ? ` (${posts.length})` : ''}
+              {tChip.key === 'order' && orders ? ` (${orders.length})` : ''}
             </button>
           ))}
         </div>
@@ -387,19 +413,74 @@ export default function Studio() {
         </p>
       )}
 
+      {/* 角色卡二级状态子筛选（全部 / 已发布 / 草稿箱） */}
+      {showCharacters && !draftsOnly && (
+        <div className="studio-sub-tabs" role="tablist" aria-label="角色卡筛选">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={charSubTab === 'all'}
+            className={`studio-sub-tab${charSubTab === 'all' ? ' active' : ''}`}
+            onClick={() => setCharSubTab('all')}
+          >
+            全部 {cards ? `(${cards.length})` : ''}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={charSubTab === 'published'}
+            className={`studio-sub-tab${charSubTab === 'published' ? ' active' : ''}`}
+            onClick={() => setCharSubTab('published')}
+          >
+            已发布 {cards ? `(${publishedCards.length})` : ''}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={charSubTab === 'draft'}
+            className={`studio-sub-tab draft-tab${charSubTab === 'draft' ? ' active' : ''}`}
+            onClick={() => setCharSubTab('draft')}
+          >
+            草稿箱 {cards && draftCards.length > 0 ? `(${draftCards.length})` : ''}
+          </button>
+        </div>
+      )}
+
       {error && <div className="error-tip mono">LOAD FAILED · {error}</div>}
 
       {/* 角色卡 */}
       {showCharacters && (
         <>
           <h3 className="mono studio-sec">
-            {t('studio.charactersSection', { count: draftsOnly ? draftCards.length : publishedCards.length })}
+            {t('studio.charactersSection', {
+              count: draftsOnly
+                ? draftCards.length
+                : charSubTab === 'published'
+                  ? publishedCards.length
+                  : charSubTab === 'draft'
+                    ? draftCards.length
+                    : (cards?.length ?? 0),
+            })}
           </h3>
-          {(cards === null && !draftsOnly) || (draftsOnly && cards === null) ? (
+          {cards === null ? (
             <div className="loading mono">{t('common.loading')}</div>
           ) : listCards.length === 0 ? (
-            draftsOnly ? (
+            charSubTab === 'draft' || draftsOnly ? (
               <WorksEmpty text={t('studio.draftsEmpty')} hint={t('studio.draftsEmptyHint')} />
+            ) : charSubTab === 'published' && draftCards.length > 0 ? (
+              <WorksEmpty
+                text="暂无已发布角色卡"
+                hint={`您有 ${draftCards.length} 张未发布的草稿卡片`}
+                action={
+                  <button
+                    type="button"
+                    className="auth-btn"
+                    onClick={() => setCharSubTab('draft')}
+                  >
+                    查看草稿箱
+                  </button>
+                }
+              />
             ) : (
               <WorksEmpty
                 text={t('studio.emptyWorks')}

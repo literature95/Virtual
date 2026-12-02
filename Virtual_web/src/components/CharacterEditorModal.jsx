@@ -194,6 +194,15 @@ export default function CharacterEditorModal({
       handleFileImport(initialFile);
     } else if (character && character.id) {
       applyCardData(character);
+      // 权威全量字段拉取（补全 scenario、character_book、extensions 等）
+      api
+        .character(character.id)
+        .then((fullCard) => {
+          if (fullCard && typeof fullCard === 'object') {
+            applyCardData(fullCard);
+          }
+        })
+        .catch(() => {});
     } else if (character && Object.keys(character).length > 0) {
       applyCardData(character);
     } else {
@@ -427,6 +436,9 @@ export default function CharacterEditorModal({
                 <>
                   正在编辑：<strong className="mono">{name || character?.name}</strong>
                   <span className="editor-ver-pill">当前 v{characterVersion}</span>
+                  {character?.published === false && (
+                    <span className="tile-chip draft" style={{ marginLeft: 6, verticalAlign: 'middle', fontSize: '11px', padding: '1px 7px' }}>草稿</span>
+                  )}
                   {!isAuthor && (
                     <span className="editor-no-perm-tag">⚠️ 仅原作者可编辑</span>
                   )}

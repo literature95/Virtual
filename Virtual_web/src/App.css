@@ -5,6 +5,7 @@
    ============================================================ */
 
 :root {
+  color-scheme: dark;
   /* 品牌签名色 */
   --violet: #7e4df1;
   --coral: #e3756e;
@@ -50,6 +51,26 @@ body {
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+
+/* 全局深色精致滚动条（去除浏览器默认白底亮灰滑块） */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(126, 77, 241, 0.55);
 }
 
 a { color: inherit; text-decoration: none; }
@@ -4379,4 +4400,126 @@ button { font-family: inherit; }
     flex-direction: column;
     gap: 12px;
   }
+}
+
+/* ============ 角色卡弹窗深色输入框与滚动条 ============ */
+.char-editor-body {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(126, 77, 241, 0.45) rgba(0, 0, 0, 0.25);
+}
+.char-editor-body::-webkit-scrollbar {
+  width: 6px;
+}
+.char-editor-body::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 999px;
+}
+.char-editor-body::-webkit-scrollbar-thumb {
+  background: rgba(126, 77, 241, 0.45);
+  border-radius: 999px;
+}
+.char-editor-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(126, 77, 241, 0.75);
+}
+
+/* 统一深色表单输入框样式（用于角色卡编辑弹窗与各认证/表单组件） */
+.auth-input {
+  width: 100%;
+  height: 38px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+  color-scheme: dark;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.auth-input:hover {
+  border-color: rgba(126, 77, 241, 0.35);
+  background: rgba(255, 255, 255, 0.07);
+}
+.auth-input:focus {
+  border-color: var(--violet);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 2px rgba(126, 77, 241, 0.25);
+}
+.auth-input::placeholder {
+  color: var(--text-faint);
+}
+.auth-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: rgba(255, 255, 255, 0.02);
+}
+.auth-input.mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.auth-input.ver-input {
+  width: 80px;
+  height: 30px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  text-align: center;
+  border-radius: 8px;
+}
+.auth-input:-webkit-autofill,
+.auth-input:-webkit-autofill:hover,
+.auth-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px #1a1824 inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* 创作者中心角色卡分类与卡片 hover 增强 */
+.studio-sub-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 16px;
+  flex-wrap: wrap;
+}
+.studio-sub-tab {
+  height: 28px;
+  padding: 0 13px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-dim);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.studio-sub-tab:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+}
+.studio-sub-tab.active {
+  color: #fff;
+  background: rgba(126, 77, 241, 0.25);
+  border-color: #7e4df1;
+  font-weight: 600;
+}
+.studio-sub-tab.draft-tab.active {
+  background: rgba(229, 128, 41, 0.2);
+  border-color: #e58029;
+  color: #fbbf24;
+}
+.studio-char-tile {
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.studio-char-tile:hover {
+  border-color: rgba(126, 77, 241, 0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(126, 77, 241, 0.18);
 }
