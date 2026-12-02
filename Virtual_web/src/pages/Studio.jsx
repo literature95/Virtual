@@ -595,17 +595,6 @@ export default function Studio() {
                     </p>
                   </span>
                   <div className="studio-tile-actions">
-                    <button
-                      type="button"
-                      className="studio-tile-edit-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingCharacter(c);
-                      }}
-                      title={t('common.edit') || '编辑'}
-                    >
-                      ✏️ {t('common.edit') || '编辑'}
-                    </button>
                     {c.published ? (
                       <button
                         type="button"
@@ -617,7 +606,22 @@ export default function Studio() {
                         }}
                         title="从社区下架并移入草稿箱"
                       >
-                        {pubBusy === c.id ? (t('studio.unpublishing') || '下架中…') : (t('studio.unpublishBtn') || '下架')}
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M21 8v13H3V8" />
+                          <path d="M1 3h22v5H1z" />
+                          <path d="M10 12h4" />
+                        </svg>
+                        <span>{pubBusy === c.id ? (t('studio.unpublishing') || '下架中…') : (t('studio.unpublishBtn') || '下架')}</span>
                       </button>
                     ) : (
                       <>
