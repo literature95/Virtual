@@ -4774,3 +4774,592 @@ button { font-family: inherit; }
   filter: brightness(1.12);
 }
 
+/* ========================================================
+   角色卡编辑器：世界书 (World Book / Lorebook) 独立 Tab 样式
+   ======================================================== */
+
+.editor-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  padding: 0 6px;
+  height: 18px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 9px;
+  background: rgba(126, 77, 241, 0.35);
+  color: #ddd6fe;
+  border: 1px solid rgba(126, 77, 241, 0.4);
+}
+
+.char-editor-tab-btn.active .editor-tab-badge {
+  background: rgba(126, 77, 241, 0.6);
+  color: #fff;
+  border-color: rgba(168, 85, 247, 0.8);
+}
+
+/* 高级设置页中的世界书跳转卡片 */
+.editor-book-card.clickable {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.editor-book-card.clickable:hover {
+  background: rgba(126, 77, 241, 0.12);
+  border-color: rgba(126, 77, 241, 0.55);
+  transform: translateY(-1px);
+}
+
+.editor-book-link-action {
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #a78bfa;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 空状态卡片 */
+.editor-book-empty-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  border-radius: 12px;
+  border: 2px dashed rgba(126, 77, 241, 0.3);
+  background: rgba(126, 77, 241, 0.04);
+  margin: 12px 0;
+}
+
+.editor-book-empty-icon {
+  font-size: 42px;
+  margin-bottom: 12px;
+  filter: drop-shadow(0 0 16px rgba(126, 77, 241, 0.4));
+}
+
+.editor-book-empty-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 8px 0;
+}
+
+.editor-book-empty-desc {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.6;
+  max-width: 540px;
+  margin: 0 0 20px 0;
+}
+
+.editor-book-empty-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.editor-book-create-btn {
+  padding: 8px 18px;
+  font-size: 13px;
+}
+
+.editor-book-import-btn {
+  padding: 8px 18px;
+  font-size: 13px;
+}
+
+/* 世界书主容器 */
+.editor-book-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 世界书元信息卡 */
+.editor-book-meta-card {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(126, 77, 241, 0.25);
+  background: rgba(126, 77, 241, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editor-book-meta-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.editor-book-meta-name-box {
+  flex: 1;
+  min-width: 240px;
+}
+
+.editor-book-meta-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.editor-book-meta-desc-box {
+  width: 100%;
+}
+
+.editor-book-engine-toggle-wrap {
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+}
+
+.editor-engine-toggle-btn {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  cursor: pointer;
+  padding: 4px 0;
+  transition: color 0.15s ease;
+}
+
+.editor-engine-toggle-btn:hover {
+  color: #a78bfa;
+}
+
+.editor-book-engine-params {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr;
+  gap: 14px;
+  padding: 12px;
+  margin-top: 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.engine-param-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.engine-param-tip {
+  font-size: 11px;
+  color: var(--text-faint);
+  line-height: 1.3;
+}
+
+/* 工具栏 */
+.editor-book-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.editor-book-search-box {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+  max-width: 400px;
+}
+
+.editor-book-search-box .search-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.editor-book-search-box .char-book-search-input {
+  width: 100%;
+  padding-left: 30px;
+  padding-right: 28px;
+  height: 32px;
+  font-size: 12.5px;
+}
+
+.editor-book-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.editor-book-count-badge {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-right: 4px;
+}
+
+.btn-primary-sm {
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn-ghost-sm {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: var(--text);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-ghost-sm:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.btn-ghost-sm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-danger-ghost-sm {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-danger-ghost-sm:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+/* 条目列表与手风琴卡片 */
+.editor-book-entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor-entry-item {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.editor-entry-item:hover {
+  border-color: rgba(126, 77, 241, 0.35);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.editor-entry-item.constant {
+  border-left: 3px solid #f59e0b;
+}
+
+.editor-entry-item.disabled {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+.editor-entry-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  cursor: pointer;
+  user-select: none;
+  background: rgba(0, 0, 0, 0.15);
+  gap: 12px;
+}
+
+.editor-entry-header:hover {
+  background: rgba(126, 77, 241, 0.08);
+}
+
+.editor-entry-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.editor-entry-arrow {
+  font-size: 11px;
+  color: var(--text-dim);
+  width: 14px;
+  text-align: center;
+}
+
+.editor-entry-index {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.editor-entry-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.editor-constant-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  white-space: nowrap;
+}
+
+.editor-disabled-pill {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  white-space: nowrap;
+}
+
+.editor-entry-keys-summary {
+  font-size: 11.5px;
+  color: #a78bfa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.editor-entry-no-keys-warn {
+  font-size: 11px;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.editor-entry-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.entry-tool-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  line-height: 1;
+}
+
+.entry-tool-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.entry-tool-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.entry-tool-btn.toggle {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+.entry-tool-btn.toggle.active {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.entry-tool-btn.del:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+/* 条目展开表单 */
+.editor-entry-body {
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.22);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editor-entry-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.editor-entry-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 140px;
+}
+
+.editor-entry-content-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.editor-char-counter {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* 关键词编辑组件 */
+.editor-entry-keywords-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.editor-entry-keywords-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-height: 24px;
+}
+
+.char-book-key-pill.editable {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 8px;
+}
+
+.char-book-key-pill .key-pill-del {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  transition: all 0.15s ease;
+}
+
+.char-book-key-pill .key-pill-del:hover {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+
+.editor-keys-empty-tip {
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+.editor-entry-keyword-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.editor-entry-keyword-input-row input {
+  flex: 1;
+  height: 30px;
+  font-size: 12px;
+}
+
+.editor-book-empty-results {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--text-dim);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-book-empty-results .empty-icon {
+  font-size: 28px;
+  opacity: 0.6;
+}
+
+.editor-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.editor-checkbox-label input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #7e4df1;
+  cursor: pointer;
+}
+
+select.auth-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.6)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+  cursor: pointer;
+}
+
+select.auth-select option {
+  background: #18181b;
+  color: #fff;
+}
+

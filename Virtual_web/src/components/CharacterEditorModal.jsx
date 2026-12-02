@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useId } from 'react';
+import React, { useState, useEffect, useId, useMemo, useRef } from 'react';
 import { useI18n } from '../i18n';
 import { useConfirm } from './ConfirmDialog';
 import { api } from '../api/client';
@@ -8,6 +8,83 @@ import {
   parseExampleMessages,
 } from '../lib/character';
 import { extractCharaFromPng, stripDataAvatar } from '../lib/charaCard';
+
+/**
+ * 触发关键词可视化编辑器组件
+ */
+function EntryKeywordsEditor({ keys = [], onChange }) {
+  const [inputVal, setInputVal] = useState('');
+
+  const addKeys = (raw) => {
+    if (!raw) return;
+    const parts = raw
+      .split(/[,，\n\t]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    const next = [...keys];
+    for (const p of parts) {
+      if (!next.includes(p)) next.push(p);
+    }
+    onChange(next);
+    setInputVal('');
+  };
+
+  const removeKey = (idx) => {
+    onChange(keys.filter((_, i) => i !== idx));
+  };
+
+  return (
+    <div className="editor-entry-keywords-wrap">
+      <div className="editor-entry-keywords-list">
+        {keys.map((k, idx) => (
+          <span key={idx} className="char-book-key-pill mono editable">
+            {k}
+            <button
+              type="button"
+              className="key-pill-del"
+              onClick={() => removeKey(idx)}
+              title="删除此关键词"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        {keys.length === 0 && (
+          <span className="editor-keys-empty-tip mono">
+            暂无触发关键词（若未勾选常驻激活，此条目将不会在对话中触发）
+          </span>
+        )}
+      </div>
+      <div className="editor-entry-keyword-input-row">
+        <input
+          type="text"
+          className="auth-input mono"
+          value={inputVal}
+          onChange={(e) => setInputVal(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              addKeys(inputVal);
+            }
+          }}
+          onBlur={() => {
+            if (inputVal.trim()) addKeys(inputVal);
+          }}
+          placeholder="+ 输入触发关键词（支持逗号或回车快速添加，亦可直接粘贴逗号分隔词）…"
+        />
+        <button
+          type="button"
+          className="btn-ghost-sm"
+          onClick={() => addKeys(inputVal)}
+          disabled={!inputVal.trim()}
+        >
+          添加词条
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * 自动计算递增版本号（例如 1.0 -> 1.1，1.9 -> 1.10，2.0.0 -> 2.0.1）
@@ -84,6 +161,10 @@ export default function CharacterEditorModal({
   const [postHistoryInstructions, setPostHistoryInstructions] = useState('');
   const [characterVersion, setCharacterVersion] = useState('1.0');
   const [characterBook, setCharacterBook] = useState(null);
+  const [bookSearch, setBookSearch] = useState('');
+  const [bookExpandedEntries, setBookExpandedEntries] = useState({});
+  const [bookShowAdvancedConfig, setBookShowAdvancedConfig] = useState(false);
+  const bookFileInputRef = useRef(null);
   const [extensions, setExtensions] = useState({});
   const [creatorNotesMultilingual, setCreatorNotesMultilingual] = useState({});
 
@@ -148,7 +229,25 @@ export default function CharacterEditorModal({
     const ver = String(c.characterVersion || c.character_version || '1.0');
     setCharacterVersion(ver);
     setCustomVersion(getNextVersion(ver));
-    setCharacterBook(c.characterBook || c.character_book || null);
+
+    const b = c.characterBook || c.character_book || null;
+    setCharacterBook(b);
+    setBookSearch('');
+    if (b) {
+      const bEntries = Array.isArray(b.entries)
+        ? b.entries
+        : b.entries && typeof b.entries === 'object'
+          ? Object.values(b.entries)
+          : [];
+      const initExp = {};
+      bEntries.slice(0, 3).forEach((_, idx) => {
+        initExp[idx] = true;
+      });
+      setBookExpandedEntries(initExp);
+    } else {
+      setBookExpandedEntries({});
+    }
+
     setExtensions(c.extensions || {});
     setCreatorNotesMultilingual(c.creatorNotesMultilingual || c.creator_notes_multilingual || {});
 
@@ -311,6 +410,289 @@ export default function CharacterEditorModal({
     );
   };
 
+  // 规范化与计算世界书条目列表
+  const bookEntries = useMemo(() => {
+    if (!characterBook) return [];
+    if (Array.isArray(characterBook.entries)) return characterBook.entries;
+    if (characterBook.entries && typeof characterBook.entries === 'object') {
+      return Object.values(characterBook.entries);
+    }
+    return [];
+  }, [characterBook]);
+
+  // 世界书搜索过滤
+  const filteredBookEntries = useMemo(() => {
+    if (!bookSearch.trim()) {
+      return bookEntries.map((entry, index) => ({ entry, originalIndex: index }));
+    }
+    const q = bookSearch.trim().toLowerCase();
+    return bookEntries
+      .map((entry, index) => ({ entry, originalIndex: index }))
+      .filter(({ entry, originalIndex }) => {
+        const comment = String(entry.comment || entry.name || '').toLowerCase();
+        const content = String(entry.content || '').toLowerCase();
+        const keys = Array.isArray(entry.keys) ? entry.keys.join(' ').toLowerCase() : '';
+        const orderStr = String(entry.insertion_order ?? originalIndex);
+        return (
+          comment.includes(q) ||
+          content.includes(q) ||
+          keys.includes(q) ||
+          orderStr.includes(q)
+        );
+      });
+  }, [bookEntries, bookSearch]);
+
+  // 创建新世界书
+  const handleCreateBook = () => {
+    const defaultBook = {
+      name: name ? `${name}的世界书` : '未命名世界书',
+      description: '',
+      scan_depth: 100,
+      token_budget: 500,
+      recursive_scanning: false,
+      entries: [
+        {
+          id: Date.now(),
+          keys: ['示例关键词'],
+          comment: '世界观设定 1',
+          content: '【世界观设定】在此输入当玩家提到关键词时注入给 AI 的背景设定。',
+          enabled: true,
+          constant: false,
+          insertion_order: 100,
+          position: 'before_char',
+        },
+      ],
+    };
+    setCharacterBook(defaultBook);
+    setBookExpandedEntries({ 0: true });
+    setSuccessNotice('✓ 已创建新世界书，您可以自由添加、搜索与配置设定条目。');
+  };
+
+  // 更新世界书元数据（名称、描述、引擎配置）
+  const handleUpdateBookMeta = (field, value) => {
+    setCharacterBook((prev) => ({
+      ...(prev || { entries: [] }),
+      [field]: value,
+    }));
+  };
+
+  // 添加新世界书条目
+  const handleAddBookEntry = () => {
+    const curEntries = Array.isArray(characterBook?.entries) ? characterBook.entries : [];
+    const newIdx = curEntries.length;
+    const newEntry = {
+      id: Date.now(),
+      keys: [],
+      comment: `新设定条目 #${newIdx + 1}`,
+      content: '',
+      enabled: true,
+      constant: false,
+      insertion_order: 100,
+      position: 'before_char',
+    };
+    const updated = [...curEntries, newEntry];
+    setCharacterBook((prev) => ({
+      ...(prev || { name: `${name || '角色'}的世界书` }),
+      entries: updated,
+    }));
+    setBookExpandedEntries((prev) => ({
+      ...prev,
+      [newIdx]: true,
+    }));
+  };
+
+  // 更新指定条目
+  const handleUpdateBookEntry = (originalIndex, patch) => {
+    const curEntries = Array.isArray(characterBook?.entries) ? characterBook.entries : [];
+    const updated = [...curEntries];
+    updated[originalIndex] = { ...updated[originalIndex], ...patch };
+    setCharacterBook((prev) => ({
+      ...(prev || {}),
+      entries: updated,
+    }));
+  };
+
+  // 删除指定条目
+  const handleDeleteBookEntry = async (originalIndex) => {
+    const curEntries = Array.isArray(characterBook?.entries) ? characterBook.entries : [];
+    const target = curEntries[originalIndex];
+    const itemTitle = target?.comment || target?.name || `条目 #${originalIndex + 1}`;
+    const ok = await confirm({
+      title: '删除设定条目',
+      message: `确定要删除条目「${itemTitle}」吗？`,
+      confirmText: '确认删除',
+      danger: true,
+    });
+    if (!ok) return;
+    const updated = curEntries.filter((_, idx) => idx !== originalIndex);
+    setCharacterBook((prev) => ({
+      ...(prev || {}),
+      entries: updated,
+    }));
+  };
+
+  // 复制克隆指定条目
+  const handleDuplicateBookEntry = (originalIndex) => {
+    const curEntries = Array.isArray(characterBook?.entries) ? characterBook.entries : [];
+    const target = curEntries[originalIndex];
+    if (!target) return;
+    const cloned = {
+      ...target,
+      id: Date.now(),
+      comment: `${target.comment || target.name || '条目'} (副本)`,
+      keys: Array.isArray(target.keys) ? [...target.keys] : [],
+    };
+    const updated = [...curEntries];
+    updated.splice(originalIndex + 1, 0, cloned);
+    setCharacterBook((prev) => ({
+      ...(prev || {}),
+      entries: updated,
+    }));
+    setBookExpandedEntries((prev) => ({
+      ...prev,
+      [originalIndex + 1]: true,
+    }));
+  };
+
+  // 上下移动条目排序
+  const handleMoveBookEntry = (originalIndex, direction) => {
+    const curEntries = Array.isArray(characterBook?.entries) ? characterBook.entries : [];
+    const targetIdx = originalIndex + direction;
+    if (targetIdx < 0 || targetIdx >= curEntries.length) return;
+    const updated = [...curEntries];
+    const [moved] = updated.splice(originalIndex, 1);
+    updated.splice(targetIdx, 0, moved);
+    setCharacterBook((prev) => ({
+      ...(prev || {}),
+      entries: updated,
+    }));
+    setBookExpandedEntries((prev) => {
+      const next = { ...prev };
+      const curExp = prev[originalIndex];
+      const targetExp = prev[targetIdx];
+      next[targetIdx] = curExp;
+      next[originalIndex] = targetExp;
+      return next;
+    });
+  };
+
+  // 全部展开 / 收起
+  const handleToggleExpandAll = (expand) => {
+    const next = {};
+    if (expand) {
+      bookEntries.forEach((_, idx) => {
+        next[idx] = true;
+      });
+    }
+    setBookExpandedEntries(next);
+  };
+
+  // 导入外部世界书 JSON
+  const handleImportBookFile = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    setErrorMsg('');
+    setSuccessNotice('');
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text.replace(/^\uFEFF/, ''));
+      const bookCandidate =
+        json.data?.character_book ||
+        json.character_book ||
+        json.characterBook ||
+        json;
+
+      let rawEntries = bookCandidate.entries;
+      if (!rawEntries && (bookCandidate.items || bookCandidate.lorebook_entries)) {
+        rawEntries = bookCandidate.items || bookCandidate.lorebook_entries;
+      }
+      let normalizedEntries = [];
+      if (Array.isArray(rawEntries)) {
+        normalizedEntries = rawEntries;
+      } else if (rawEntries && typeof rawEntries === 'object') {
+        normalizedEntries = Object.values(rawEntries);
+      }
+
+      const importedBook = {
+        name: bookCandidate.name || file.name.replace(/\.[^/.]+$/, ''),
+        description: bookCandidate.description || '',
+        scan_depth: bookCandidate.scan_depth ?? 100,
+        token_budget: bookCandidate.token_budget ?? 500,
+        recursive_scanning: !!bookCandidate.recursive_scanning,
+        entries: normalizedEntries.map((e, idx) => ({
+          id: e.id ?? Date.now() + idx,
+          keys: Array.isArray(e.keys)
+            ? e.keys.filter(Boolean)
+            : typeof e.keys === 'string'
+              ? e.keys.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean)
+              : [],
+          comment: e.comment || e.name || `条目 #${idx + 1}`,
+          content: e.content || '',
+          enabled: e.enabled !== false,
+          constant: !!e.constant,
+          insertion_order: e.insertion_order ?? e.order ?? 100,
+          position: e.position || 'before_char',
+        })),
+      };
+
+      setCharacterBook(importedBook);
+      const initExp = {};
+      importedBook.entries.slice(0, 3).forEach((_, idx) => {
+        initExp[idx] = true;
+      });
+      setBookExpandedEntries(initExp);
+      setSuccessNotice(
+        `✓ 已成功导入世界书「${importedBook.name}」（共 ${importedBook.entries.length} 个条目）！`
+      );
+    } catch (err) {
+      setErrorMsg(`世界书文件解析失败: ${err.message || err}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 导出世界书 JSON
+  const handleExportBook = () => {
+    if (!characterBook) return;
+    const exportData = {
+      name: characterBook.name || name || 'World Book',
+      description: characterBook.description || '',
+      scan_depth: characterBook.scan_depth ?? 100,
+      token_budget: characterBook.token_budget ?? 500,
+      recursive_scanning: !!characterBook.recursive_scanning,
+      entries: bookEntries,
+    };
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = (exportData.name || 'worldbook').replace(
+      /[^\w\u4e00-\u9fa5\-_]/g,
+      '_'
+    );
+    a.download = `${safeName}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // 清空/解绑世界书
+  const handleClearBook = async () => {
+    const ok = await confirm({
+      title: '解绑世界书',
+      message: `确定要解绑并清空该角色卡的世界书吗？\n当前内嵌的 ${bookEntries.length} 个设定条目将被移除。建议先点击「📤 导出 JSON」进行备份。`,
+      confirmText: '确认解绑清空',
+      danger: true,
+    });
+    if (!ok) return;
+    setCharacterBook(null);
+    setBookExpandedEntries({});
+    setSuccessNotice('✓ 已解绑世界书');
+  };
+
   // 提交保存
   const handleSave = async (publishedState) => {
     if (!isAuthor) {
@@ -354,7 +736,12 @@ export default function CharacterEditorModal({
         tags: tags,
         alternate_greetings: alternateGreetings.filter((g) => g.trim().length > 0),
         group_only_greetings: groupOnlyGreetings.filter((g) => g.trim().length > 0),
-        character_book: characterBook,
+        character_book: characterBook
+          ? {
+              ...characterBook,
+              entries: bookEntries,
+            }
+          : null,
         extensions: extensions,
         creator_notes_multilingual: creatorNotesMultilingual,
         source: source.trim() || 'Character Card Editor',
@@ -607,10 +994,20 @@ export default function CharacterEditorModal({
           </button>
           <button
             type="button"
+            className={`char-editor-tab-btn ${activeTab === 'book' ? 'active' : ''}`}
+            onClick={() => setActiveTab('book')}
+          >
+            📚 世界书
+            {bookEntries.length > 0 && (
+              <span className="editor-tab-badge mono">{bookEntries.length}</span>
+            )}
+          </button>
+          <button
+            type="button"
             className={`char-editor-tab-btn ${activeTab === 'advanced' ? 'active' : ''}`}
             onClick={() => setActiveTab('advanced')}
           >
-            ⚙️ 高级与世界书
+            ⚙️ 高级设置
           </button>
         </div>
 
@@ -1026,7 +1423,468 @@ export default function CharacterEditorModal({
             </div>
           )}
 
-          {/* TAB 4: 系统与高级设定 */}
+          {/* TAB 4: 世界书 (World Book / Lorebook) */}
+          {activeTab === 'book' && (
+            <div className="editor-tab-pane">
+              <input
+                type="file"
+                ref={bookFileInputRef}
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleImportBookFile(file);
+                  e.target.value = '';
+                }}
+              />
+
+              {!characterBook ? (
+                /* 空状态引导 */
+                <div className="editor-book-empty-wrap">
+                  <div className="editor-book-empty-icon">📚</div>
+                  <h3 className="editor-book-empty-title">当前角色卡未绑定世界书</h3>
+                  <p className="editor-book-empty-desc">
+                    世界书（World Book / Lorebook）是 SillyTavern 与角色卡标准生态的核心机制，
+                    用于存放世界观设定、背景知识、地理、角色关系等百科词条。<br />
+                    当玩家或 AI 在对话中提到设定的关键词时，对应的词条将动态激活并注入提示词。
+                  </p>
+                  <div className="editor-book-empty-actions">
+                    <button
+                      type="button"
+                      className="auth-btn editor-book-create-btn"
+                      onClick={handleCreateBook}
+                    >
+                      ✨ 创建全新世界书
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost editor-book-import-btn"
+                      onClick={() => bookFileInputRef.current?.click()}
+                    >
+                      📥 导入世界书文件 (.json)
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* 世界书详情与可视化编辑 */
+                <div className="editor-book-main">
+                  {/* 顶部世界书基本信息卡 */}
+                  <div className="editor-book-meta-card">
+                    <div className="editor-book-meta-top">
+                      <div className="editor-book-meta-name-box">
+                        <label className="upload-label" style={{ marginBottom: 4 }}>
+                          世界书名称
+                        </label>
+                        <input
+                          type="text"
+                          className="auth-input font-bold"
+                          value={characterBook.name || ''}
+                          onChange={(e) => handleUpdateBookMeta('name', e.target.value)}
+                          placeholder="例如：艾尔登法环设定集、提瓦特地理百科…"
+                        />
+                      </div>
+                      <div className="editor-book-meta-actions">
+                        <button
+                          type="button"
+                          className="btn-ghost-sm"
+                          onClick={() => bookFileInputRef.current?.click()}
+                          title="从外部 JSON 文件导入并替换当前世界书"
+                        >
+                          📥 导入文件
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost-sm"
+                          onClick={handleExportBook}
+                          title="将当前世界书导出为标准 JSON 文件"
+                        >
+                          📤 导出 JSON
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-danger-ghost-sm"
+                          onClick={handleClearBook}
+                          title="清空并解绑该角色卡的世界书"
+                        >
+                          🗑️ 解绑清空
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="editor-book-meta-desc-box">
+                      <label className="upload-label" style={{ marginBottom: 4 }}>
+                        世界书简述
+                      </label>
+                      <input
+                        type="text"
+                        className="auth-input"
+                        value={characterBook.description || ''}
+                        onChange={(e) => handleUpdateBookMeta('description', e.target.value)}
+                        placeholder="简要描述该世界书包含的内容与适用场景…"
+                      />
+                    </div>
+
+                    {/* 可折叠的引擎底层参数 */}
+                    <div className="editor-book-engine-toggle-wrap">
+                      <button
+                        type="button"
+                        className="editor-engine-toggle-btn"
+                        onClick={() => setBookShowAdvancedConfig(!bookShowAdvancedConfig)}
+                      >
+                        <span>⚙️ 触发扫描引擎参数配置</span>
+                        <span className="mono">{bookShowAdvancedConfig ? '▲ 收起' : '▼ 展开高级参数'}</span>
+                      </button>
+                      {bookShowAdvancedConfig && (
+                        <div className="editor-book-engine-params">
+                          <div className="engine-param-item">
+                            <label className="upload-label">扫描深度 (scan_depth)</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={1000}
+                              className="auth-input mono"
+                              value={characterBook.scan_depth ?? 100}
+                              onChange={(e) =>
+                                handleUpdateBookMeta('scan_depth', parseInt(e.target.value, 10) || 100)
+                              }
+                            />
+                            <span className="engine-param-tip">向上扫描最近几轮聊天消息寻找触发词</span>
+                          </div>
+                          <div className="engine-param-item">
+                            <label className="upload-label">Token 预算 (token_budget)</label>
+                            <input
+                              type="number"
+                              min={50}
+                              max={8000}
+                              className="auth-input mono"
+                              value={characterBook.token_budget ?? 500}
+                              onChange={(e) =>
+                                handleUpdateBookMeta('token_budget', parseInt(e.target.value, 10) || 500)
+                              }
+                            />
+                            <span className="engine-param-tip">本世界书注入内容的最大 Token 消耗上限</span>
+                          </div>
+                          <div className="engine-param-item checkbox">
+                            <label className="editor-checkbox-label" style={{ marginTop: 24 }}>
+                              <input
+                                type="checkbox"
+                                checked={!!characterBook.recursive_scanning}
+                                onChange={(e) =>
+                                  handleUpdateBookMeta('recursive_scanning', e.target.checked)
+                                }
+                              />
+                              <span>递归扫描 (Recursive)</span>
+                            </label>
+                            <span className="engine-param-tip">激活条目内容包含其他词条关键词时级联触发</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 条目管理工具栏：搜索、计数、展开/折叠、添加 */}
+                  <div className="editor-book-toolbar">
+                    <div className="editor-book-search-box">
+                      <span className="search-icon" aria-hidden="true">🔍</span>
+                      <input
+                        type="text"
+                        className="char-book-search-input"
+                        value={bookSearch}
+                        onChange={(e) => setBookSearch(e.target.value)}
+                        placeholder="搜索条目标题、触发关键词或设定内容…"
+                      />
+                      {bookSearch && (
+                        <button
+                          type="button"
+                          className="char-book-clear-btn"
+                          onClick={() => setBookSearch('')}
+                          title="清除搜索"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="editor-book-toolbar-right">
+                      <span className="editor-book-count-badge mono">
+                        {bookSearch
+                          ? `匹配 ${filteredBookEntries.length} / ${bookEntries.length} 条`
+                          : `共 ${bookEntries.length} 条设定`}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-ghost-sm"
+                        onClick={() => handleToggleExpandAll(true)}
+                        title="全部展开"
+                      >
+                        展开全部
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost-sm"
+                        onClick={() => handleToggleExpandAll(false)}
+                        title="全部收起"
+                      >
+                        收起全部
+                      </button>
+                      <button
+                        type="button"
+                        className="auth-btn btn-primary-sm"
+                        onClick={handleAddBookEntry}
+                      >
+                        ➕ 添加新条目
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 条目手风琴列表 */}
+                  <div className="editor-book-entries-list">
+                    {filteredBookEntries.length > 0 ? (
+                      filteredBookEntries.map(({ entry, originalIndex }) => {
+                        const entryId = entry.id ?? originalIndex;
+                        const isExpanded = !!bookExpandedEntries[originalIndex];
+                        const keys = Array.isArray(entry.keys) ? entry.keys : [];
+                        const isFirst = originalIndex === 0;
+                        const isLast = originalIndex === bookEntries.length - 1;
+
+                        return (
+                          <div
+                            key={entryId}
+                            className={`editor-entry-item ${entry.enabled === false ? 'disabled' : ''} ${entry.constant ? 'constant' : ''}`}
+                          >
+                            {/* 条目折叠头部 */}
+                            <div
+                              className="editor-entry-header"
+                              onClick={() =>
+                                setBookExpandedEntries((prev) => ({
+                                  ...prev,
+                                  [originalIndex]: !isExpanded,
+                                }))
+                              }
+                            >
+                              <div className="editor-entry-header-left">
+                                <span className="editor-entry-arrow mono">
+                                  {isExpanded ? '▼' : '▶'}
+                                </span>
+                                <span className="editor-entry-index mono">
+                                  #{originalIndex + 1}
+                                </span>
+                                <span className="editor-entry-title">
+                                  {entry.comment || entry.name || '未命名设定条目'}
+                                </span>
+                                {entry.constant && (
+                                  <span className="editor-constant-pill">⚡ 常驻</span>
+                                )}
+                                {entry.enabled === false && (
+                                  <span className="editor-disabled-pill">🚫 禁用</span>
+                                )}
+                                {keys.length > 0 ? (
+                                  <span className="editor-entry-keys-summary mono">
+                                    {keys.length} 关键词: {keys.slice(0, 3).join(', ')}{keys.length > 3 ? '…' : ''}
+                                  </span>
+                                ) : (
+                                  !entry.constant && (
+                                    <span className="editor-entry-no-keys-warn">⚠️ 无关键词</span>
+                                  )
+                                )}
+                              </div>
+
+                              <div
+                                className="editor-entry-header-tools"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {/* 启用/禁用 开关按钮 */}
+                                <button
+                                  type="button"
+                                  className={`entry-tool-btn toggle ${entry.enabled !== false ? 'active' : ''}`}
+                                  onClick={() =>
+                                    handleUpdateBookEntry(originalIndex, {
+                                      enabled: entry.enabled === false,
+                                    })
+                                  }
+                                  title={entry.enabled !== false ? '已启用（点击禁用）' : '已禁用（点击启用）'}
+                                >
+                                  {entry.enabled !== false ? '✅ 启用' : '⏸️ 禁用'}
+                                </button>
+
+                                {/* 上移 */}
+                                <button
+                                  type="button"
+                                  className="entry-tool-btn"
+                                  disabled={isFirst}
+                                  onClick={() => handleMoveBookEntry(originalIndex, -1)}
+                                  title="上移此条目"
+                                >
+                                  ↑
+                                </button>
+
+                                {/* 下移 */}
+                                <button
+                                  type="button"
+                                  className="entry-tool-btn"
+                                  disabled={isLast}
+                                  onClick={() => handleMoveBookEntry(originalIndex, 1)}
+                                  title="下移此条目"
+                                >
+                                  ↓
+                                </button>
+
+                                {/* 复制 */}
+                                <button
+                                  type="button"
+                                  className="entry-tool-btn"
+                                  onClick={() => handleDuplicateBookEntry(originalIndex)}
+                                  title="复制克隆此条目"
+                                >
+                                  📋
+                                </button>
+
+                                {/* 删除 */}
+                                <button
+                                  type="button"
+                                  className="entry-tool-btn del"
+                                  onClick={() => handleDeleteBookEntry(originalIndex)}
+                                  title="删除此条目"
+                                >
+                                  🗑️
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* 条目展开编辑表单 */}
+                            {isExpanded && (
+                              <div className="editor-entry-body">
+                                {/* 行 1：条目标题、插入权重、插入位置 */}
+                                <div className="editor-entry-row">
+                                  <div className="editor-entry-field" style={{ flex: 2 }}>
+                                    <label className="upload-label">
+                                      条目标题 / 备注名 <span className="req-star">*</span>
+                                    </label>
+                                    <input
+                                      type="text"
+                                      className="auth-input"
+                                      value={entry.comment || entry.name || ''}
+                                      onChange={(e) =>
+                                        handleUpdateBookEntry(originalIndex, {
+                                          comment: e.target.value,
+                                        })
+                                      }
+                                      placeholder="如：王城罗德尔、魔导兵装…"
+                                    />
+                                  </div>
+                                  <div className="editor-entry-field" style={{ flex: 1 }}>
+                                    <label className="upload-label">插入权重 (order)</label>
+                                    <input
+                                      type="number"
+                                      className="auth-input mono"
+                                      value={entry.insertion_order ?? 100}
+                                      onChange={(e) =>
+                                        handleUpdateBookEntry(originalIndex, {
+                                          insertion_order: parseInt(e.target.value, 10) || 0,
+                                        })
+                                      }
+                                      title="数字越大越先插入上下文"
+                                    />
+                                  </div>
+                                  <div className="editor-entry-field" style={{ flex: 1.4 }}>
+                                    <label className="upload-label">插入位置</label>
+                                    <select
+                                      className="auth-input auth-select"
+                                      value={entry.position || 'before_char'}
+                                      onChange={(e) =>
+                                        handleUpdateBookEntry(originalIndex, {
+                                          position: e.target.value,
+                                        })
+                                      }
+                                    >
+                                      <option value="before_char">角色人设前 (Before Character)</option>
+                                      <option value="after_char">角色人设后 (After Character)</option>
+                                      <option value="at_depth">聊天历史指定深度 (At Depth)</option>
+                                    </select>
+                                  </div>
+                                </div>
+
+                                {/* 行 2：常驻开关 */}
+                                <div className="editor-entry-row">
+                                  <label className="editor-checkbox-label">
+                                    <input
+                                      type="checkbox"
+                                      checked={!!entry.constant}
+                                      onChange={(e) =>
+                                        handleUpdateBookEntry(originalIndex, {
+                                          constant: e.target.checked,
+                                        })
+                                      }
+                                    />
+                                    <span className="font-bold">
+                                      ⚡ 常驻激活 (无需关键词触发，每轮对话必发送到模型)
+                                    </span>
+                                  </label>
+                                </div>
+
+                                {/* 行 3：触发关键词管理 */}
+                                <div className="editor-entry-field">
+                                  <label className="upload-label">
+                                    触发关键词 (Keys)
+                                    <span className="upload-label-sub">
+                                      （对话上下文包含任一词即激活）
+                                    </span>
+                                  </label>
+                                  <EntryKeywordsEditor
+                                    keys={keys}
+                                    onChange={(nextKeys) =>
+                                      handleUpdateBookEntry(originalIndex, { keys: nextKeys })
+                                    }
+                                  />
+                                </div>
+
+                                {/* 行 4：提示词内容 */}
+                                <div className="editor-entry-field">
+                                  <div className="editor-entry-content-header">
+                                    <label className="upload-label">
+                                      设定提示词内容 (Content) <span className="req-star">*</span>
+                                    </label>
+                                    <span className="editor-char-counter mono">
+                                      {(entry.content || '').length} 字符
+                                    </span>
+                                  </div>
+                                  <textarea
+                                    className="upload-json editor-textarea mono"
+                                    rows={4}
+                                    value={entry.content || ''}
+                                    onChange={(e) =>
+                                      handleUpdateBookEntry(originalIndex, {
+                                        content: e.target.value,
+                                      })
+                                    }
+                                    placeholder="输入此条目被触发激活时注入给 AI 的设定提示词内容…"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="editor-book-empty-results">
+                        <span className="empty-icon">🔍</span>
+                        <p>未找到匹配「{bookSearch}」的世界书条目</p>
+                        <button
+                          type="button"
+                          className="btn-ghost-sm"
+                          onClick={() => setBookSearch('')}
+                        >
+                          清除搜索条件
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 5: 系统与高级设定 */}
           {activeTab === 'advanced' && (
             <div className="editor-tab-pane">
               <div className="editor-field">
@@ -1055,28 +1913,34 @@ export default function CharacterEditorModal({
                 />
               </div>
 
-              {/* 世界书绑定预览 */}
+              {/* 世界书快捷入口卡片 */}
               <div className="editor-field">
-                <label className="upload-label">关联世界书（Character Book / Lorebook）</label>
-                {characterBook ? (
-                  <div className="editor-book-card">
-                    <div className="editor-book-info">
-                      <span className="book-name font-bold">
-                        📖 {characterBook.name || '未命名世界书'}
-                      </span>
-                      <span className="book-entries mono">
-                        {Array.isArray(characterBook.entries)
-                          ? `${characterBook.entries.length} 个条目`
-                          : '含扩展条目'}
-                      </span>
-                    </div>
-                    <div className="editor-book-desc">
-                      {characterBook.description || '随角色卡内嵌保存'}
-                    </div>
+                <label className="upload-label">关联世界书（World Book / Lorebook）</label>
+                <div
+                  className="editor-book-card clickable"
+                  onClick={() => setActiveTab('book')}
+                  role="button"
+                  tabIndex={0}
+                >
+                  <div className="editor-book-info">
+                    <span className="book-name font-bold">
+                      📚 {characterBook?.name || (characterBook ? '世界书' : '未绑定世界书')}
+                    </span>
+                    <span className="book-entries mono">
+                      {bookEntries.length > 0
+                        ? `${bookEntries.length} 个设定词条`
+                        : '暂无条目'}
+                    </span>
                   </div>
-                ) : (
-                  <div className="editor-empty-hint">该角色卡当前未绑定内嵌世界书。</div>
-                )}
+                  <div className="editor-book-desc">
+                    {characterBook
+                      ? (characterBook.description || '已内嵌世界书设定。点击前往「📚 世界书」专属标签页查看、搜索或编辑全部设定词条。')
+                      : '世界书可用于向 AI 注入宏大世界观与背景知识。点击前往「📚 世界书」专属标签页创建或导入。'}
+                  </div>
+                  <div className="editor-book-link-action">
+                    👉 前往「📚 世界书」专属编辑标签页 →
+                  </div>
+                </div>
               </div>
             </div>
           )}
