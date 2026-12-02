@@ -279,6 +279,8 @@ export default {
     btnPublish: '发布动态',
     publishing: '发布中…',
     publishBtn: '发布',
+    unpublishing: '下架中…',
+    unpublishBtn: '下架',
     budgetLabel: '预算 {budget} 虚拟币',
     takenBy: '接单 {name}',
     manageOrdersHint: '管理委托状态请到',

@@ -279,6 +279,8 @@ export default {
     btnPublish: '投稿する',
     publishing: '投稿中…',
     publishBtn: '公開',
+    unpublishing: '非公開中…',
+    unpublishBtn: '非公開',
     budgetLabel: '予算 {budget} コイン',
     takenBy: '受注者: {name}',
     manageOrdersHint: '依頼のステータス管理は',

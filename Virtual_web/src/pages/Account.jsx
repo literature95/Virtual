@@ -133,6 +133,23 @@ function CardsPanel() {
     }
   };
 
+  const unpublishCard = async (id, name) => {
+    if (pubBusy) return;
+    const ok = window.confirm(
+      `确定要下架「${name || '该角色卡'}」吗？\n下架后将转为私有草稿移入草稿箱，不会在社区广场展示。`,
+    );
+    if (!ok) return;
+    setPubBusy(id);
+    try {
+      await api.setCharacterPublished(id, false);
+      load();
+    } catch (e) {
+      window.alert(e.message || '下架失败');
+    } finally {
+      setPubBusy(null);
+    }
+  };
+
   const published = (list ?? []).filter((c) => c.published);
   const drafts = (list ?? []).filter((c) => !c.published);
 
@@ -183,6 +200,20 @@ function CardsPanel() {
                     <h3>{c.name}</h3>
                     <p className="mono">{c.characterVersion ? `v${c.characterVersion}` : ''}</p>
                   </span>
+                  <div className="studio-tile-actions">
+                    <button
+                      type="button"
+                      className="studio-tile-unpub-btn"
+                      disabled={pubBusy === c.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unpublishCard(c.id, c.name);
+                      }}
+                      title="从社区下架并移入草稿箱"
+                    >
+                      {pubBusy === c.id ? '下架中…' : '下架'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

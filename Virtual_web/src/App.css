@@ -2273,6 +2273,18 @@ button { font-family: inherit; }
 }
 .char-danger-btn:hover:not(:disabled) { background: rgba(255, 107, 107, 0.2); }
 .char-danger-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.char-warn-btn {
+  border: 1px solid rgba(229, 128, 41, 0.55);
+  background: rgba(229, 128, 41, 0.12);
+  color: #fbbf24;
+  border-radius: 8px;
+  padding: 7px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.char-warn-btn:hover:not(:disabled) { background: rgba(229, 128, 41, 0.25); }
+.char-warn-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 /* 头像圆内放图片时铺满 */
 .bubble-avatar img {
   width: 100%;
@@ -4392,6 +4404,57 @@ button { font-family: inherit; }
   transform: scale(1.05);
   box-shadow: 0 4px 12px rgba(126, 77, 241, 0.4);
 }
+.studio-tile-pub-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7e4df1, #ff7a59);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s ease;
+}
+.studio-tile-pub-btn:hover:not(:disabled) {
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(227, 117, 110, 0.45);
+}
+.studio-tile-pub-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.studio-tile-unpub-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: rgba(45, 20, 20, 0.85);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s ease;
+}
+.studio-tile-unpub-btn:hover:not(:disabled) {
+  background: #dc2626;
+  color: #fff;
+  border-color: #dc2626;
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.4);
+}
+.studio-tile-unpub-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 @media (max-width: 768px) {
   .editor-version-options {
     grid-template-columns: 1fr;
@@ -4522,4 +4585,31 @@ button { font-family: inherit; }
   border-color: rgba(126, 77, 241, 0.5);
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(126, 77, 241, 0.18);
+}
+
+.btn-danger-ghost {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.08);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.btn-danger-ghost:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fca5a5;
+  transform: translateY(-1px);
+}
+.btn-danger-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

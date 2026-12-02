@@ -379,6 +379,13 @@ export default function CharacterEditorModal({
           };
           result = await api.updateCharacter(character.id, payload);
         }
+        // 若将原本已发布的角色卡保存为草稿（publishedState === false），
+        // 同步将该卡全部版本下架为非公开草稿，防止历史版本留在社区广场
+        if (!publishedState && character.published !== false) {
+          try {
+            await api.setCharacterPublished(character.id, false);
+          } catch (_) {}
+        }
       } else {
         // 上传 / 创建新角色卡
         const formData = new FormData();
@@ -406,6 +413,31 @@ export default function CharacterEditorModal({
       onClose();
     } catch (err) {
       setErrorMsg(err.message || '保存角色卡失败，请重试');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 一键下架角色卡（仅发布者本人）
+  const handleUnpublish = async () => {
+    if (!isAuthor || !character?.id) return;
+    const ok = window.confirm(
+      `确定要下架角色卡「${name || character.name || '该卡片'}」吗？\n下架后将转为私有草稿移入草稿箱，社区广场中将不再公开展示，您可以随时重新编辑或重新发布。`,
+    );
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      await api.setCharacterPublished(character.id, false);
+      if (onSaved) {
+        onSaved({
+          ...(character || {}),
+          published: false,
+        });
+      }
+      onClose();
+    } catch (err) {
+      setErrorMsg(err.message || '下架失败，请重试');
     } finally {
       setBusy(false);
     }
@@ -1102,12 +1134,23 @@ export default function CharacterEditorModal({
             >
               {t('common.cancel')}
             </button>
+            {!isNew && character?.id && character?.published !== false && (
+              <button
+                type="button"
+                className="btn-danger-ghost"
+                onClick={handleUnpublish}
+                disabled={busy || !isAuthor}
+                title="从社区下架该角色卡并移入草稿箱"
+              >
+                {busy ? '正在下架…' : '📦 下架角色卡'}
+              </button>
+            )}
             <button
               type="button"
               className="btn-ghost"
               onClick={() => handleSave(false)}
               disabled={busy || !isAuthor}
-              title="保存为草稿（仅自己可见）"
+              title="保存修改到草稿箱（仅自己可见）"
             >
               {busy ? '正在保存…' : '存为草稿'}
             </button>

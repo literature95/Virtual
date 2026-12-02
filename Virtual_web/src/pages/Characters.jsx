@@ -273,6 +273,30 @@ export default function Characters() {
     }
   };
 
+  // 切换自己角色卡的发布状态（下架/发布）
+  const onTogglePublish = async () => {
+    if (!selected?.id || delBusy) return;
+    const isPub = selected.published !== false;
+    const actionText = isPub ? '下架到草稿箱' : '发布到社区';
+    const confirmMsg = isPub
+      ? `确定要下架「${selected.name}」吗？\n下架后将转为私有草稿移入草稿箱，社区广场中将不再公开展示。`
+      : `确定要发布「${selected.name}」到社区广场吗？`;
+    if (!window.confirm(confirmMsg)) return;
+    setDelBusy(true);
+    try {
+      await api.setCharacterPublished(String(selected.id), !isPub);
+      setSelected((prev) => ({
+        ...prev,
+        published: !isPub,
+      }));
+      await load();
+    } catch (err) {
+      window.alert(err.message || `${actionText}失败`);
+    } finally {
+      setDelBusy(false);
+    }
+  };
+
   const onCopyJson = () => {
     if (!selected) return;
     const exportCard = {
@@ -794,14 +818,24 @@ export default function Characters() {
                 {manageOpen && isAuthor && (
                   <div className="char-manage-row">
                     <span className="char-manage-hint mono">{t('characters.deleteHint')}</span>
-                    <button
-                      type="button"
-                      className="char-danger-btn"
-                      onClick={onDelete}
-                      disabled={delBusy}
-                    >
-                      {delBusy ? t('characters.deleting') : t('characters.deleteBtn')}
-                    </button>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="char-warn-btn"
+                        onClick={onTogglePublish}
+                        disabled={delBusy}
+                      >
+                        {delBusy ? '处理中…' : selected.published !== false ? '下架到草稿箱' : '发布到社区'}
+                      </button>
+                      <button
+                        type="button"
+                        className="char-danger-btn"
+                        onClick={onDelete}
+                        disabled={delBusy}
+                      >
+                        {delBusy ? t('characters.deleting') : t('characters.deleteBtn')}
+                      </button>
+                    </div>
                   </div>
                 )}
 

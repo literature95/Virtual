@@ -279,6 +279,8 @@ export default {
     btnPublish: 'Publish Post',
     publishing: 'Publishing…',
     publishBtn: 'Publish',
+    unpublishing: 'Unpublishing…',
+    unpublishBtn: 'Unpublish',
     budgetLabel: 'Budget: {budget} Coins',
     takenBy: 'Accepted by {name}',
     manageOrdersHint: 'Manage bounty status at',

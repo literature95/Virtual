@@ -294,6 +294,23 @@ export default function Studio() {
     }
   };
 
+  const unpublishCard = async (id, cardName) => {
+    if (pubBusy) return;
+    const ok = window.confirm(
+      `确定要下架「${cardName || '该角色卡'}」吗？\n下架后将转为私有草稿移入草稿箱，社区广场中将不再展示，您可以随时重新编辑或再次发布。`,
+    );
+    if (!ok) return;
+    setPubBusy(id);
+    try {
+      await api.setCharacterPublished(id, false);
+      load();
+    } catch (e) {
+      window.alert(e.message || '下架失败');
+    } finally {
+      setPubBusy(null);
+    }
+  };
+
   const publishedCards = (cards ?? []).filter((c) => c.published);
   const draftCards = (cards ?? []).filter((c) => !c.published);
 
@@ -547,15 +564,29 @@ export default function Studio() {
                     >
                       ✏️ {t('common.edit') || '编辑'}
                     </button>
-                    {!c.published && (
+                    {c.published ? (
                       <button
                         type="button"
-                        className="studio-publish-btn"
+                        className="studio-tile-unpub-btn"
+                        disabled={pubBusy === c.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          unpublishCard(c.id, c.name);
+                        }}
+                        title="从社区下架并移入草稿箱"
+                      >
+                        {pubBusy === c.id ? (t('studio.unpublishing') || '下架中…') : (t('studio.unpublishBtn') || '下架')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="studio-tile-pub-btn"
                         disabled={pubBusy === c.id}
                         onClick={(e) => {
                           e.stopPropagation();
                           publishDraft(c.id);
                         }}
+                        title="发布到社区广场"
                       >
                         {pubBusy === c.id ? t('studio.publishing') : t('studio.publishBtn')}
                       </button>
