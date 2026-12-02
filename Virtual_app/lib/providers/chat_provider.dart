@@ -21,6 +21,8 @@ import '../services/retry_policy.dart';
 import 'settings_provider.dart';
 import 'character_provider.dart';
 import 'endpoint_provider.dart';
+import 'auth_provider.dart';
+import '../services/cloud_sync_service.dart';
 
 /// 聊天状态管理
 ///
@@ -94,17 +96,46 @@ class ChatProvider extends ChangeNotifier {
 
   /// 更新依赖的 Provider
   String? _userNickname;
+  SettingsProvider? _settingsProvider;
+  AuthProvider? _authProvider;
 
   void updateDependencies(
     SettingsProvider settings,
     CharacterProvider characterProvider,
     EndpointProvider endpointProvider, [
     String? userNickname,
+    AuthProvider? authProvider,
   ]) {
+    _settingsProvider = settings;
+    _authProvider = authProvider;
     _userNickname = userNickname;
     _characterProvider = characterProvider;
     _endpointProvider = endpointProvider;
     loadConversations();
+  }
+
+  void _syncPushConversation(Conversation conv) {
+    final token = _authProvider?.token;
+    final backend = _settingsProvider?.backendBaseUrl ?? 'https://virtual.literature95.com';
+    if (token != null && token.isNotEmpty) {
+      CloudSyncService.instance.pushConversation(backend, token, conv);
+    }
+  }
+
+  void _syncDeleteConversation(String convId) {
+    final token = _authProvider?.token;
+    final backend = _settingsProvider?.backendBaseUrl ?? 'https://virtual.literature95.com';
+    if (token != null && token.isNotEmpty) {
+      CloudSyncService.instance.deleteConversation(backend, token, convId);
+    }
+  }
+
+  void _syncPushMessage(String convId, ChatMessage message) {
+    final token = _authProvider?.token;
+    final backend = _settingsProvider?.backendBaseUrl ?? 'https://virtual.literature95.com';
+    if (token != null && token.isNotEmpty) {
+      CloudSyncService.instance.pushMessage(backend, token, convId, message);
+    }
   }
 
   /// 仅供测试：只注入账号昵称，不触发完整依赖装载（loadConversations 等）
@@ -204,6 +235,7 @@ class ChatProvider extends ChangeNotifier {
     }
 
     await _db.saveConversation(conv);
+    _syncPushConversation(conv);
     await loadConversations();
     return conv;
   }
@@ -223,6 +255,7 @@ class ChatProvider extends ChangeNotifier {
   /// 删除对话
   Future<void> deleteConversation(String id) async {
     await _db.deleteConversation(id);
+    _syncDeleteConversation(id);
     // 连带清掉该对话的背景设置，避免主题表里留下孤儿条目
     await _db.deleteTheme(backgroundThemeId(id));
     // 释放本地模型上下文，避免同一端点下残留该会话的推理历史
@@ -238,7 +271,9 @@ class ChatProvider extends ChangeNotifier {
   Future<void> pinConversation(String id, bool pinned) async {
     final conv = _db.getConversation(id);
     if (conv != null) {
-      await _db.saveConversation(conv.copyWith(isPinned: pinned));
+      final updated = conv.copyWith(isPinned: pinned);
+      await _db.saveConversation(updated);
+      _syncPushConversation(updated);
       await loadConversations();
     }
   }
@@ -247,7 +282,9 @@ class ChatProvider extends ChangeNotifier {
   Future<void> renameConversation(String id, String title) async {
     final conv = _db.getConversation(id);
     if (conv != null && title.trim().isNotEmpty) {
-      await _db.saveConversation(conv.copyWith(title: title.trim()));
+      final updated = conv.copyWith(title: title.trim());
+      await _db.saveConversation(updated);
+      _syncPushConversation(updated);
       await loadConversations();
     }
   }
@@ -363,6 +400,7 @@ class ChatProvider extends ChangeNotifier {
         );
         _messages.add(greetingMsg);
         await _db.saveMessage(conv.id, greetingMsg);
+        _syncPushMessage(conv.id, greetingMsg);
 
         // 更新对话的最后消息时间和预览
         final updatedConv = conv.copyWith(
@@ -371,6 +409,7 @@ class ChatProvider extends ChangeNotifier {
         );
         _currentConversation = updatedConv;
         await _db.saveConversation(updatedConv);
+        _syncPushConversation(updatedConv);
       }
     }
 
@@ -460,6 +499,7 @@ class ChatProvider extends ChangeNotifier {
     );
     _messages.add(userMsg);
     await _db.saveMessage(conv.id, userMsg);
+    _syncPushMessage(conv.id, userMsg);
 
     // 5. 添加 assistant 占位消息
     final assistantMsg = ChatMessage(
@@ -633,6 +673,7 @@ class ChatProvider extends ChangeNotifier {
         );
         _messages[finalIndex] = finalMsg;
         await _db.saveMessage(conv.id, finalMsg);
+        _syncPushMessage(conv.id, finalMsg);
       }
 
       // 更新对话的最后消息时间
@@ -642,6 +683,7 @@ class ChatProvider extends ChangeNotifier {
       );
       _currentConversation = updatedConv;
       await _db.saveConversation(updatedConv);
+      _syncPushConversation(updatedConv);
     } catch (e) {
       // 错误处理
       final errorIndex = _messages.indexWhere((m) => m.id == assistantMsg.id);
@@ -657,6 +699,7 @@ class ChatProvider extends ChangeNotifier {
           updatedAt: DateTime.now(),
         );
         await _db.saveMessage(conv.id, _messages[errorIndex]);
+        _syncPushMessage(conv.id, _messages[errorIndex]);
       }
     } finally {
       _isGenerating = false;
@@ -875,6 +918,7 @@ class ChatProvider extends ChangeNotifier {
         );
         _messages[finalIndex] = finalMsg;
         await _db.saveMessage(conv.id, finalMsg);
+        _syncPushMessage(conv.id, finalMsg);
       }
     } catch (e) {
       _finishWithError(
@@ -923,6 +967,7 @@ class ChatProvider extends ChangeNotifier {
     final updated = _messages[index].copyWith(content: newContent);
     _messages[index] = updated;
     await _db.saveMessage(conv.id, updated);
+    _syncPushMessage(conv.id, updated);
 
     // 若修改的是末尾消息，刷新对话预览
     if (index == _messages.length - 1) {
@@ -931,6 +976,7 @@ class ChatProvider extends ChangeNotifier {
       );
       _currentConversation = updatedConv;
       await _db.saveConversation(updatedConv);
+      _syncPushConversation(updatedConv);
       await loadConversations();
     }
     notifyListeners();
@@ -1028,6 +1074,7 @@ class ChatProvider extends ChangeNotifier {
 
     _messages.add(greetingMsg);
     await _db.saveMessage(conv.id, greetingMsg);
+    _syncPushMessage(conv.id, greetingMsg);
 
     final updatedConv = conv.copyWith(
       lastMessageAt: DateTime.now(),
@@ -1035,6 +1082,7 @@ class ChatProvider extends ChangeNotifier {
     );
     _currentConversation = updatedConv;
     await _db.saveConversation(updatedConv);
+    _syncPushConversation(updatedConv);
     await loadConversations();
     notifyListeners();
   }
@@ -1057,6 +1105,7 @@ class ChatProvider extends ChangeNotifier {
       final updated = _currentConversation!.copyWith(modelId: modelId);
       _currentConversation = updated;
       _db.saveConversation(updated);
+      _syncPushConversation(updated);
     }
     notifyListeners();
   }
@@ -1068,6 +1117,7 @@ class ChatProvider extends ChangeNotifier {
       final updated = _currentConversation!.copyWith(endpointId: endpointId);
       _currentConversation = updated;
       _db.saveConversation(updated);
+      _syncPushConversation(updated);
     }
     notifyListeners();
   }
@@ -1554,6 +1604,7 @@ class ChatProvider extends ChangeNotifier {
       );
       if (_currentConversation != null) {
         _db.saveMessage(_currentConversation!.id, _messages[idx]);
+        _syncPushMessage(_currentConversation!.id, _messages[idx]);
       }
     }
     _isGenerating = false;

@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/app_database.dart';
 import '../services/auth_api_service.dart';
+import '../services/cloud_sync_service.dart';
 
 /// 登录态：token + 用户信息，SharedPreferences 持久化
 ///
@@ -46,6 +48,22 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 触发云端数据双向同步
+  void triggerSync(String backend) {
+    final t = token;
+    if (t == null || t.isEmpty) return;
+    if (!AppDatabase.isInitialized) return;
+    try {
+      CloudSyncService.instance.syncAll(
+        backendUrl: backend,
+        token: t,
+        db: AppDatabase.instance,
+      );
+    } catch (e) {
+      debugPrint('Trigger sync failed: $e');
+    }
+  }
+
   /// 发送验证码；返回降级模式下的 devCode（SMTP 未配置时），正常发信返回 null
   Future<String?> sendCode(String backend, String email,
           {String purpose = 'register'}) =>
@@ -69,6 +87,7 @@ class AuthProvider extends ChangeNotifier {
         nickname: nickname,
       );
       _save(s.token, s.user);
+      triggerSync(backend);
     } finally {
       busy = false;
       notifyListeners();
@@ -85,6 +104,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final s = await _api.login(backend, email: email, password: password);
       _save(s.token, s.user);
+      triggerSync(backend);
     } finally {
       busy = false;
       notifyListeners();
@@ -108,6 +128,7 @@ class AuthProvider extends ChangeNotifier {
       _prefs.setString(
           _kSession, jsonEncode({'token': t, 'user': u.toJson()}));
       notifyListeners();
+      triggerSync(backend);
     } catch (_) {
       // 网络不通 / 后端未启动：保留会话，不视为登出
     }

@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -14,6 +16,7 @@ import 'providers/endpoint_provider.dart';
 import 'providers/metadata_provider.dart';
 import 'services/model_registry_service.dart';
 import 'services/metadata_service.dart';
+import 'services/cloud_sync_service.dart';
 import 'services/wuk_trace.dart';
 import 'route/app_router.dart';
 import 'theme/app_theme.dart';
@@ -40,10 +43,12 @@ Future<void> main() async {
         final database = await AppDatabase.init();
 
         // 强制竖屏（移动端）
-        SystemChrome.setPreferredOrientations([
-          DeviceOrientation.portraitUp,
-          DeviceOrientation.portraitDown,
-        ]);
+        if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+          SystemChrome.setPreferredOrientations([
+            DeviceOrientation.portraitUp,
+            DeviceOrientation.portraitDown,
+          ]);
+        }
 
         runApp(
           MyApp(
@@ -62,10 +67,12 @@ Future<void> main() async {
   final database = await AppDatabase.init();
 
   // 强制竖屏（移动端）
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  }
 
   runApp(
     MyApp(
@@ -124,6 +131,7 @@ Widget buildAppProviders({
       // `.value` 语义是「外部已持有实例，容器不负责 dispose」，正合此处：
       // 实例在 main() 里创建并贯穿整个应用生命周期。
       ChangeNotifierProvider<AppDatabase>.value(value: database),
+      ChangeNotifierProvider<CloudSyncService>.value(value: CloudSyncService.instance),
       ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
       ChangeNotifierProvider(create: (_) => AuthProvider(prefs)),
       ChangeNotifierProvider(
@@ -147,6 +155,7 @@ Widget buildAppProviders({
             character,
             endpoint,
             auth.user?.nickname,
+            auth,
           );
           return chat!;
         },

@@ -14,6 +14,7 @@ import '../models/chat_theme.dart';
 import '../models/persona.dart';
 import '../models/plugin.dart';
 import 'sqlite_storage.dart';
+import '../services/cloud_sync_service.dart';
 
 /// 本地数据库（支持 SQLite 高性能引擎 + SharedPreferences 平滑降级）
 /// 确保超长会话（数千条消息）在移动端秒级读写且具备断网韧性
@@ -51,6 +52,9 @@ class AppDatabase extends ChangeNotifier {
     _instance = db;
     return _instance!;
   }
+
+  /// 是否已完成初始化
+  static bool get isInitialized => _instance != null;
 
   /// 已初始化实例的同步访问入口（角色卡导入等场景需要直接落世界书）
   static AppDatabase get instance {
@@ -347,6 +351,7 @@ class AppDatabase extends ChangeNotifier {
     }
     _writeList(_kLorebooks, list);
     notifyListeners();
+    _syncPushLorebook(lorebook);
   }
 
   Future<void> deleteLorebook(String id) async {
@@ -354,6 +359,31 @@ class AppDatabase extends ChangeNotifier {
     list.removeWhere((m) => m['id'] == id);
     _writeList(_kLorebooks, list);
     notifyListeners();
+    _syncDeleteLorebook(id);
+  }
+
+  void _syncPushLorebook(Lorebook lorebook) {
+    final rawAuth = _prefs.getString('auth_session');
+    if (rawAuth == null) return;
+    try {
+      final token = (jsonDecode(rawAuth) as Map<String, dynamic>)['token']?.toString();
+      final backend = _prefs.getString('backend_base_url') ?? 'https://virtual.literature95.com';
+      if (token != null && token.isNotEmpty) {
+        CloudSyncService.instance.pushLorebook(backend, token, lorebook);
+      }
+    } catch (_) {}
+  }
+
+  void _syncDeleteLorebook(String id) {
+    final rawAuth = _prefs.getString('auth_session');
+    if (rawAuth == null) return;
+    try {
+      final token = (jsonDecode(rawAuth) as Map<String, dynamic>)['token']?.toString();
+      final backend = _prefs.getString('backend_base_url') ?? 'https://virtual.literature95.com';
+      if (token != null && token.isNotEmpty) {
+        CloudSyncService.instance.deleteLorebook(backend, token, id);
+      }
+    } catch (_) {}
   }
 
   // ========== 预设 ==========

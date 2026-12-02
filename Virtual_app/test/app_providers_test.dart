@@ -11,6 +11,7 @@ import 'package:virtual/providers/chat_provider.dart';
 import 'package:virtual/providers/endpoint_provider.dart';
 import 'package:virtual/providers/metadata_provider.dart';
 import 'package:virtual/providers/settings_provider.dart';
+import 'package:virtual/services/cloud_sync_service.dart';
 import 'package:virtual/views/character/character_edit_page.dart';
 
 /// 应用级 Provider 注册的回归防线
@@ -70,6 +71,7 @@ void main() {
     }
 
     check<AppDatabase>('AppDatabase');
+    check<CloudSyncService>('CloudSyncService');
     check<SettingsProvider>('SettingsProvider');
     check<AuthProvider>('AuthProvider');
     check<MetadataProvider>('MetadataProvider');

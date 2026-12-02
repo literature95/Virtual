@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/chat_message.dart';
 
@@ -20,7 +22,14 @@ class AppSqliteStorage {
   /// 初始化 SQLite 数据库
   /// 返回是否成功初始化（若平台不支持或抛异常则返回 false，由调用方回退）
   Future<bool> init({DatabaseFactory? factoryOverride, String? customPath}) async {
-    if (kIsWeb) return false;
+    if (kIsWeb || (Platform.environment.containsKey('FLUTTER_TEST') && customPath == null && factoryOverride == null)) {
+      return false;
+    }
+
+    if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
 
     try {
       final String dbPath;

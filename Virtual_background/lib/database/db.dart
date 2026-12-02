@@ -314,7 +314,70 @@ class AppDatabase {
     ]) {
       await conn.execute('CREATE INDEX IF NOT EXISTS $index');
     }
+
+    // --- 用户数据云端化同步表（会话、消息、世界书）---
+    await conn.execute(conversationsTableSql);
+    await conn.execute(messagesTableSql);
+    await conn.execute(userLorebooksTableSql);
+    for (final index in syncIndexesSql) {
+      await conn.execute(index);
+    }
   }
+
+  /// 会话表建表 SQL
+  static const String conversationsTableSql = '''
+    CREATE TABLE IF NOT EXISTS conversations (
+      id TEXT NOT NULL,
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      character_id TEXT NOT NULL,
+      title TEXT NOT NULL DEFAULT '',
+      is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+      unread_count INT NOT NULL DEFAULT 0,
+      last_message TEXT,
+      data JSONB DEFAULT '{}',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (id, user_id)
+    )
+  ''';
+
+  /// 消息表建表 SQL
+  static const String messagesTableSql = '''
+    CREATE TABLE IF NOT EXISTS messages (
+      id TEXT NOT NULL,
+      conversation_id TEXT NOT NULL,
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      reasoning TEXT,
+      data JSONB DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (id, user_id)
+    )
+  ''';
+
+  /// 用户独立世界书表建表 SQL
+  static const String userLorebooksTableSql = '''
+    CREATE TABLE IF NOT EXISTS user_lorebooks (
+      id TEXT NOT NULL,
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      entries JSONB NOT NULL DEFAULT '[]',
+      data JSONB DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (id, user_id)
+    )
+  ''';
+
+  /// 复合与查询索引
+  static const List<String> syncIndexesSql = [
+    'CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations (user_id, updated_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages (conversation_id, created_at ASC)',
+    'CREATE INDEX IF NOT EXISTS idx_messages_user ON messages (user_id)',
+    'CREATE INDEX IF NOT EXISTS idx_lorebooks_user ON user_lorebooks (user_id, updated_at DESC)',
+  ];
 
   /// 幂等补 CHECK 约束：`ADD CONSTRAINT` 不能重复执行，先查 pg_constraint 再加。
   /// [table] / [name] / [expr] 只来自本文件内的常量，不拼接任何外部输入。
