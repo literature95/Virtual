@@ -206,6 +206,9 @@ function NavAuth() {
           <Link to="/account" onClick={() => setOpen(false)}>
             {t('nav.account')}
           </Link>
+          <Link to="/studio" onClick={() => setOpen(false)}>
+            {t('nav.studio')}
+          </Link>
           <Link to="/account?tab=settings" onClick={() => setOpen(false)}>
             {t('nav.accountSettings')}
           </Link>

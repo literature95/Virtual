@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
@@ -185,6 +185,7 @@ export default function Studio() {
   const { openComposer } = useOrderComposer();
   const { t } = useI18n();
   const nav = useNavigate();
+  const [params, setParams] = useSearchParams();
 
   const [chip, setChip] = useState('character'); // character | post | order
   const [draftsOnly, setDraftsOnly] = useState(false);
@@ -195,6 +196,36 @@ export default function Studio() {
   const [pubBusy, setPubBusy] = useState(null);
   const [showPost, setShowPost] = useState(false);
   const [editingCharacter, setEditingCharacter] = useState(null);
+
+  const startCreateCard = () => {
+    if (!user) {
+      openAuth('login');
+      return;
+    }
+    setEditingCharacter({
+      id: null,
+      name: '',
+      creator: user?.nickname || user?.username || '',
+      character_version: '1.0',
+      published: true,
+    });
+  };
+
+  useEffect(() => {
+    if (!ready) return;
+    if (
+      params.get('upload') === '1' ||
+      params.get('create') === 'character' ||
+      params.get('create') === '1'
+    ) {
+      if (user) {
+        startCreateCard();
+      } else {
+        openAuth('login');
+      }
+      setParams({}, { replace: true });
+    }
+  }, [params, ready, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const typeChips = [
     { key: 'character', label: t('studio.tabCharacters') },
@@ -278,7 +309,7 @@ export default function Studio() {
         <button
           type="button"
           className="studio-card c-role"
-          onClick={() => nav('/characters?upload=1')}
+          onClick={startCreateCard}
         >
           <span className="studio-icon i-role" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -377,7 +408,7 @@ export default function Studio() {
                   <button
                     type="button"
                     className="auth-btn"
-                    onClick={() => nav('/characters?upload=1')}
+                    onClick={startCreateCard}
                   >
                     {t('studio.createCard')}
                   </button>
