@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
+import { useConfirm } from '../components/ConfirmDialog';
 import CharacterEditorModal from '../components/CharacterEditorModal';
 import { normalizeCharacter, getAvatarThumbUrl } from '../lib/character';
 import { useI18n } from '../i18n';
@@ -59,6 +60,7 @@ function hasAnyTag(c, tags) {
 export default function Characters() {
   const { user, ready } = useAuth();
   const { openAuth } = useAuthDialog();
+  const confirm = useConfirm();
   const { t } = useI18n();
   const [chars, setChars] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -259,7 +261,13 @@ export default function Characters() {
   // 删除自己的角色卡（后端校验发布者身份）
   const onDelete = async () => {
     if (!selected?.id || delBusy) return;
-    if (!window.confirm(t('characters.deleteConfirm', { name: selected.name }))) return;
+    const ok = await confirm({
+      title: '删除角色卡',
+      message: t('characters.deleteConfirm', { name: selected.name }),
+      confirmText: '确认删除',
+      danger: true,
+    });
+    if (!ok) return;
     setDelBusy(true);
     try {
       await api.deleteCharacter(String(selected.id));
@@ -267,7 +275,10 @@ export default function Characters() {
       setSelected(null);
       await load();
     } catch (err) {
-      window.alert(err.message || t('characters.deleteFailed'));
+      await confirm.alert({
+        title: '删除失败',
+        message: err.message || t('characters.deleteFailed'),
+      });
     } finally {
       setDelBusy(false);
     }
@@ -280,8 +291,14 @@ export default function Characters() {
     const actionText = isPub ? '下架到草稿箱' : '发布到社区';
     const confirmMsg = isPub
       ? `确定要下架「${selected.name}」吗？\n下架后将转为私有草稿移入草稿箱，社区广场中将不再公开展示。`
-      : `确定要发布「${selected.name}」到社区广场吗？`;
-    if (!window.confirm(confirmMsg)) return;
+      : `确定要发布「${selected.name}」到社区广场吗？\n发布后所有人均可探索与对话。`;
+    const ok = await confirm({
+      title: actionText,
+      message: confirmMsg,
+      confirmText: isPub ? '确认下架' : '立即发布',
+      danger: isPub,
+    });
+    if (!ok) return;
     setDelBusy(true);
     try {
       await api.setCharacterPublished(String(selected.id), !isPub);
@@ -291,7 +308,10 @@ export default function Characters() {
       }));
       await load();
     } catch (err) {
-      window.alert(err.message || `${actionText}失败`);
+      await confirm.alert({
+        title: `${actionText}失败`,
+        message: err.message || `${actionText}失败`,
+      });
     } finally {
       setDelBusy(false);
     }
@@ -758,7 +778,7 @@ export default function Characters() {
                     className="char-action-btn"
                     onClick={() => {
                       navigator.clipboard.writeText(String(selected.id));
-                      window.alert(t('common.copied'));
+                      confirm.alert(t('common.copied'));
                     }}
                   >
                     {t('characters.copyId')}

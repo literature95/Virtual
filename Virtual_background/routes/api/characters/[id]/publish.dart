@@ -3,6 +3,7 @@ import 'package:postgres/postgres.dart';
 
 import 'package:virtual_background/auth_service.dart';
 import 'package:virtual_background/database/db.dart';
+import 'package:virtual_background/path_param.dart';
 
 /// POST /api/characters/{id}/publish — 切换角色卡发布状态（仅发布者本人）
 ///
@@ -13,6 +14,8 @@ Future<Response> onRequest(RequestContext context, String id) async {
   if (context.request.method != HttpMethod.post) {
     return Response(statusCode: 405, body: 'Method Not Allowed');
   }
+
+  final characterId = decodePathParam(id);
 
   final userId = AuthService.userIdFromHeaders(context.request.headers);
   if (userId == null) {
@@ -38,7 +41,7 @@ Future<Response> onRequest(RequestContext context, String id) async {
     Sql.named(
       'SELECT author_user_id FROM characters WHERE id = @id LIMIT 1',
     ),
-    parameters: {'id': id},
+    parameters: {'id': characterId},
   );
   if (rows.isEmpty) {
     return Response.json(statusCode: 404, body: {'error': '角色卡不存在'});
@@ -57,7 +60,7 @@ Future<Response> onRequest(RequestContext context, String id) async {
   // 同一 id 的全部版本一起切换（前端展示按 id 去重）
   await conn.execute(
     Sql.named('UPDATE characters SET published = @p WHERE id = @id'),
-    parameters: {'p': published, 'id': id},
+    parameters: {'p': published, 'id': characterId},
   );
-  return Response.json(body: {'id': id, 'published': published});
+  return Response.json(body: {'id': characterId, 'published': published});
 }

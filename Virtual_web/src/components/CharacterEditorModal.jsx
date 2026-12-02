@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useId } from 'react';
 import { useI18n } from '../i18n';
+import { useConfirm } from './ConfirmDialog';
 import { api } from '../api/client';
 import {
   normalizeCharacter,
@@ -36,6 +37,7 @@ export default function CharacterEditorModal({
   onSaved,
 }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const modalTitleId = useId();
 
   const isNew = !character?.id;
@@ -421,9 +423,12 @@ export default function CharacterEditorModal({
   // 一键下架角色卡（仅发布者本人）
   const handleUnpublish = async () => {
     if (!isAuthor || !character?.id) return;
-    const ok = window.confirm(
-      `确定要下架角色卡「${name || character.name || '该卡片'}」吗？\n下架后将转为私有草稿移入草稿箱，社区广场中将不再公开展示，您可以随时重新编辑或重新发布。`,
-    );
+    const ok = await confirm({
+      title: '下架角色卡',
+      message: `确定要下架角色卡「${name || character.name || '该卡片'}」吗？\n下架后将转为私有草稿移入草稿箱，社区广场中将不再公开展示，您可以随时重新编辑或重新发布。`,
+      confirmText: '确认下架',
+      danger: true,
+    });
     if (!ok) return;
     setBusy(true);
     setErrorMsg('');

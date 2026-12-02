@@ -9,6 +9,7 @@ import Studio from './pages/Studio';
 import { I18nProvider, useI18n } from './i18n';
 import { AuthProvider, useAuth } from './state/auth';
 import { AuthDialogProvider, useAuthDialog } from './components/AuthDialog';
+import { ConfirmProvider } from './components/ConfirmDialog';
 import { OrderComposerProvider, useOrderComposer } from './components/OrderComposer';
 import appIcon from './assets/app_icon_grad.png';
 import './App.css';
@@ -349,11 +350,13 @@ function App() {
     <I18nProvider>
       <AuthProvider>
         <AuthDialogProvider>
-          <BrowserRouter>
-            <OrderComposerProvider>
-              <AppContent />
-            </OrderComposerProvider>
-          </BrowserRouter>
+          <ConfirmProvider>
+            <BrowserRouter>
+              <OrderComposerProvider>
+                <AppContent />
+              </OrderComposerProvider>
+            </BrowserRouter>
+          </ConfirmProvider>
         </AuthDialogProvider>
       </AuthProvider>
     </I18nProvider>

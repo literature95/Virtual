@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
+import { useConfirm } from '../components/ConfirmDialog';
 import { useI18n } from '../i18n';
 import { normalizeCharacter, getAvatarThumbUrl } from '../lib/character';
 import CreatorProfile from '../components/CreatorProfile';
@@ -102,6 +103,7 @@ function HomePanel({ me }) {
 /** 我的角色卡面板：GET /api/characters?mine=1，按发布状态分「已发布 / 未发布」 */
 function CardsPanel() {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
   const [pubBusy, setPubBusy] = useState(null); // 正在切换发布状态的卡 id
@@ -120,14 +122,23 @@ function CardsPanel() {
     load();
   }, []);
 
-  const publishDraft = async (id) => {
+  const publishDraft = async (id, name) => {
     if (pubBusy) return;
+    const ok = await confirm({
+      title: '发布到社区',
+      message: `确定要发布「${name || '该角色卡'}」到社区广场吗？\n发布后所有人均可在角色卡列表中发现并与该角色进行对话。`,
+      confirmText: '立即发布',
+    });
+    if (!ok) return;
     setPubBusy(id);
     try {
       await api.setCharacterPublished(id, true);
       load();
     } catch (e) {
-      window.alert(e.message || t('characters.uploadFailed'));
+      await confirm.alert({
+        title: '发布失败',
+        message: e.message || t('characters.uploadFailed'),
+      });
     } finally {
       setPubBusy(null);
     }
@@ -135,16 +146,22 @@ function CardsPanel() {
 
   const unpublishCard = async (id, name) => {
     if (pubBusy) return;
-    const ok = window.confirm(
-      `确定要下架「${name || '该角色卡'}」吗？\n下架后将转为私有草稿移入草稿箱，不会在社区广场展示。`,
-    );
+    const ok = await confirm({
+      title: '下架角色卡',
+      message: `确定要下架「${name || '该角色卡'}」吗？\n下架后将转为私有草稿移入草稿箱，不会在社区广场展示。`,
+      confirmText: '确认下架',
+      danger: true,
+    });
     if (!ok) return;
     setPubBusy(id);
     try {
       await api.setCharacterPublished(id, false);
       load();
     } catch (e) {
-      window.alert(e.message || '下架失败');
+      await confirm.alert({
+        title: '下架失败',
+        message: e.message || '下架失败',
+      });
     } finally {
       setPubBusy(null);
     }
@@ -243,7 +260,7 @@ function CardsPanel() {
                   <button
                     type="button"
                     className="draft-publish-btn"
-                    onClick={() => publishDraft(c.id)}
+                    onClick={() => publishDraft(c.id, c.name)}
                     disabled={pubBusy === c.id}
                   >
                     {pubBusy === c.id ? t('studio.publishing') : t('studio.publishBtn')}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../state/auth';
 import { useAuthDialog } from '../components/AuthDialog';
+import { useConfirm } from './ConfirmDialog';
 import { useI18n } from '../i18n';
 import { normalizeCharacter, getAvatarThumbUrl } from '../lib/character';
 
@@ -26,6 +27,7 @@ const timeOf = (t) => {
 export default function CreatorProfile({ id, embedded = false }) {
   const { user } = useAuth();
   const { openAuth } = useAuthDialog();
+  const confirm = useConfirm();
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -115,7 +117,10 @@ export default function CreatorProfile({ id, embedded = false }) {
           : d,
       );
     } catch (e) {
-      window.alert(e.message || '操作失败');
+      confirm.alert({
+        title: '操作失败',
+        message: e.message || '操作失败',
+      });
     } finally {
       setFollowBusy(false);
     }
