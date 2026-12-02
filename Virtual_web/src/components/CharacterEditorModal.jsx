@@ -205,6 +205,23 @@ export default function CharacterEditorModal({
     }
   }, [isOpen, character, initialFile, currentUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 弹窗打开时锁定背景滚动并支持 ESC 键快捷关闭
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   // 处理立绘图片选择
@@ -387,14 +404,14 @@ export default function CharacterEditorModal({
 
   return (
     <div
-      className="auth-overlay"
+      className="veil char-editor-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby={modalTitleId}
       onClick={onClose}
     >
       <div
-        className="auth-sheet char-editor-modal"
+        className="sheet auth-sheet char-editor-modal"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 头部标题与版本状态 */}

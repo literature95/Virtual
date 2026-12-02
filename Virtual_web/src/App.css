@@ -3740,6 +3740,22 @@ button { font-family: inherit; }
 
 
 /* ── 角色卡全字段可视化编辑器 (创作者中心/我的作品) ── */
+.veil.char-editor-overlay,
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(8, 8, 10, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  animation: fadeIn 0.25s ease both;
+}
+
+.sheet.char-editor-modal,
+.sheet.auth-sheet.char-editor-modal,
 .auth-sheet.char-editor-modal {
   width: min(880px, calc(100vw - 32px));
   max-width: 880px;
@@ -3753,6 +3769,7 @@ button { font-family: inherit; }
   background: var(--bg-elev);
   border: 1px solid rgba(126, 77, 241, 0.35);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  animation: sheetUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .char-editor-header {
   display: flex;
