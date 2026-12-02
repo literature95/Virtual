@@ -66,7 +66,15 @@ export default function Home() {
           </p>
 
           <div className="hero-cta reveal r4" id="download">
-            <a className="btn-grad" href="/app-release.apk" download="Virtual-Android.apk">
+            <a className="btn-grad" href="/Virtual_Setup_v1.0.0.exe" download="Virtual_Setup_v1.0.0.exe">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+              {t('home.downloadWindows')}
+            </a>
+            <a className="btn-ghost" href="/app-release.apk" download="Virtual-Android.apk">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 3v12m0 0l-5-5m5 5l5-5" />
                 <path d="M4 21h16" />
@@ -193,9 +201,14 @@ export default function Home() {
       <section className="band">
         <h2>{t('home.bandTitle')}</h2>
         <p>{appInfo?.description ?? t('home.bandDesc')}</p>
-        <a className="btn-grad big" href="/app-release.apk" download="Virtual-Android.apk">
-          {t('home.freeDownloadApk')} <span className="mono">APK</span>
-        </a>
+        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+          <a className="btn-grad big" href="/Virtual_Setup_v1.0.0.exe" download="Virtual_Setup_v1.0.0.exe">
+            {t('home.downloadWindows')} <span className="mono">EXE</span>
+          </a>
+          <a className="btn-ghost big" href="/app-release.apk" download="Virtual-Android.apk">
+            {t('home.freeDownloadApk')} <span className="mono">APK</span>
+          </a>
+        </div>
       </section>
     </div>
   );

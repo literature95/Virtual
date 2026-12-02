@@ -67,9 +67,10 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 
 | 端 | 技术 | 版本 | 职责 |
 |---|---|---|---|
-| **Virtual_app** | Flutter / Dart | Flutter 3.47.1 · Dart 3.13.1 | 聊天客户端，功能主体（占约 92% 代码量） |
+| **Virtual_app** | Flutter / Dart | Flutter 3.47.1 · Dart 3.13.1 | 聊天客户端，移动端与跨端功能主体 |
+| **Virtual_win** | Windows Desktop / Inno Setup / Electron | 1.0.0 | Windows 桌面客户端（提供免安装绿色版与标准安装包） |
 | **Virtual_background** | Dart Frog（shelf） | dart_frog 1.2.6 · shelf 1.4.2 | 本地 API 服务，端口 `:8080` |
-| **Virtual_web** | React + Vite | React 19 · Vite 8 | 官网（首页 + 角色卡 + 登录注册/个人中心/个人主页），端口 `:5173` |
+| **Virtual_web** | React + Vite | React 19 · Vite 8 | 官网与创作者平台（角色广场 + 创作者中心 Studio + 委托广场 + 账号），端口 `:5173` |
 
 关键依赖：
 
@@ -95,87 +96,88 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 
 ```
 ┌─────────────────┐         ┌────────────────────┐        ┌────────────┐
-│ Virtual_web      │────────▶│                    │───────▶│ PostgreSQL │
-│ React 官网       │  5173   │ Virtual_background │        │ (可选)     │
+│ Virtual_web     │────────▶│                    │───────▶│ PostgreSQL │
+│ React 官网      │  5173   │ Virtual_background │        │ (可选)     │
 └─────────────────┘         │   Dart Frog :8080  │        └────────────┘
 ┌─────────────────┐         │                    │
-│ Virtual_app      │────────▶│  /api/*            │        ┌────────────┐
-│ Flutter 移动端   │ 设置页配 │  /avatars/*        │───────▶│ LLM 厂商   │
-│                  │后端地址   │                    │        │ (直连)     │
-└─────────────────┘         └────────────────────┘        └────────────┘
+│ Virtual_app     │────────▶│  /api/*            │        ┌────────────┐
+│ Flutter 移动端  │ 设置页配│  /avatars/*        │───────▶│ LLM 厂商   │
+└─────────────────┘ ┌───────│                    │        │ (直连)     │
+┌─────────────────┐ │       └────────────────────┘        └────────────┘
+│ Virtual_win     │─┘
+│ Windows 桌面端  │
+└─────────────────┘
 ```
 
 ## 三、文件结构
 
 ```
-d:\Documents\Desktop\Virtual\
-├── Virtual_app/                 # Flutter 客户端（功能主体）
+Virtual/
+├── Virtual_app/                 # Flutter 客户端（移动端 / 跨端功能主体）
 │   ├── lib/
-│   │   ├── main.dart            # 入口，MultiProvider 装配
+│   │   ├── main.dart            # 入口，MultiProvider 装配，平台自适应运行时初始化（SQLite FFI 等）
 │   │   ├── providers/           # 6 个 ChangeNotifier：auth/settings/metadata/endpoint/character/chat
 │   │   ├── services/            # 业务服务层
-│   │   │   ├── adapters/        #   LLM 适配器：openai/anthropic/gemini/llm_adapter/nobodywho（+ web stub）
-│   │   │   ├── api_service.dart #   模型调用分发（当前仅「接入」型：按 platform 路由）
-│   │   │   ├── app_image_cache.dart     #   图片统一缓存：CachedNetworkImageProvider / base64 LRU / FileImage + ResizeImage
-│   │   │   ├── retry_policy.dart        #   上游限流重试决策（429/5xx、Retry-After、2/6/15s 退避）
+│   │   │   ├── adapters/        #   LLM 适配器：openai/anthropic/gemini/llm_adapter/nobodywho
+│   │   │   ├── api_service.dart #   模型调用分发（按 platform 路由）
+│   │   │   ├── app_image_cache.dart     #   图片统一缓存（磁盘缓存 / base64 LRU / 降采样）
+│   │   │   ├── cloud_sync_service.dart  #   用户数据云端化同步服务（会话/消息/世界书增量漫游）
+│   │   │   ├── retry_policy.dart        #   上游限流重试决策（429/5xx、Retry-After、指数退避）
 │   │   │   ├── conversation_request_lock.dart # 同一对话串行锁
 │   │   │   ├── plot_option_parser.dart  #   剧情选项 JSON/文本三级解析
-│   │   │   ├── asr/tts/image_generation/web_search_service.dart  # 已直连实现，未收敛后端
-│   │   │   ├── online_character_service.dart   # 在线角色卡（后端 /api/characters）
-│   │   │   ├── community_api_service.dart      # 社区：帖子/点赞/评论/关注/用户主页
-│   │   │   ├── prompt_service.dart             # 多模态消息组装
-│   │   │   └── ...（preset/lorebook/regex/plugin/backup/import/export 等，共 34 个服务文件）
-│   │   ├── models/              # 14 个数据模型：character/chat_message/conversation/endpoint/
-│   │   │                        #   lorebook/persona/preset/regex_rule/plugin/chat_theme/
-│   │   │                        #   app_metadata/agent_run/banner_item/community_post
-│   │   ├── views/               # 按域分目录（character/chat/home/discover/profile/settings/
-│   │   │                        #   endpoint/lorebook/preset/regex/plugin/theme/more/
-│   │   │                        #   onboarding/debug/common）
-│   │   │                        #   common/ 含 cached_app_image（统一图片组件 + 预加载器）
-│   │   │                        #   discover/ 含 user_profile_page + post_detail_page
+│   │   │   ├── prompt_service.dart      #   多模态消息两遍拼装（46+ 宏、世界书扫描、Token 动态裁剪）
+│   │   │   └── ...（preset/lorebook/regex/plugin/backup/import/export 等）
+│   │   ├── models/              # 数据模型：character/chat_message/conversation/endpoint/lorebook 等
+│   │   ├── views/               # 按域分目录（character/chat/home/discover/profile/settings/endpoint 等）
 │   │   ├── route/               # GoRouter，43 条路由，ShellRoute 包裹 4 Tab
 │   │   ├── config/              # app_feature_flags.dart（localDeployEnabled = true）
-│   │   ├── theme/               # design_tokens（唯一来源）+ app_theme（浅/深双主题）+ tavo_brand
-│   │   ├── data/                # app_database.dart（SharedPreferences 持久化）
+│   │   ├── theme/               # design_tokens（单一来源）+ app_theme（浅/深双主题）
+│   │   ├── data/                # 本地数据层（双引擎架构）
+│   │   │   ├── app_database.dart        # 统一数据库门面（原生 SQLite 优先，自动降级 SharedPreferences）
+│   │   │   └── sqlite_storage.dart      # 原生 SQLite 高性能持久化引擎实现
 │   │   └── utils/               # image_data / random_order / multi_select 等工具类
-│   ├── android/app/src/main/    # APK 不含 GGUF；本地模型由端点页在线下载/导入到 App 私有 models/ 目录
-│   └── test/                    # 35 个测试文件（296 例：角色卡/PNG/世界书/角色库/社区/设置/
-│                                #   Provider 注册/对话菜单与背景/立绘背景/限流重试/图片缓存/多选/标签筛选/GGUF 导入/提示词模式）
+│   ├── android/                 # Android 原生工程（仅 arm64 极简打包，~55MB）
+│   ├── windows/                 # Windows C++ 原生 Runner 工程（CMake 构建链）
+│   └── test/                    # 35 个测试文件（296 例单元与集成测试）
+│
+├── Virtual_win/                 # Windows 桌面端专属工程与分发目录
+│   ├── README.md                # 桌面端完整使用、架构与构建说明
+│   ├── dist/                    # 绿色免安装运行目录（含 Virtual.exe 双击即开，不入库）
+│   ├── release/                 # 正式安装包输出目录（含 Virtual_Setup_v1.0.0.exe 安装向导，不入库）
+│   ├── src/                     # 桌面端主进程源码（main.js、package.json）
+│   ├── installer/               # Inno Setup 编译器配置（installer.iss、app_icon.ico）
+│   └── scripts/                 # 自动化脚本（build.ps1 一键构建打包、install_build_tools.bat）
 │
 ├── Virtual_background/          # Dart Frog 后端（端口 8080）
 │   ├── routes/
 │   │   ├── _middleware.dart     # 全局 CORS 中间件
-│   │   └── api/                 # 23 个 API 路由文件 / 26 个端点：health/metadata/app-info/banners、
-│   │                            #   characters(index,[id],[id]/export)、
-│   │                            #   auth(send-code/register/login/me/change-password/reset-password)、
-│   │                            #   users([id],me)、posts(index,[id],[id]/like,[id]/comments)、
-│   │                            #   follows(index,[userId])、banners、avatars/[file]、uploads/[file]
+│   │   └── api/                 # 26+ API 路由端点：health/metadata/auth/characters/users/posts/
+│   │                            #   conversations（会话漫游增量同步）、lorebooks（世界书漫游）、
+│   │                            #   orders（委托广场订单流转）、wallet（虚拟币与冻结托管）
 │   ├── lib/
-│   │   ├── config.dart          # 环境配置（DB/SMTP/JWT，全部走 env + --dart-define）
+│   │   ├── config.dart          # 环境配置（DB/SMTP/JWT，走 env + --dart-define）
+│   │   ├── sync_service.dart    # 用户数据云端化同步服务（会话/消息/世界书数据清洗与 upsert）
 │   │   ├── auth_service.dart    # bcrypt 口令、JWT 签发校验、验证码
-│   │   ├── avatar_url.dart      # 立绘 URL 解析器（相对路径 → 按请求来源补全）
 │   │   ├── character_card_mapper.dart # 角色卡映射/校验/共享 upsert SQL
-│   │   ├── community_mapper.dart      # 社区帖子 行→JSON 的**唯一**映射入口
-│   │   ├── path_param.dart      # 路径参数解码（dart_frog 不解码 %XX）
-│   │   └── database/            # db.dart（连接 + 降级）+ seed.dart（5 个种子角色）
-│   ├── tool/import_cards.dart   # 角色卡批量导入（PNG/JSON → PG upsert + 立绘落盘）
-│   ├── e2e_test.py              # 端到端脚本（28 项，覆盖注册→发帖→评论→关注→资料→改密→重置）
-│   ├── public/avatars/          # 5 张本地立绘（char-001~005.jpg）
-│   ├── serve.ps1                # 单端口预览启动器（含 App 壳禁缓存补丁）
-│   └── test/                    # 7 个测试文件（73 例）
+│   │   └── database/            # db.dart（连接 + 内存降级策略）+ seed.dart（种子数据）
+│   └── test/                    # 后端单元与 API 测试用例
 │
-├── Virtual_web/                 # React 官网（端口 5173）
+├── Virtual_web/                 # React 官网与创作者平台（端口 5173）
 │   └── src/
-│       ├── api/client.js        # API 封装（含 JWT token 管理）
-│       ├── state/auth.jsx       # 登录态（AuthProvider，/api/auth/me 启动校验）
-│       ├── lib/charaCard.js     # 角色卡解析/导出复用逻辑
-│       ├── pages/               # Home / Characters / Login / Register / Account / UserProfile
-│       ├── App.jsx / App.css    # 入口（顶栏登录态 + GitHub 入口）+ 深空设计系统
-│       └── assets/              # 静态资源
+│       ├── api/client.js        # API 封装（含 JWT 管理）
+│       ├── state/auth.jsx       # 登录态（AuthProvider）
+│       ├── pages/               # Home / Characters / Studio（创作者中心）/ Orders（委托广场）/ Account / UserProfile
+│       └── components/          # 创作者弹窗、确认框与组件库
 │
-├── docs/                        # 项目分析与战略评估文档
+├── modeltest/                   # 本地模型推理质量与模板探针实测脚本（MiniCPM5-2B GGUF）
+├── docs/                        # 项目设计、规范、架构分析与发布文档
+│   ├── archive/                 # 历史规范与任务归档（spec.md、tasks.md 等）
+│   ├── superpowers/             # 实施方案与设计计划
+│   └── legal/                   # 法律协议与隐私政策
+├── deploy/                      # 线上部署脚本与 Nginx 配置
 ├── .github/workflows/ci.yml     # CI：App analyze+test / 后端 analyze+test / Web lint+build
-└── README.md
+├── .gitignore                   # Git 忽略配置
+└── README.md                    # 本文档
 ```
 
 ## 四、各端功能与计划

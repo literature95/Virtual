@@ -56,6 +56,7 @@ export default {
     heroSloganEm: 'AI ソーシャル世界',
     heroSloganSub: 'を構築する —— ロールプレイ · ローカルファースト · マルチモデル',
     downloadAndroid: 'Android 版をダウンロード',
+    downloadWindows: 'Windows 版をダウンロード',
     browseCharacters: 'キャラクターを探す',
     capsuleModels: 'マルチモデル接続',
     capsuleMidnight: '深夜食堂',

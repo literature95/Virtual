@@ -56,6 +56,7 @@ export default {
     heroSloganEm: 'AI Social Realm',
     heroSloganSub: '— Roleplay · Local-first · Cross-model',
     downloadAndroid: 'Download Android APK',
+    downloadWindows: 'Download Windows Client',
     browseCharacters: 'Explore Characters',
     capsuleModels: 'Multi-model',
     capsuleMidnight: 'Midnight Diner',

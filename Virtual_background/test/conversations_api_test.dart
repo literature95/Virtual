@@ -18,9 +18,6 @@ class _MockRequestContext implements RequestContext {
   T read<T>() => throw UnimplementedError();
 
   @override
-  Map<String, dynamic> get mountedAt => {};
-
-  @override
   Map<String, String> get mountedParams => {};
 
   @override

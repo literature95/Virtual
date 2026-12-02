@@ -1,4 +1,4 @@
-# ── Dart / Flutter ──
+# 鈹€鈹€ Dart / Flutter 鈹€鈹€
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
@@ -9,59 +9,66 @@ build/
 *.g.dart.tmp
 local.properties
 
-# ── Node / Vite ──
+# ── Node / Vite / Desktop ──
 node_modules/
 dist/
+release/
+*.exe
 .vite/
 
-# ── IDE / 系统 ──
+# 鈹€鈹€ IDE / 绯荤粺 鈹€鈹€
 .idea/
 .vscode/
 *.swp
 Thumbs.db
 .DS_Store
 
-# ── 本地工具状态 ──
+# 鈹€鈹€ 鏈�湴宸ュ叿鐘舵€� 鈹€鈹€
 .workbuddy/
 .mason-cache/
 .mason_cache/
 *.log
-# 构建/测试的临时输出（沙箱里重定向出来的日志，不入库）
+# 鏋勫缓/娴嬭瘯鐨勪复鏃惰緭鍑猴紙娌欑�閲岄噸瀹氬悜鍑烘潵鐨勬棩蹇楋紝涓嶅叆搴擄級
 *_log.txt
 build_log.txt
 
-# ── 敏感文件 ──
+# 鈹€鈹€ 鏁忔劅鏂囦欢 鈹€鈹€
 .env
 .env.*
 *.keystore
-# 部署证书/私钥（ssl/ 含服务器私钥 .key，切勿入库）
+# 閮ㄧ讲璇佷功/绉侀挜锛坰sl/ 鍚�湇鍔″櫒绉侀挜 .key锛屽垏鍕垮叆搴擄級
 ssl/
 *.key
 
-# ── AI 生成图片临时产物（未确认不入库）──
+# 鈹€鈹€ AI 鐢熸垚鍥剧墖涓存椂浜х墿锛堟湭纭��涓嶅叆搴擄級鈹€鈹€
 generated-images/
 
-# ── 卡片解析派生缓存（10 万+ JSON，不入库）──
+# 鈹€鈹€ 鍗＄墖瑙ｆ瀽娲剧敓缂撳瓨锛�10 涓�+ JSON锛屼笉鍏ュ簱锛夆攢鈹€
 cards-js/
 
-# ── 调试残留（排查时重定向到仓库根的临时输出，不入库）──
-# 例如 ccv2_extracted.json / chars_out.txt / detail*.txt
+# 鈹€鈹€ 璋冭瘯娈嬬暀锛堟帓鏌ユ椂閲嶅畾鍚戝埌浠撳簱鏍圭殑涓存椂杈撳嚭锛屼笉鍏ュ簱锛夆攢鈹€
+# 渚嬪� ccv2_extracted.json / chars_out.txt / detail*.txt
 ccv2_extracted.json
 chars_out.txt
 detail*.txt
 *_err.txt
 
-# ── APK 部署验证临时文件 ──
+# 鈹€鈹€ APK 閮ㄧ讲楠岃瘉涓存椂鏂囦欢 鈹€鈹€
 .apk-verify.*.bin
 
-# ── 内置本地模型权重（单文件约 508MB，绝不入库）──
-# 打包时需要该文件存在，但由开发者本地放置/下载，不入库（否则仓库膨胀 500MB+）
+# 鈹€鈹€ 鍐呯疆鏈�湴妯″瀷鏉冮噸锛堝崟鏂囦欢绾� 508MB锛岀粷涓嶅叆搴擄級鈹€鈹€
+# 鎵撳寘鏃堕渶瑕佽�鏂囦欢瀛樺湪锛屼絾鐢卞紑鍙戣€呮湰鍦版斁缃�/涓嬭浇锛屼笉鍏ュ簱锛堝惁鍒欎粨搴撹啫鑳€ 500MB+锛�
 Virtual_app/android/app/src/main/assets/models/*.gguf
 *.gguf
 
-# web ������ʱ���push_web_dist.sh ��������ת�ļ���
+# web 部署临时产物（push_web_dist.sh 三步法中转文件）
 webdist.tgz
 
 # deploy temp archives
 webdist.tgz
 backend.tgz
+
+# ── Windows 桌面端编译与分发产物（~300MB+，不入库）──
+Virtual_win/dist/
+Virtual_win/release/
+

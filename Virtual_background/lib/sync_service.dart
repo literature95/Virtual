@@ -406,10 +406,10 @@ class SyncService {
       try {
         entries = jsonDecode(entries);
       } catch (_) {
-        entries = [];
+        entries = <dynamic>[];
       }
     }
-    if (entries is! List) entries = [];
+    if (entries is! List) entries = <dynamic>[];
 
     final createdAt = row['created_at'] is DateTime
         ? (row['created_at'] as DateTime).toUtc().toIso8601String()

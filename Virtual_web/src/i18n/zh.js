@@ -56,6 +56,7 @@ export default {
     heroSloganEm: 'AI 社交世界',
     heroSloganSub: '—— 角色扮演 · 本地优先 · 跨模型',
     downloadAndroid: '下载 Android 版',
+    downloadWindows: '下载 Windows 客户端',
     browseCharacters: '浏览角色卡',
     capsuleModels: '多模型接入',
     capsuleMidnight: '深夜食堂',

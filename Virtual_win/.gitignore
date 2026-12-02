@@ -1,0 +1,7 @@
+# Virtual Windows Desktop Build Artifacts
+dist/
+release/
+installer/*.iss
+*.exe
+*.zip
+*.log

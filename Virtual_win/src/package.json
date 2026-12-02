@@ -1,0 +1,8 @@
+{
+  "name": "virtual-desktop",
+  "version": "1.0.0",
+  "description": "Virtual AI - Desktop Client",
+  "main": "main.js",
+  "author": "Virtual Team",
+  "license": "MIT"
+}

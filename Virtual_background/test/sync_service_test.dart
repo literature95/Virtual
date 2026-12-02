@@ -109,7 +109,7 @@ void main() {
       expect(row['user_id'], equals('user_uuid'));
       expect(row['name'], equals('Fantasy World Lore'));
       expect(row['description'], equals('Main universe background'));
-      expect(row['entries'], isA<List>());
+      expect(row['entries'], isA<List<dynamic>>());
 
       final restored = SyncService.rowToLorebook({
         'id': row['id'],

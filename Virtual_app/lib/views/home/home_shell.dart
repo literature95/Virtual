@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../theme/tavo_brand.dart';
 import '../common/cosmos_background.dart';
+import '../desktop/desktop_workbench_shell.dart';
 import '../discover/compose_post_dialog.dart';
 
 /// 主框架 — 底栏 5 位：首页 | 发现 | 发布(＋) | 角色 | 我的
@@ -176,9 +177,15 @@ class HomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
+    final loc = GoRouterState.of(context).uri.path;
+
+    // ── 桌面端专属多列工作台模式 (>= 900px，适配 Windows 桌面端与宽屏) ──
+    if (screenWidth >= 900) {
+      return DesktopWorkbenchShell(currentPath: loc, child: child);
+    }
+
     final isWide = screenWidth >= 720;
     final index = _currentIndex(context);
-    final loc = GoRouterState.of(context).uri.path;
     // 对话窗口（/chat*）不显示底部导航栏 / 左侧导航栏（沉浸阅读区）
     final isChat = loc.startsWith('/chat');
 
