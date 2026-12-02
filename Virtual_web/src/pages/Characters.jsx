@@ -1273,6 +1273,11 @@ export default function Characters() {
           currentUser={user}
           onClose={() => setEditorTarget(null)}
           onSaved={handleEditorSaved}
+          onDeleted={() => {
+            setEditorTarget(null);
+            setSelected(null);
+            load();
+          }}
         />
       )}
     </div>

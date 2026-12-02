@@ -328,6 +328,31 @@ export default function Studio() {
     }
   };
 
+  const deleteCard = async (id, cardName, isDraft = false) => {
+    if (pubBusy) return;
+    const ok = await confirm({
+      title: isDraft ? '删除草稿' : '删除角色卡',
+      message: isDraft
+        ? `确定要彻底删除草稿「${cardName || '该角色卡'}」吗？\n删除后不可恢复。`
+        : `确定要彻底删除角色卡「${cardName || '该角色卡'}」吗？\n删除后该卡所有版本及社区展示均将被永久清除。`,
+      confirmText: '确认删除',
+      danger: true,
+    });
+    if (!ok) return;
+    setPubBusy(id);
+    try {
+      await api.deleteCharacter(id);
+      load();
+    } catch (e) {
+      await confirm.alert({
+        title: '删除失败',
+        message: e.message || '删除失败',
+      });
+    } finally {
+      setPubBusy(null);
+    }
+  };
+
   const publishedCards = (cards ?? []).filter((c) => c.published);
   const draftCards = (cards ?? []).filter((c) => !c.published);
 
@@ -595,18 +620,32 @@ export default function Studio() {
                         {pubBusy === c.id ? (t('studio.unpublishing') || '下架中…') : (t('studio.unpublishBtn') || '下架')}
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        className="studio-tile-pub-btn"
-                        disabled={pubBusy === c.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          publishDraft(c.id, c.name);
-                        }}
-                        title="发布到社区广场"
-                      >
-                        {pubBusy === c.id ? t('studio.publishing') : t('studio.publishBtn')}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="studio-tile-pub-btn"
+                          disabled={pubBusy === c.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            publishDraft(c.id, c.name);
+                          }}
+                          title="发布到社区广场"
+                        >
+                          {pubBusy === c.id ? t('studio.publishing') : t('studio.publishBtn')}
+                        </button>
+                        <button
+                          type="button"
+                          className="studio-tile-del-btn"
+                          disabled={pubBusy === c.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteCard(c.id, c.name, true);
+                          }}
+                          title="彻底删除该草稿"
+                        >
+                          🗑️
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -718,6 +757,10 @@ export default function Studio() {
           currentUser={user}
           onClose={() => setEditingCharacter(null)}
           onSaved={() => {
+            load();
+            setEditingCharacter(null);
+          }}
+          onDeleted={() => {
             load();
             setEditingCharacter(null);
           }}

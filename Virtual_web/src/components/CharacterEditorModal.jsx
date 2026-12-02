@@ -35,6 +35,7 @@ export default function CharacterEditorModal({
   currentUser,
   onClose,
   onSaved,
+  onDeleted,
 }) {
   const { t } = useI18n();
   const confirm = useConfirm();
@@ -443,6 +444,37 @@ export default function CharacterEditorModal({
       onClose();
     } catch (err) {
       setErrorMsg(err.message || '下架失败，请重试');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 彻底删除角色卡或草稿（仅发布者本人）
+  const handleDelete = async () => {
+    if (!isAuthor || !character?.id) return;
+    const isDraft = character?.published === false;
+    const cardTitle = name || character.name || '该卡片';
+    const ok = await confirm({
+      title: isDraft ? '删除草稿' : '删除角色卡',
+      message: isDraft
+        ? `确定要彻底删除草稿「${cardTitle}」吗？\n删除后不可恢复。`
+        : `确定要彻底删除角色卡「${cardTitle}」吗？\n删除后该卡所有版本及社区展示均将被永久清除。`,
+      confirmText: '确认删除',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      await api.deleteCharacter(character.id);
+      if (onDeleted) {
+        onDeleted(character);
+      } else if (onSaved) {
+        onSaved(null);
+      }
+      onClose();
+    } catch (err) {
+      setErrorMsg(err.message || '删除失败，请重试');
     } finally {
       setBusy(false);
     }
@@ -1131,48 +1163,70 @@ export default function CharacterEditorModal({
 
           {/* 按钮操作栏 */}
           <div className="editor-footer-actions">
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={onClose}
-              disabled={busy}
-            >
-              {t('common.cancel')}
-            </button>
-            {!isNew && character?.id && character?.published !== false && (
+            <div className="editor-footer-left">
+              {!isNew && character?.id && (
+                <>
+                  {character?.published !== false && (
+                    <button
+                      type="button"
+                      className="btn-danger-ghost"
+                      onClick={handleUnpublish}
+                      disabled={busy || !isAuthor}
+                      title="从社区下架该角色卡并移入草稿箱"
+                    >
+                      {busy ? '正在下架…' : '📦 下架角色卡'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-danger-ghost"
+                    onClick={handleDelete}
+                    disabled={busy || !isAuthor}
+                    title={character?.published === false ? '彻底删除该草稿' : '彻底删除该角色卡'}
+                  >
+                    {busy
+                      ? '正在删除…'
+                      : character?.published === false
+                        ? '🗑️ 删除草稿'
+                        : '🗑️ 删除角色卡'}
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="editor-footer-right">
               <button
                 type="button"
-                className="btn-danger-ghost"
-                onClick={handleUnpublish}
-                disabled={busy || !isAuthor}
-                title="从社区下架该角色卡并移入草稿箱"
+                className="btn-ghost"
+                onClick={onClose}
+                disabled={busy}
               >
-                {busy ? '正在下架…' : '📦 下架角色卡'}
+                {t('common.cancel')}
               </button>
-            )}
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() => handleSave(false)}
-              disabled={busy || !isAuthor}
-              title="保存修改到草稿箱（仅自己可见）"
-            >
-              {busy ? '正在保存…' : '存为草稿'}
-            </button>
-            <button
-              type="button"
-              className="auth-btn editor-primary-save"
-              onClick={() => handleSave(true)}
-              disabled={busy || !isAuthor}
-            >
-              {busy
-                ? '正在保存…'
-                : isNew
-                  ? '🚀 发布到社区'
-                  : saveMode === 'new_version'
-                    ? `发布新版本 v${customVersion || getNextVersion(characterVersion)}`
-                    : `覆盖更新 (v${characterVersion})`}
-            </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => handleSave(false)}
+                disabled={busy || !isAuthor}
+                title="保存修改到草稿箱（仅自己可见）"
+              >
+                {busy ? '正在保存…' : '存为草稿'}
+              </button>
+              <button
+                type="button"
+                className="auth-btn editor-primary-save"
+                onClick={() => handleSave(true)}
+                disabled={busy || !isAuthor}
+              >
+                {busy
+                  ? '正在保存…'
+                  : isNew
+                    ? '🚀 发布到社区'
+                    : saveMode === 'new_version'
+                      ? `发布新版本 v${customVersion || getNextVersion(characterVersion)}`
+                      : `覆盖更新 (v${characterVersion})`}
+              </button>
+            </div>
           </div>
         </div>
       </div>
