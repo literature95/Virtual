@@ -4,7 +4,7 @@
 set -e
 if [ ! -s /tmp/webdist.tar ]; then echo "missing /tmp/webdist.tar"; exit 1; fi
 find /var/www/virtual/dist -mindepth 1 -maxdepth 1 \
-  ! -name "app-release.apk" ! -name "app-release.apk.bak-*" ! -name "models" \
+  ! -name "app-release.apk" ! -name "app-release.apk.bak-*" ! -name "Virtual_Setup*" ! -name "*.exe" ! -name "models" \
   -exec rm -rf {} +
 tar -C /var/www/virtual/dist -xf /tmp/webdist.tar
 chmod -R a+rX /var/www/virtual/dist
