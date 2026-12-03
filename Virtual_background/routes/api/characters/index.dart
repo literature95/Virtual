@@ -79,7 +79,7 @@ Future<Response> _onGet(RequestContext context) async {
   }
 
   List<Map<String, dynamic>> chars;
-  int total = 0;
+  var total = 0;
 
   if (db.isAvailable) {
     try {
@@ -98,7 +98,7 @@ Future<Response> _onGet(RequestContext context) async {
             '  SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
             '  greeting, first_message, persona, personality, creator, character_version, updated_at, popularity, '
             '  published FROM characters WHERE author_user_id = @me::uuid '
-            '  ORDER BY id, updated_at DESC'
+            '  ORDER BY id, updated_at DESC '
             ') sub ORDER BY updated_at DESC NULLS LAST'
             '${hasPagination ? ' LIMIT @limit OFFSET @offset' : ''}',
           ),
@@ -149,7 +149,7 @@ Future<Response> _onGet(RequestContext context) async {
             '  greeting, first_message, persona, personality, creator, character_version, updated_at, popularity '
             '  FROM characters WHERE author_user_id = @a::uuid '
             '  AND COALESCE(published, TRUE) '
-            '  ORDER BY id, updated_at DESC'
+            '  ORDER BY id, updated_at DESC '
             ') sub ORDER BY updated_at DESC NULLS LAST'
             '${hasPagination ? ' LIMIT @limit OFFSET @offset' : ''}',
           ),
@@ -195,7 +195,7 @@ Future<Response> _onGet(RequestContext context) async {
             '  SELECT DISTINCT ON (id) id, name, description, avatar_url, tags, '
             '  greeting, first_message, persona, personality, creator, character_version, updated_at, popularity '
             '  FROM characters WHERE COALESCE(published, TRUE) '
-            '  ORDER BY id, updated_at DESC'
+            '  ORDER BY id, updated_at DESC '
             ') sub ORDER BY updated_at DESC NULLS LAST'
             '${hasPagination ? ' LIMIT @limit OFFSET @offset' : ''}',
           ),

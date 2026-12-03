@@ -28,7 +28,7 @@ Future<Response> onRequest(RequestContext context, String id) async {
   } catch (_) {
     return Response(statusCode: 400, body: 'Bad Request: expected JSON');
   }
-  final published = body is Map ? body['published'] == true : false;
+  final published = body is Map && body['published'] == true;
 
   final db = AppDatabase.instance;
   if (!db.isAvailable) await db.init();

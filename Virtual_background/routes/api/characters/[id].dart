@@ -134,7 +134,7 @@ SELECT c.id, c.name, c.nickname, c.description, c.personality, c.scenario,
           'author_avatar': authorAvatar,
           'updated_at': r['updated_at']?.toIso8601String(),
           'popularity': (r['popularity'] as num?)?.toInt() ?? 0,
-          'published': r['published'] == null ? true : (r['published'] == true),
+          'published': r['published'] == null || (r['published'] == true),
         };
       }
     } catch (e) {
@@ -177,10 +177,9 @@ SELECT c.id, c.name, c.nickname, c.description, c.personality, c.scenario,
   final body = CharacterCardMapper.toApiJson(
     {
       ...result,
-      if (authorUserId != null) 'author_user_id': authorUserId,
-      if (authorNickname != null) 'author_nickname': authorNickname,
-      if (resolvedAuthorAvatar != null)
-        'author_avatar': resolvedAuthorAvatar,
+      'author_user_id': ?authorUserId,
+      'author_nickname': ?authorNickname,
+      'author_avatar': ?resolvedAuthorAvatar,
       'character_book': book,
     },
     avatarUrl: resolvedAvatar,
@@ -341,9 +340,9 @@ Future<Response> _onUpdate(RequestContext context, String characterId) async {
           body: {'error': '头像图片不能超过 10MB'},
         );
       }
-      final targetVersion = versionParam?.isNotEmpty == true
+      final targetVersion = versionParam?.isNotEmpty ?? false
           ? versionParam!
-          : (cardData['character_version']?.toString().isNotEmpty == true
+          : (cardData['character_version']?.toString().isNotEmpty ?? false
               ? cardData['character_version'].toString()
               : '1.0');
       final filename =
@@ -403,7 +402,7 @@ Future<Response> _onUpdate(RequestContext context, String characterId) async {
   if (isOverwrite) {
     targetVersion = (versionParam != null && versionParam.isNotEmpty)
         ? versionParam
-        : (cardData['character_version']?.toString().isNotEmpty == true
+        : (cardData['character_version']?.toString().isNotEmpty ?? false
             ? cardData['character_version'].toString()
             : currentVersion);
   } else {

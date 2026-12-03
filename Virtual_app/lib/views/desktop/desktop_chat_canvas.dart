@@ -241,7 +241,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: DesktopTheme.sidebarBg(context).withOpacity(0.9),
+        color: DesktopTheme.sidebarBg(context).withValues(alpha: 0.9),
         border: Border(bottom: BorderSide(color: borderColor)),
       ),
       child: Row(
@@ -249,7 +249,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
           // 角色头像
           CircleAvatar(
             radius: 18,
-            backgroundColor: theme.colorScheme.primary.withOpacity(0.2),
+            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
             child: Text(
               character?.name.isNotEmpty == true
                   ? character!.name.characters.first
@@ -288,7 +288,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withOpacity(0.12),
+                          color: theme.colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -479,20 +479,34 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                 final backend = settings.backendBaseUrl;
                 final token = auth.token ?? '';
                 if (backend.isNotEmpty && token.isNotEmpty && AppDatabase.isInitialized) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('正在执行多端数据漫游同步...'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
                   syncService.syncAll(
                     backendUrl: backend,
                     token: token,
                     db: AppDatabase.instance,
-                  );
+                  ).then((success) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(success ? '多端数据漫游同步完成' : '同步失败，请检查网络或后端配置'),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  });
                 }
               }
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: badgeColor.withOpacity(0.12),
+                color: badgeColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: badgeColor.withOpacity(0.35)),
+                border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -602,7 +616,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                           '(${v.gender} · ${v.locale})',
                           style: TextStyle(
                             fontSize: 11,
-                            color: theme.colorScheme.onSurface.withOpacity(0.5),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                         ),
                       ],
@@ -611,7 +625,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                       v.description,
                       style: TextStyle(
                         fontSize: 11,
-                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
@@ -658,7 +672,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                   '选择您想要导出的文件格式，点击直接复制导出内容到剪贴板：',
                   style: TextStyle(
                     fontSize: 13,
-                    color: Theme.of(ctx).colorScheme.onSurface.withOpacity(0.7),
+                    color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.7),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -778,7 +792,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.06),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
                 child: Row(
                   children: [
                     const Icon(Icons.looks_one_outlined, size: 16),
@@ -816,7 +830,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                color: Theme.of(context).colorScheme.secondary.withOpacity(0.06),
+                color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.06),
                 child: Row(
                   children: [
                     const Icon(Icons.looks_two_outlined, size: 16),
@@ -933,14 +947,14 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
             Icon(
               Icons.chat_bubble_outline,
               size: 48,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
             ),
             const SizedBox(height: 12),
             Text(
               '准备好和「${character?.name ?? '角色'}」交流了吗？',
               style: TextStyle(
                 fontSize: 14,
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
               ),
             ),
             const SizedBox(height: 6),
@@ -1097,7 +1111,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
             border: Border.all(color: borderColor, width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.06),
+                color: Colors.black.withValues(alpha: 0.06),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -1168,7 +1182,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                     hintText: '输入消息… (Enter 发送，Shift + Enter 换行)',
                     hintStyle: TextStyle(
                       fontSize: 13,
-                      color: theme.colorScheme.onSurface.withOpacity(0.4),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
                     ),
                     border: InputBorder.none,
                     isDense: true,
@@ -1197,7 +1211,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                           'Enter 发送 · Shift+Enter 换行',
                           style: TextStyle(
                             fontSize: 11,
-                            color: theme.colorScheme.onSurface.withOpacity(0.35),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
                           ),
                         ),
                       ],
@@ -1264,7 +1278,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: theme.colorScheme.primary.withOpacity(0.3),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -1285,7 +1299,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                 '沉浸式 AI 角色扮演与互动叙事客户端',
                 style: TextStyle(
                   fontSize: 13,
-                  color: theme.colorScheme.onSurface.withOpacity(0.55),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
                 ),
               ),
               const SizedBox(height: 28),
@@ -1343,9 +1357,9 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: Colors.grey.withOpacity(0.3)),
+            border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
           ),
           child: Text(
             keys,
@@ -1360,7 +1374,7 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
           desc,
           style: TextStyle(
             fontSize: 12,
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
           ),
         ),
       ],
@@ -1506,7 +1520,7 @@ class _DesktopMessageBubbleState extends State<_DesktopMessageBubble> {
             if (!isUser) ...[
               CircleAvatar(
                 radius: 16,
-                backgroundColor: theme.colorScheme.primary.withOpacity(0.2),
+                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
                 child: Text(
                   widget.character?.name.isNotEmpty == true
                       ? widget.character!.name.characters.first
@@ -1535,7 +1549,7 @@ class _DesktopMessageBubbleState extends State<_DesktopMessageBubble> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurface.withOpacity(0.55),
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
                       ),
                     ),
                   ),
@@ -1624,7 +1638,7 @@ class _DesktopMessageBubbleState extends State<_DesktopMessageBubble> {
               const SizedBox(width: 10),
               CircleAvatar(
                 radius: 16,
-                backgroundColor: theme.colorScheme.secondary.withOpacity(0.2),
+                backgroundColor: theme.colorScheme.secondary.withValues(alpha: 0.2),
                 child: const Icon(Icons.person, size: 16),
               ),
             ],

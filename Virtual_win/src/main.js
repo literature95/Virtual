@@ -219,10 +219,12 @@ function createWindow(port) {
     }
   });
 
-  // 日志记录
-  const logFile = path.join(__dirname, 'renderer.log');
+  // 日志记录：安全写入用户数据目录，避免安装目录只读环境导致的异常
+  const logFile = path.join(app.getPath('userData'), 'renderer.log');
   mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
-    fs.appendFileSync(logFile, `[Console] [${level}] ${message} (${sourceId}:${line})\n`);
+    try {
+      fs.appendFileSync(logFile, `[Console] [${level}] ${message} (${sourceId}:${line})\n`);
+    } catch (_) {}
   });
 
   mainWindow.loadURL(`http://127.0.0.1:${port}`);
@@ -288,7 +290,9 @@ ipcMain.on('window-action', (event, action, data) => {
       mainWindow.webContents.setZoomLevel(0);
       break;
     case 'open-url':
-      if (data) shell.openExternal(data);
+      if (data && typeof data === 'string' && (data.startsWith('http://') || data.startsWith('https://'))) {
+        shell.openExternal(data);
+      }
       break;
   }
 });

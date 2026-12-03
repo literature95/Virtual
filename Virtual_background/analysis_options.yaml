@@ -1,5 +1,9 @@
 include: package:dart_frog_lint/recommended.yaml
 
+analyzer:
+  errors:
+    included_file_warning: ignore
+
 # 服务端项目：放宽对内部服务无意义的噪音 lint
 # （80 字符行宽、强制文档注释、编译期环境变量属 dart_frog 模板正当用法）
 linter:
@@ -10,6 +14,9 @@ linter:
     omit_local_variable_types: false
     avoid_redundant_argument_values: false
     always_use_package_imports: false
+    avoid_catches_without_on_clauses: false
+    cascade_invocations: false
+    avoid_dynamic_calls: false
     # 角色卡文案（description / example_messages 等）必须精确换行书写：
     # 多一个前导空行就等于往 prompt 里注入一行空白，故禁用该规则。
     leading_newlines_in_multiline_strings: false

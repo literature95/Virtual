@@ -276,7 +276,7 @@ class _DesktopInspectorPanelState extends State<DesktopInspectorPanel>
 
   Widget _avatarFallback(Character c) {
     return Container(
-      color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
       child: Center(
         child: Text(
           c.name.isNotEmpty ? c.name.characters.first : '?',
@@ -388,7 +388,7 @@ class _DesktopInspectorPanelState extends State<DesktopInspectorPanel>
             '数值越高回复越发散且具有创造力，越低回复越严谨稳定。',
             style: TextStyle(
               fontSize: 11,
-              color: theme.colorScheme.onSurface.withOpacity(0.5),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
           const SizedBox(height: 16),
@@ -520,7 +520,7 @@ class _DesktopInspectorPanelState extends State<DesktopInspectorPanel>
                       : '该角色卡使用内置的 character_book 设定或全局设定。',
                   style: TextStyle(
                     fontSize: 11,
-                    color: theme.colorScheme.onSurface.withOpacity(0.55),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
                   ),
                 ),
               ],
@@ -561,7 +561,7 @@ class _DesktopInspectorPanelState extends State<DesktopInspectorPanel>
                   style: TextStyle(
                     fontSize: 11,
                     height: 1.5,
-                    color: theme.colorScheme.onSurface.withOpacity(0.7),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                   ),
                 ),
               ],

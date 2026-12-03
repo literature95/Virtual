@@ -97,7 +97,7 @@ class CharacterCardMapper {
         c['author_nickname']?.toString() ?? c['authorNickname']?.toString();
     final authorAvatar =
         c['author_avatar']?.toString() ?? c['authorAvatar']?.toString();
-    final published = c['published'] == null ? true : (c['published'] == true);
+    final published = c['published'] == null || (c['published'] == true);
     final updatedAt = c['updated_at']?.toString() ?? c['updatedAt']?.toString();
     final popularity =
         c['popularity'] is num ? (c['popularity'] as num).toInt() : 0;
@@ -187,7 +187,7 @@ class CharacterCardMapper {
         ? (c['popularity'] as num).toInt()
         : 0;
     final tags = decodeJson<List<String>>(c['tags'], const <String>[]);
-    final published = c['published'] == null ? true : (c['published'] == true);
+    final published = c['published'] == null || (c['published'] == true);
 
     return {
       // 权威 snake_case 标准字段
@@ -225,7 +225,7 @@ class CharacterCardMapper {
   /// 这里统一兜住，路由层不再各自实现解析。
   static T decodeJson<T>(dynamic raw, T fallback) {
     if (raw == null) return fallback;
-    dynamic value = raw;
+    var value = raw;
     if (raw is String) {
       if (raw.isEmpty) return fallback;
       try {
@@ -437,7 +437,7 @@ INSERT INTO characters (
 
   /// 自动计算下一个版本号（例如 1.0 -> 1.1，1.9 -> 1.10，1.0.0 -> 1.0.1）
   static String nextVersion(String currentVersion) {
-    final v = currentVersion.trim().replaceFirst(RegExp(r'^[vV]'), '');
+    final v = currentVersion.trim().replaceFirst(RegExp('^[vV]'), '');
     if (v.isEmpty) return '1.1';
     final parts = v.split('.');
     if (parts.length == 1) {

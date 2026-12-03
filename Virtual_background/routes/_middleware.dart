@@ -4,7 +4,7 @@ import 'package:dart_frog/dart_frog.dart';
 Map<String, String> _corsHeaders(Response res) => {
       ...res.headers,
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, PATCH, OPTIONS',
       'Access-Control-Allow-Headers': '*',
     };
 

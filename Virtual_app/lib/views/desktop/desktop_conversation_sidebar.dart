@@ -137,7 +137,7 @@ class _DesktopConversationSidebarState
           child: Row(
             children: [
               Icon(Icons.edit_outlined, size: 18),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Text('重命名'),
             ],
           ),
@@ -147,7 +147,7 @@ class _DesktopConversationSidebarState
           child: Row(
             children: [
               Icon(Icons.file_download_outlined, size: 18),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Text('导出为 Markdown'),
             ],
           ),
@@ -157,7 +157,7 @@ class _DesktopConversationSidebarState
           child: Row(
             children: [
               Icon(Icons.cleaning_services_outlined, size: 18),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Text('清空消息'),
             ],
           ),
@@ -168,7 +168,7 @@ class _DesktopConversationSidebarState
           child: Row(
             children: [
               Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Text('删除对话', style: TextStyle(color: Colors.redAccent)),
             ],
           ),
@@ -368,7 +368,7 @@ class _DesktopConversationSidebarState
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withOpacity(0.15),
+                          color: theme.colorScheme.primary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -410,7 +410,7 @@ class _DesktopConversationSidebarState
                 hintText: '搜索对话标题…',
                 hintStyle: TextStyle(
                     fontSize: 13,
-                    color: theme.colorScheme.onSurface.withOpacity(0.4)),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.4)),
                 isDense: true,
                 prefixIcon: const Icon(Icons.search, size: 18),
                 suffixIcon: _searchQuery.isNotEmpty
@@ -468,7 +468,7 @@ class _DesktopConversationSidebarState
                           Icon(
                             Icons.forum_outlined,
                             size: 44,
-                            color: theme.colorScheme.onSurface.withOpacity(0.3),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -477,7 +477,7 @@ class _DesktopConversationSidebarState
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color:
-                                  theme.colorScheme.onSurface.withOpacity(0.6),
+                                  theme.colorScheme.onSurface.withValues(alpha: 0.6),
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -486,7 +486,7 @@ class _DesktopConversationSidebarState
                             style: TextStyle(
                               fontSize: 12,
                               color:
-                                  theme.colorScheme.onSurface.withOpacity(0.4),
+                                  theme.colorScheme.onSurface.withValues(alpha: 0.4),
                             ),
                           ),
                         ],
@@ -546,12 +546,12 @@ class _DesktopConversationSidebarState
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected
-              ? theme.colorScheme.primary.withOpacity(0.18)
+              ? theme.colorScheme.primary.withValues(alpha: 0.18)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: isSelected
-                ? theme.colorScheme.primary.withOpacity(0.4)
+                ? theme.colorScheme.primary.withValues(alpha: 0.4)
                 : Colors.transparent,
           ),
         ),
@@ -562,7 +562,7 @@ class _DesktopConversationSidebarState
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
             color: isSelected
                 ? theme.colorScheme.primary
-                : theme.colorScheme.onSurface.withOpacity(0.7),
+                : theme.colorScheme.onSurface.withValues(alpha: 0.7),
           ),
         ),
       ),
@@ -599,13 +599,13 @@ class _DesktopConversationCardState extends State<_DesktopConversationCard> {
     final isSelected = widget.isSelected;
 
     final bgColor = isSelected
-        ? theme.colorScheme.primary.withOpacity(0.14)
+        ? theme.colorScheme.primary.withValues(alpha: 0.14)
         : (_isHovering
             ? DesktopTheme.cardHover(context)
             : Colors.transparent);
 
     final borderColor = isSelected
-        ? theme.colorScheme.primary.withOpacity(0.6)
+        ? theme.colorScheme.primary.withValues(alpha: 0.6)
         : (_isHovering
             ? DesktopTheme.borderColor(context)
             : Colors.transparent);
@@ -631,7 +631,7 @@ class _DesktopConversationCardState extends State<_DesktopConversationCard> {
               // 角色头像缩略图
               CircleAvatar(
                 radius: 18,
-                backgroundColor: theme.colorScheme.primary.withOpacity(0.2),
+                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
                 child: Text(
                   conv.title.isNotEmpty ? conv.title.characters.first : '?',
                   style: TextStyle(
@@ -681,7 +681,7 @@ class _DesktopConversationCardState extends State<_DesktopConversationCard> {
                             style: TextStyle(
                               fontSize: 11,
                               color:
-                                  theme.colorScheme.onSurface.withOpacity(0.4),
+                                  theme.colorScheme.onSurface.withValues(alpha: 0.4),
                             ),
                           ),
                       ],
@@ -693,7 +693,7 @@ class _DesktopConversationCardState extends State<_DesktopConversationCard> {
                           : '开始新对话…',
                       style: TextStyle(
                         fontSize: 12,
-                        color: theme.colorScheme.onSurface.withOpacity(0.55),
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -803,7 +803,7 @@ class _DesktopCharacterPickerDialog extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: theme.colorScheme.onSurface
-                                          .withOpacity(0.5),
+                                          .withValues(alpha: 0.5),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,

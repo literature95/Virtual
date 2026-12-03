@@ -44,7 +44,7 @@ Map<String, dynamic> row({
       'likes': likes,
       'liked_by_me': likedByMe,
       'comments': comments,
-      if (isFollowingAuthor != null) 'is_following_author': isFollowingAuthor,
+      'is_following_author': ?isFollowingAuthor,
     };
 
 void main() {

@@ -53,7 +53,7 @@ Future<Response> onRequest(RequestContext context) async {
   }
   final conn = (await db.connection)!;
 
-  int total = 0;
+  var total = 0;
   if (hasPagination) {
     final countRes = await conn.execute(
       Sql.named('SELECT COUNT(*)::int FROM follows WHERE follower_id = @me::uuid'),

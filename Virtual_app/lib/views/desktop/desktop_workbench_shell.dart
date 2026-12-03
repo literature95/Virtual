@@ -10,6 +10,7 @@ import '../../providers/character_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/tavo_brand.dart';
+import '../common/app_dialogs.dart';
 import 'desktop_chat_canvas.dart';
 import 'desktop_conversation_sidebar.dart';
 import 'desktop_inspector_panel.dart';
@@ -222,92 +223,111 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
 
           const SizedBox(height: 4),
 
-          // 核心发现与交互区 (第一组)
-          _buildActivityItem(
-            context: context,
-            icon: Icons.storefront_outlined,
-            activeIcon: Icons.storefront_rounded,
-            label: '广场',
-            isActive: isHome,
-            onTap: () => context.go('/home'),
-          ),
-          _buildActivityItem(
-            context: context,
-            icon: Icons.chat_bubble_outline_rounded,
-            activeIcon: Icons.chat_bubble_rounded,
-            label: '对话',
-            isActive: isChat,
-            onTap: () => context.go('/chat'),
-          ),
-          _buildActivityItem(
-            context: context,
-            icon: Icons.face_3_outlined,
-            activeIcon: Icons.face_3_rounded,
-            label: '角色',
-            isActive: isCharacters,
-            onTap: () => context.go('/characters'),
-          ),
-          _buildActivityItem(
-            context: context,
-            icon: Icons.explore_outlined,
-            activeIcon: Icons.explore_rounded,
-            label: '社区',
-            isActive: isDiscover,
-            onTap: () => context.go('/discover'),
-          ),
-          _buildActivityItem(
-            context: context,
-            icon: Icons.person_outline_rounded,
-            activeIcon: Icons.person_rounded,
-            label: '我的',
-            isActive: isProfile,
-            onTap: () {
-              final auth = context.read<AuthProvider>();
-              if (!auth.isLoggedIn) {
-                showDesktopLoginDialog(context);
-              } else {
-                context.go('/profile');
-              }
-            },
-          ),
+          // 导航项区域（支持低分辨率屏幕滚动防溢出）
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 核心发现与交互区 (第一组)
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.storefront_outlined,
+                    activeIcon: Icons.storefront_rounded,
+                    label: '广场',
+                    isActive: isHome,
+                    onTap: () => context.go('/home'),
+                  ),
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.chat_bubble_outline_rounded,
+                    activeIcon: Icons.chat_bubble_rounded,
+                    label: '对话',
+                    isActive: isChat,
+                    onTap: () => context.go('/chat'),
+                  ),
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.face_3_outlined,
+                    activeIcon: Icons.face_3_rounded,
+                    label: '角色',
+                    isActive: isCharacters,
+                    onTap: () => context.go('/characters'),
+                  ),
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.explore_outlined,
+                    activeIcon: Icons.explore_rounded,
+                    label: '社区',
+                    isActive: isDiscover,
+                    onTap: () => context.go('/discover'),
+                  ),
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.person_outline_rounded,
+                    activeIcon: Icons.person_rounded,
+                    label: '我的',
+                    isActive: isProfile,
+                    onTap: () {
+                      final auth = context.read<AuthProvider>();
+                      if (!auth.isLoggedIn) {
+                        showDesktopLoginDialog(context);
+                      } else {
+                        context.go('/profile');
+                      }
+                    },
+                  ),
 
-          // 分组分隔线
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: borderColor.withOpacity(0.6),
+                  // 分组分隔线
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: borderColor.withValues(alpha: 0.6),
+                    ),
+                  ),
+
+                  // 工具与设置区 (第二组)
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.auto_stories_outlined,
+                    activeIcon: Icons.auto_stories_rounded,
+                    label: '世界书',
+                    isActive: isLorebooks,
+                    onTap: () => context.go('/lorebooks'),
+                  ),
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.hub_outlined,
+                    activeIcon: Icons.hub_rounded,
+                    label: '模型端点',
+                    isActive: isEndpoints,
+                    onTap: () => context.go('/endpoints'),
+                  ),
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.settings_outlined,
+                    activeIcon: Icons.settings_rounded,
+                    label: '设置',
+                    isActive: isSettings,
+                    onTap: () => context.push('/settings'),
+                  ),
+                ],
+              ),
             ),
           ),
 
-          // 工具与设置区 (第二组)
-          _buildActivityItem(
-            context: context,
-            icon: Icons.auto_stories_outlined,
-            activeIcon: Icons.auto_stories_rounded,
-            label: '世界书',
-            isActive: isLorebooks,
-            onTap: () => context.go('/lorebooks'),
-          ),
-          _buildActivityItem(
-            context: context,
-            icon: Icons.hub_outlined,
-            activeIcon: Icons.hub_rounded,
-            label: '模型端点',
-            isActive: isEndpoints,
-            onTap: () => context.go('/endpoints'),
-          ),
-          _buildActivityItem(
-            context: context,
-            icon: Icons.settings_outlined,
-            activeIcon: Icons.settings_rounded,
-            label: '设置',
-            isActive: isSettings,
-            onTap: () => context.push('/settings'),
-          ),
+          const SizedBox(height: 6),
 
-          const Spacer(),
+          // 仿抖音 PC：底部移动端 App 下载指引卡片
+          _buildAppDownloadCard(context),
+          const SizedBox(height: 4),
+
+          // 仿抖音 PC：底部版权与版本号
+          _buildCopyrightInfo(context),
+          const SizedBox(height: 4),
 
           // 桌面端底部实用工具栏 (意见反馈, 快捷键, 设置)
           _buildBottomUtilityBar(context),
@@ -382,12 +402,288 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     );
   }
 
+  /// 仿抖音 PC：左下角移动端下载指引卡片
+  Widget _buildAppDownloadCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E212C) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isDark ? const Color(0xFF2B2F3D) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                TavoBrand.logo(size: 16),
+                const SizedBox(width: 6),
+                Text(
+                  'Virtual 移动端',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '随时随地 多端畅聊',
+              style: TextStyle(
+                fontSize: 10,
+                color: isDark ? const Color(0xFF8C909F) : const Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 26,
+              child: ElevatedButton(
+                onPressed: () => _showAppDownloadDialog(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF20D5EC),
+                  foregroundColor: const Color(0xFF0F141C),
+                  elevation: 0,
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+                child: const Text(
+                  '下载 APP',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 仿抖音 PC：底部版本与版权微标
+  Widget _buildCopyrightInfo(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = isDark ? const Color(0xFF555B6D) : const Color(0xFF94A3B8);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '2026 © Virtual',
+            style: TextStyle(
+              fontSize: 10,
+              color: textColor,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            'v1.0.0 正式版',
+            style: TextStyle(
+              fontSize: 9.5,
+              color: textColor.withValues(alpha: 0.8),
+              height: 1.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 弹出移动端下载对话框（真机可扫码、直接下载与复制直链）
+  void _showAppDownloadDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    const downloadUrl = 'https://virtual.literature95.com/download/virtual.apk';
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: isDark ? const Color(0xFF1E212B) : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: isDark ? const Color(0xFF2C303E) : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          TavoBrand.logo(size: 24),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Virtual 移动端下载',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                        ],
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        splashRadius: 18,
+                        color: isDark ? Colors.white54 : Colors.black54,
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    width: 148,
+                    height: 148,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF20D5EC), width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF20D5EC).withValues(alpha: 0.2),
+                          blurRadius: 12,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Image.asset(
+                        'assets/images/app_download_qr.png',
+                        width: 132,
+                        height: 132,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.qr_code_2_rounded,
+                              size: 80,
+                              color: Colors.black87,
+                            ),
+                            Text(
+                              '扫码直接下载',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    '手机扫码直接下载 Android 安装包',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark ? Colors.white : Colors.black87,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '支持 Android / iOS PWA / Web 多端数据漫游',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark ? const Color(0xFF8C909F) : const Color(0xFF64748B),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Clipboard.setData(const ClipboardData(
+                              text: downloadUrl,
+                            ));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('已复制 Android APK 下载地址到剪贴板！'),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.copy_rounded, size: 16),
+                          label: const Text('复制直链'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                            side: BorderSide(
+                              color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () async {
+                            await openExternalUrl(downloadUrl);
+                          },
+                          icon: const Icon(Icons.download_rounded, size: 16),
+                          label: const Text('立即下载'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF20D5EC),
+                            foregroundColor: const Color(0xFF0F141C),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   /// 底部三联功能图标栏 (意见反馈, 快捷键, 设置)
   Widget _buildBottomUtilityBar(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final iconColor = isDark ? const Color(0xFF7E8494) : const Color(0xFF64748B);
-    final hoverColor = isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05);
+    final hoverColor = isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),

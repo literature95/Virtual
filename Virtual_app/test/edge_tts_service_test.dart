@@ -4,7 +4,7 @@ import 'package:virtual/services/edge_tts_service.dart';
 void main() {
   group('EdgeTtsService Tests', () {
     test('Default voice catalog contains neural voices', () {
-      final voices = EdgeTtsService.defaultVoices;
+      const voices = EdgeTtsService.defaultVoices;
       expect(voices.length, greaterThanOrEqualTo(6));
       expect(voices.any((v) => v.id == 'zh-CN-XiaoxiaoNeural'), isTrue);
       expect(voices.any((v) => v.id == 'zh-CN-YunxiNeural'), isTrue);

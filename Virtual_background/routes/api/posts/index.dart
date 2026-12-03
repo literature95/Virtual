@@ -61,7 +61,7 @@ Future<Response> _onGet(RequestContext context) async {
       return Response.json(body: <Map<String, dynamic>>[]);
     }
 
-    int total = 0;
+    var total = 0;
     if (hasPagination) {
       final countRes = await conn.execute(
         Sql.named('SELECT COUNT(*)::int FROM post_likes pl WHERE pl.user_id = @me::uuid'),
@@ -101,7 +101,7 @@ LIMIT @limit OFFSET @offset
     return Response.json(body: items);
   }
 
-  int total = 0;
+  var total = 0;
   if (hasPagination) {
     final countRes = await conn.execute(Sql.named('''
 SELECT COUNT(*)::int FROM community_posts p

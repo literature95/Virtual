@@ -9,11 +9,11 @@ void main() {
       expect(sql, contains('id text not null'));
       expect(sql, contains('user_id uuid not null references users(id)'));
       expect(sql, contains('character_id text not null'));
-      expect(sql, contains('title text not null default \'\''));
+      expect(sql, contains("title text not null default ''"));
       expect(sql, contains('is_pinned boolean not null default false'));
       expect(sql, contains('unread_count int not null default 0'));
       expect(sql, contains('last_message text'));
-      expect(sql, contains('data jsonb default \'{}\''));
+      expect(sql, contains("data jsonb default '{}'"));
       expect(sql, contains('primary key (id, user_id)'));
     });
 
@@ -25,7 +25,7 @@ void main() {
       expect(sql, contains('user_id uuid not null references users(id)'));
       expect(sql, contains('role text not null'));
       expect(sql, contains('content text not null'));
-      expect(sql, contains('data jsonb default \'{}\''));
+      expect(sql, contains("data jsonb default '{}'"));
       expect(sql, contains('primary key (id, user_id)'));
     });
 
@@ -35,9 +35,9 @@ void main() {
       expect(sql, contains('id text not null'));
       expect(sql, contains('user_id uuid not null references users(id)'));
       expect(sql, contains('name text not null'));
-      expect(sql, contains('description text not null default \'\''));
-      expect(sql, contains('entries jsonb not null default \'[]\''));
-      expect(sql, contains('data jsonb default \'{}\''));
+      expect(sql, contains("description text not null default ''"));
+      expect(sql, contains("entries jsonb not null default '[]'"));
+      expect(sql, contains("data jsonb default '{}'"));
       expect(sql, contains('primary key (id, user_id)'));
     });
 
