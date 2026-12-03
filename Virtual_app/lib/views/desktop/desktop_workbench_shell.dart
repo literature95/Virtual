@@ -21,6 +21,7 @@ import 'desktop_home_view.dart';
 import 'desktop_inspector_panel.dart';
 import 'desktop_login_dialog.dart';
 import 'desktop_lorebook_view.dart';
+import 'desktop_profile_view.dart';
 import 'desktop_secondary_page_host.dart';
 import 'desktop_theme.dart';
 
@@ -1272,6 +1273,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     }
     if (path.startsWith('/settings')) {
       return const DesktopSettingsView();
+    }
+    if (path.startsWith('/profile')) {
+      return const DesktopProfileView();
     }
     if (path.startsWith('/regex')) {
       return DesktopSecondaryPageHost(
