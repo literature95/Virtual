@@ -43,6 +43,7 @@ import '../views/order/create_order_page.dart';
 import '../views/order/my_orders_page.dart';
 import '../views/order/order_detail_page.dart';
 import '../views/wallet/wallet_page.dart';
+import '../views/desktop/desktop_arena_view.dart';
 
 /// 应用路由表。
 ///
@@ -157,6 +158,10 @@ class AppRouter {
           GoRoute(
             path: '/endpoints',
             builder: (context, state) => const EndpointListPage(),
+          ),
+          GoRoute(
+            path: '/arena',
+            builder: (context, state) => const DesktopArenaView(),
           ),
           GoRoute(
             path: '/endpoint/new',

@@ -11,6 +11,7 @@ import '../../providers/chat_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/tavo_brand.dart';
 import '../common/app_dialogs.dart';
+import 'desktop_arena_view.dart';
 import 'desktop_characters_view.dart';
 import 'desktop_chat_canvas.dart';
 import 'desktop_discover_view.dart';
@@ -187,6 +188,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     final isDiscover = path.startsWith('/discover');
     final isLorebooks = path.startsWith('/lorebook');
     final isEndpoints = path.startsWith('/endpoint');
+    final isArena = path.startsWith('/arena');
     final isSettings = path.startsWith('/settings') ||
         path.startsWith('/presets') ||
         path.startsWith('/theme');
@@ -313,6 +315,14 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                     label: '模型端点',
                     isActive: isEndpoints,
                     onTap: () => context.go('/endpoints'),
+                  ),
+                  _buildActivityItem(
+                    context: context,
+                    icon: Icons.compare_arrows_outlined,
+                    activeIcon: Icons.compare_arrows_rounded,
+                    label: '竞技对战',
+                    isActive: isArena,
+                    onTap: () => context.go('/arena'),
                   ),
                   _buildActivityItem(
                     context: context,
@@ -1271,6 +1281,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     if (path.startsWith('/endpoint')) {
       return const DesktopEndpointsView();
     }
+    if (path.startsWith('/arena')) {
+      return const DesktopArenaView();
+    }
     if (path.startsWith('/settings')) {
       return const DesktopSettingsView();
     }
@@ -1423,6 +1436,13 @@ class _DesktopCommandPaletteDialogState
         subtitle: '配置大语言模型 API 接入与参数',
         category: '工具',
         onTap: () => context.go('/endpoints'),
+      ),
+      _CommandPaletteEntry(
+        icon: Icons.compare_arrows_rounded,
+        title: '双模型对战竞技场 (Arena)',
+        subtitle: '并发对比两路模型推理与流式性能指标',
+        category: '工具',
+        onTap: () => context.go('/arena'),
       ),
       _CommandPaletteEntry(
         icon: Icons.settings_outlined,
