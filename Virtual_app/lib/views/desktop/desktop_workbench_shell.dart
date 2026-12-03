@@ -13,6 +13,7 @@ import '../../theme/tavo_brand.dart';
 import '../common/app_dialogs.dart';
 import 'desktop_chat_canvas.dart';
 import 'desktop_conversation_sidebar.dart';
+import 'desktop_home_view.dart';
 import 'desktop_inspector_panel.dart';
 import 'desktop_login_dialog.dart';
 import 'desktop_secondary_page_host.dart';
@@ -1249,6 +1250,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   /// 桌面端主舞台分发器：核心页面在 Task 3-10 中接入专属视图，次级工具页面接入 DesktopSecondaryPageHost
   Widget _dispatchDesktopView(
       BuildContext context, String path, Widget fallbackChild) {
+    if (path == '/home' || path == '/') {
+      return const DesktopHomeView();
+    }
     if (path.startsWith('/regex')) {
       return DesktopSecondaryPageHost(
         title: '正则表达式',
