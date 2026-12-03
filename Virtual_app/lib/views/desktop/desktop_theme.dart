@@ -91,3 +91,48 @@ class DesktopTheme {
         : lightInputBg;
   }
 }
+
+/// 桌面端设计系统 Token 规范 (DshTokens + DesktopNative 规格)
+class DesktopTokens {
+  DesktopTokens._();
+
+  // ── 间距规范 (4dp 栅格) ──
+  static const double space2 = 2.0;
+  static const double space4 = 4.0;
+  static const double space6 = 6.0;
+  static const double space8 = 8.0;
+  static const double space10 = 10.0;
+  static const double space12 = 12.0;
+  static const double space16 = 16.0;
+  static const double space20 = 20.0;
+  static const double space24 = 24.0;
+  static const double space32 = 32.0;
+  static const double space48 = 48.0;
+
+  // ── 圆角规范 ──
+  static const double radiusS = 6.0;
+  static const double radiusM = 10.0;
+  static const double radiusCard = 12.0;
+  static const double radiusL = 14.0;
+  static const double radiusXL = 18.0;
+  static const double radiusPill = 999.0;
+
+  // ── 动效时长与缓动 ──
+  static const Duration durationFast = Duration(milliseconds: 150);
+  static const Duration durationNormal = Duration(milliseconds: 200);
+  static const Duration durationSlow = Duration(milliseconds: 300);
+  static const Curve curveFast = Curves.easeOutCubic;
+  static const Curve curveDefault = Curves.easeInOut;
+
+  // ── 鼠标光标规范 ──
+  static const MouseCursor clickCursor = SystemMouseCursors.click;
+  static const MouseCursor textCursor = SystemMouseCursors.text;
+  static const MouseCursor resizeCursor = SystemMouseCursors.resizeColumn;
+
+  // ── 品牌与强调色 ──
+  static const Color accentElectricPurple = Color(0xFF7C3AED);
+  static const Color accentCyan = Color(0xFF20D5EC);
+  static const Color statusSuccess = Color(0xFF10B981);
+  static const Color statusWarning = Color(0xFFF59E0B);
+  static const Color statusDanger = Color(0xFFEF4444);
+}
