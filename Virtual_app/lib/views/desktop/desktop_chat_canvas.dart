@@ -12,10 +12,16 @@ import '../../models/chat_message.dart';
 import '../../models/chat_theme.dart';
 import '../../models/conversation.dart';
 import '../../models/endpoint.dart';
+import '../../data/app_database.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/character_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/endpoint_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../services/chat_action_policy.dart' show kContinueInstruction;
+import '../../services/chat_export_service.dart';
+import '../../services/cloud_sync_service.dart';
+import '../../services/edge_tts_service.dart';
 import '../chat/chat_background.dart';
 import '../chat/roleplay_message_view.dart';
 import 'desktop_theme.dart';
@@ -47,6 +53,8 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
   final List<String> _pendingImages = [];
 
   String? _loadedConversationId;
+  bool _isDualMode = false;
+  String? _secondaryConvId;
 
   @override
   void initState() {
@@ -180,21 +188,31 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
               // 桌面顶部工具栏
               _buildDesktopChatHeader(
                 context,
+                chatProvider,
                 conversation,
                 character,
                 theme,
                 borderColor,
               ),
 
-              // 消息历史流水
+              // 消息历史流水（支持常规单栏 / 双栏分屏对比竞技场）
               Expanded(
-                child: _buildMessageList(
-                  context,
-                  chatProvider,
-                  conversation,
-                  character,
-                  chatTheme,
-                ),
+                child: _isDualMode
+                    ? _buildDualArena(
+                        context,
+                        chatProvider,
+                        conversation,
+                        character,
+                        chatTheme,
+                        borderColor,
+                      )
+                    : _buildMessageList(
+                        context,
+                        chatProvider,
+                        conversation,
+                        character,
+                        chatTheme,
+                      ),
               ),
 
               // 桌面富文本输入区 (Enter 发送 / Shift+Enter 换行)
@@ -206,9 +224,10 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
     );
   }
 
-  /// 顶部工作台状态栏：角色头像/名称、模型端点快速切换器、检查器切换按钮
+  /// 顶部工作台状态栏：角色头像/名称、模型端点快速切换器、云同步徽标、音色选择、导出、双栏模式与检查器切换
   Widget _buildDesktopChatHeader(
     BuildContext context,
+    ChatProvider chatProvider,
     Conversation? conversation,
     Character? character,
     ThemeData theme,
@@ -334,6 +353,14 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
             const SizedBox(width: 8),
           ],
 
+          // 方向二：云端同步状态指示徽标
+          _buildSyncStatusBadge(context),
+          const SizedBox(width: 6),
+
+          // 方向三：Edge-TTS 高拟真自然音色快捷切换器
+          _buildEdgeTtsVoiceSelector(context, theme),
+          const SizedBox(width: 4),
+
           // 对话背景设置
           if (widget.conversationId != null)
             IconButton(
@@ -342,6 +369,42 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
               onPressed: () =>
                   context.push('/chat/background/${widget.conversationId}'),
             ),
+
+          // 方向一：导出聊天记录 (Markdown / JSON / 纯文本)
+          if (widget.conversationId != null)
+            IconButton(
+              icon: const Icon(Icons.file_download_outlined, size: 19),
+              tooltip: '导出对话记录 (Markdown / JSON / TXT)',
+              onPressed: () => _showExportDialog(
+                context,
+                conversation,
+                character,
+                chatProvider.messages,
+              ),
+            ),
+
+          // 方向一：双栏分屏对比模式 (Dual-Chat Arena)
+          IconButton(
+            icon: Icon(
+              _isDualMode ? Icons.vertical_split : Icons.splitscreen_outlined,
+              size: 19,
+              color: _isDualMode ? theme.colorScheme.primary : null,
+            ),
+            tooltip: _isDualMode ? '退出分屏对比 (当前为双栏模式)' : '分屏对比竞技场 (Dual Arena)',
+            onPressed: () {
+              setState(() {
+                _isDualMode = !_isDualMode;
+                if (_isDualMode && _secondaryConvId == null) {
+                  final others = chatProvider.conversations
+                      .where((c) => c.id != widget.conversationId)
+                      .toList();
+                  if (others.isNotEmpty) {
+                    _secondaryConvId = others.first.id;
+                  }
+                }
+              });
+            },
+          ),
 
           // 切换右侧检查器按钮
           IconButton(
@@ -359,6 +422,496 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
           ),
         ],
       ),
+    );
+  }
+
+  /// 云端同步状态指示徽标（支持多端同步状态提示与一键重试）
+  Widget _buildSyncStatusBadge(BuildContext context) {
+    return ListenableBuilder(
+      listenable: CloudSyncService.instance,
+      builder: (context, _) {
+        final syncService = CloudSyncService.instance;
+        final auth = context.watch<AuthProvider>();
+        final settings = context.watch<SettingsProvider>();
+        final isLoggedIn = auth.isLoggedIn;
+        final isSyncing = syncService.isSyncing;
+        final hasError = syncService.lastError != null;
+
+        Color badgeColor;
+        IconData iconData;
+        String tooltipText;
+
+        if (!isLoggedIn) {
+          badgeColor = Colors.grey;
+          iconData = Icons.cloud_off_outlined;
+          tooltipText = '未登录云同步（数据仅保存在当前设备本地）';
+        } else if (isSyncing) {
+          badgeColor = Theme.of(context).colorScheme.primary;
+          iconData = Icons.sync;
+          tooltipText = '正在与云端服务器进行双向差量同步...';
+        } else if (hasError) {
+          badgeColor = Colors.orange;
+          iconData = Icons.cloud_sync_outlined;
+          tooltipText = '同步异常，点击立即重试: ${syncService.lastError}';
+        } else {
+          badgeColor = Colors.green;
+          iconData = Icons.cloud_done_outlined;
+          final lastTime = syncService.lastSyncTime;
+          final timeStr = lastTime != null
+              ? '${lastTime.hour.toString().padLeft(2, '0')}:${lastTime.minute.toString().padLeft(2, '0')}'
+              : '就绪';
+          tooltipText = '双端数据已对齐 (上次同步: $timeStr) 点击立即触发云同步';
+        }
+
+        return Tooltip(
+          message: tooltipText,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              if (!isLoggedIn) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('请先登录账号以启用多端数据漫游同步'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              } else if (!isSyncing) {
+                final backend = settings.backendBaseUrl;
+                final token = auth.token ?? '';
+                if (backend.isNotEmpty && token.isNotEmpty && AppDatabase.isInitialized) {
+                  syncService.syncAll(
+                    backendUrl: backend,
+                    token: token,
+                    db: AppDatabase.instance,
+                  );
+                }
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: badgeColor.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: badgeColor.withOpacity(0.35)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  isSyncing
+                      ? SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(badgeColor),
+                          ),
+                        )
+                      : Icon(iconData, size: 13, color: badgeColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    isSyncing
+                        ? '同步中'
+                        : (!isLoggedIn
+                            ? '本地'
+                            : (hasError ? '重试' : '云同步')),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: badgeColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Edge-TTS 高拟真自然音色快捷选择菜单
+  Widget _buildEdgeTtsVoiceSelector(BuildContext context, ThemeData theme) {
+    return ListenableBuilder(
+      listenable: EdgeTtsService.instance,
+      builder: (context, _) {
+        final edgeService = EdgeTtsService.instance;
+        final currentVoice = edgeService.currentVoice;
+
+        return PopupMenuButton<String>(
+          tooltip: '切换 Edge-TTS 拟真自然音色',
+          initialValue: currentVoice.id,
+          onSelected: (voiceId) {
+            edgeService.selectVoice(voiceId);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('已切换音色为：${edgeService.currentVoice.name} (${edgeService.currentVoice.description})'),
+                duration: const Duration(seconds: 1),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: DesktopTheme.cardBg(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: DesktopTheme.borderColor(context)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.record_voice_over_outlined,
+                  size: 14,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  currentVoice.name,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          itemBuilder: (ctx) {
+            return EdgeTtsService.defaultVoices.map((v) {
+              return PopupMenuItem<String>(
+                value: v.id,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          v.name,
+                          style: TextStyle(
+                            fontWeight: v.id == currentVoice.id
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: v.id == currentVoice.id
+                                ? theme.colorScheme.primary
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '(${v.gender} · ${v.locale})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.colorScheme.onSurface.withOpacity(0.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      v.description,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList();
+          },
+        );
+      },
+    );
+  }
+
+  /// 导出对话弹窗 (Markdown / JSON / 纯文本)
+  void _showExportDialog(
+    BuildContext context,
+    Conversation? conversation,
+    Character? character,
+    List<ChatMessage> messages,
+  ) {
+    if (conversation == null) return;
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.download_for_offline_outlined),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '导出对话 - ${conversation.title}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '选择您想要导出的文件格式，点击直接复制导出内容到剪贴板：',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(ctx).colorScheme.onSurface.withOpacity(0.7),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Icon(Icons.description, color: Colors.blue),
+                  title: const Text('Markdown 格式 (.md)'),
+                  subtitle: const Text('包含角色立意、时间戳和结构化气泡，适合归档与分享'),
+                  trailing: OutlinedButton.icon(
+                    icon: const Icon(Icons.copy, size: 14),
+                    label: const Text('复制'),
+                    onPressed: () async {
+                      final md = ChatExportService.exportToMarkdown(
+                        conversation: conversation,
+                        messages: messages,
+                        characterName: character?.name,
+                      );
+                      await ChatExportService.copyToClipboard(md);
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('已复制 Markdown 格式对话记录到剪贴板'),
+                            duration: Duration(milliseconds: 1200),
+                          ),
+                        );
+                        Navigator.of(ctx).pop();
+                      }
+                    },
+                  ),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.data_object, color: Colors.amber),
+                  title: const Text('标准 JSON 格式 (.json)'),
+                  subtitle: const Text('包含完整元数据、思考链与消息字段，适合导入导出迁移'),
+                  trailing: OutlinedButton.icon(
+                    icon: const Icon(Icons.copy, size: 14),
+                    label: const Text('复制'),
+                    onPressed: () async {
+                      final jsonStr = ChatExportService.exportToJson(
+                        conversation: conversation,
+                        messages: messages,
+                        characterName: character?.name,
+                      );
+                      await ChatExportService.copyToClipboard(jsonStr);
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('已复制 JSON 格式对话数据到剪贴板'),
+                            duration: Duration(milliseconds: 1200),
+                          ),
+                        );
+                        Navigator.of(ctx).pop();
+                      }
+                    },
+                  ),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.article_outlined, color: Colors.green),
+                  title: const Text('纯文本格式 (.txt)'),
+                  subtitle: const Text('精简对话剧本流，方便快速阅读与打印'),
+                  trailing: OutlinedButton.icon(
+                    icon: const Icon(Icons.copy, size: 14),
+                    label: const Text('复制'),
+                    onPressed: () async {
+                      final txt = ChatExportService.exportToPlainText(
+                        conversation: conversation,
+                        messages: messages,
+                        characterName: character?.name,
+                      );
+                      await ChatExportService.copyToClipboard(txt);
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('已复制纯文本格式对话记录到剪贴板'),
+                            duration: Duration(milliseconds: 1200),
+                          ),
+                        );
+                        Navigator.of(ctx).pop();
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('关闭'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 双栏分屏对比竞技场 (Dual Arena)
+  Widget _buildDualArena(
+    BuildContext context,
+    ChatProvider chatProvider,
+    Conversation? conversation,
+    Character? character,
+    ChatTheme chatTheme,
+    Color borderColor,
+  ) {
+    final otherConvs = chatProvider.conversations
+        .where((c) => c.id != widget.conversationId)
+        .toList();
+
+    return Row(
+      children: [
+        // 左栏：主会话
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                color: Theme.of(context).colorScheme.primary.withOpacity(0.06),
+                child: Row(
+                  children: [
+                    const Icon(Icons.looks_one_outlined, size: 16),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '主对话: ${conversation?.title ?? (character?.name ?? "当前")}',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _buildMessageList(
+                  context,
+                  chatProvider,
+                  conversation,
+                  character,
+                  chatTheme,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // 分割线
+        VerticalDivider(width: 1, thickness: 1, color: borderColor),
+
+        // 右栏：对比会话
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                color: Theme.of(context).colorScheme.secondary.withOpacity(0.06),
+                child: Row(
+                  children: [
+                    const Icon(Icons.looks_two_outlined, size: 16),
+                    const SizedBox(width: 6),
+                    const Text(
+                      '对比会话: ',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(width: 8),
+                    if (otherConvs.isEmpty)
+                      const Text('暂无其他会话供对比', style: TextStyle(fontSize: 12, color: Colors.grey))
+                    else
+                      Expanded(
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: otherConvs.any((c) => c.id == _secondaryConvId)
+                                ? _secondaryConvId
+                                : (otherConvs.isNotEmpty ? otherConvs.first.id : null),
+                            isDense: true,
+                            isExpanded: true,
+                            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface),
+                            items: otherConvs.map((c) {
+                              return DropdownMenuItem<String>(
+                                value: c.id,
+                                child: Text(c.title, overflow: TextOverflow.ellipsis),
+                              );
+                            }).toList(),
+                            onChanged: (newId) {
+                              if (newId != null) {
+                                setState(() {
+                                  _secondaryConvId = newId;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _buildSecondaryArenaMessageList(context, chatTheme),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 竞技场副会话消息列表
+  Widget _buildSecondaryArenaMessageList(BuildContext context, ChatTheme chatTheme) {
+    if (_secondaryConvId == null) {
+      return const Center(
+        child: Text('请在顶部选择对比会话', style: TextStyle(fontSize: 12, color: Colors.grey)),
+      );
+    }
+
+    final charProvider = context.watch<CharacterProvider>();
+    final chatProvider = context.watch<ChatProvider>();
+    final now = DateTime.now();
+    final secConv = chatProvider.conversations.firstWhere(
+      (c) => c.id == _secondaryConvId,
+      orElse: () => Conversation(
+        id: _secondaryConvId!,
+        title: '对比会话',
+        characterId: '',
+        createdAt: now,
+        updatedAt: now,
+        settings: ChatSettings(),
+      ),
+    );
+    final secChar = charProvider.getCharacter(secConv.characterId);
+    final msgs = AppDatabase.instance.getMessages(_secondaryConvId!);
+
+    if (msgs.isEmpty) {
+      return Center(
+        child: Text(
+          '「${secChar?.name ?? secConv.title}」暂无消息记录',
+          style: const TextStyle(fontSize: 12, color: Colors.grey),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      itemCount: msgs.length,
+      itemBuilder: (context, idx) {
+        final msg = msgs[idx];
+        return _DesktopMessageBubble(
+          message: msg,
+          character: secChar,
+          onDelete: () {},
+        );
+      },
     );
   }
 
@@ -865,10 +1418,6 @@ class _DesktopTtsPlayer {
     _notify();
 
     _tts ??= FlutterTts();
-    try {
-      await _tts!.setLanguage('zh-CN');
-    } catch (_) {}
-
     _tts!.setCompletionHandler(() {
       _activeMessageId = null;
       _notify();
@@ -882,8 +1431,10 @@ class _DesktopTtsPlayer {
       _notify();
     });
 
-    final cleanText = text.replaceAll(RegExp(r'[*_#`~]'), '');
-    await _tts!.speak(cleanText);
+    await EdgeTtsService.instance.speakWithFallback(
+      ttsEngine: _tts!,
+      text: text,
+    );
   }
 
   Future<void> stop() async {

@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Virtual_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build APK (arm64-v8a)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Rename & Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Virtual-Android-arm64
+          path: Virtual_app/build/app/outputs/flutter-apk/app-release.apk
+
+  build-windows:
+    name: Build Windows Desktop Installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+
+      - name: Build Flutter Web Bundle
+        working-directory: Virtual_app
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn
+
+      - name: Assemble Windows Desktop & Build Setup Installer
+        shell: powershell
+        run: |
+          # 确保 Electron 运行环境
+          cd Virtual_win
+          npm install
+          npx electron -v
+          # 运行构建脚本
+          powershell.exe -ExecutionPolicy Bypass -File ./scripts/build.ps1
+
+      - name: Upload Windows Installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Virtual-Windows-Setup
+          path: Virtual_win/release/Virtual_Setup_v*.exe
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Android Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Virtual-Android-arm64
+          path: artifacts/android
+
+      - name: Download Windows Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Virtual-Windows-Setup
+          path: artifacts/windows
+
+      - name: Prepare Release Assets
+        run: |
+          mkdir -p release-assets
+          TAG_NAME="${GITHUB_REF#refs/tags/}"
+          if [ -f artifacts/android/app-release.apk ]; then
+            cp artifacts/android/app-release.apk "release-assets/Virtual-${TAG_NAME}-arm64.apk"
+          fi
+          SETUP_EXE=$(find artifacts/windows -name "*.exe" | head -n 1)
+          if [ -n "$SETUP_EXE" ]; then
+            cp "$SETUP_EXE" release-assets/
+          fi
+          ls -la release-assets/
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
