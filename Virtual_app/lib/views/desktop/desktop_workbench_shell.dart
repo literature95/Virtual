@@ -15,6 +15,7 @@ import 'desktop_chat_canvas.dart';
 import 'desktop_conversation_sidebar.dart';
 import 'desktop_inspector_panel.dart';
 import 'desktop_login_dialog.dart';
+import 'desktop_secondary_page_host.dart';
 import 'desktop_theme.dart';
 
 /// 桌面端专属多列工作台外壳（Desktop Workbench Shell）
@@ -133,8 +134,8 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                                       context.go('/chat');
                                     },
                                   )
-                                : _buildGenericDesktopCanvas(
-                                    context, widget.child),
+                                : _dispatchDesktopView(
+                                    context, widget.currentPath, widget.child),
                           ),
 
                           // ── 第四列：右侧检查器面板 (可平滑折叠) ──
@@ -1243,6 +1244,47 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
       barrierColor: Colors.black.withOpacity(0.55),
       builder: (ctx) => const _DesktopCommandPaletteDialog(),
     );
+  }
+
+  /// 桌面端主舞台分发器：核心页面在 Task 3-10 中接入专属视图，次级工具页面接入 DesktopSecondaryPageHost
+  Widget _dispatchDesktopView(
+      BuildContext context, String path, Widget fallbackChild) {
+    if (path.startsWith('/regex')) {
+      return DesktopSecondaryPageHost(
+        title: '正则表达式',
+        breadcrumb: '工具 / 规则管理',
+        child: fallbackChild,
+      );
+    }
+    if (path.startsWith('/preset')) {
+      return DesktopSecondaryPageHost(
+        title: '模型预设',
+        breadcrumb: '工具 / 预设模板',
+        child: fallbackChild,
+      );
+    }
+    if (path.startsWith('/plugin')) {
+      return DesktopSecondaryPageHost(
+        title: '扩展插件',
+        breadcrumb: '工具 / 插件库',
+        child: fallbackChild,
+      );
+    }
+    if (path.startsWith('/order')) {
+      return DesktopSecondaryPageHost(
+        title: '委托订单',
+        breadcrumb: '交易 / 订单管理',
+        child: fallbackChild,
+      );
+    }
+    if (path.startsWith('/wallet')) {
+      return DesktopSecondaryPageHost(
+        title: '钱包明细',
+        breadcrumb: '个人 / 资产与账单',
+        child: fallbackChild,
+      );
+    }
+    return _buildGenericDesktopCanvas(context, fallbackChild);
   }
 
   /// 非聊天页面在桌面端工作台下的容器（去除移动端 560px 限宽，提供沉浸自适应画布）
