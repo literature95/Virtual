@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -40,6 +41,7 @@ class _EndpointEditPageState extends State<EndpointEditPage> {
   bool _isEditing = false;
   bool _isLoading = true;
   bool _isFetchingModels = false;
+  bool _isDetectingLocal = false;
   bool _showAdvanced = false;
 
   List<LlmModelDescriptor> _selectedModels = [];
@@ -618,6 +620,124 @@ class _EndpointEditPageState extends State<EndpointEditPage> {
     } finally {
       if (mounted) {
         setState(() => _isFetchingModels = false);
+      }
+    }
+  }
+
+  /// 一键探测本地运行的开源大模型服务（优先探测 Ollama 11434，次优探测 LM Studio 1234）
+  Future<void> _detectLocalModels() async {
+    setState(() => _isDetectingLocal = true);
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(milliseconds: 2500),
+        receiveTimeout: const Duration(milliseconds: 2500),
+      ),
+    );
+
+    try {
+      // 1. 优先探测本地 Ollama 服务 (默认端口 11434)
+      try {
+        final res = await dio.get('http://127.0.0.1:11434/api/tags');
+        if (res.statusCode == 200 &&
+            res.data is Map &&
+            res.data['models'] is List) {
+          final modelsList = res.data['models'] as List;
+          final detected = <LlmModelDescriptor>[];
+          for (final item in modelsList) {
+            if (item is Map && item['name'] != null) {
+              final modelName = item['name'].toString();
+              detected.add(LlmModelDescriptor(
+                id: modelName,
+                name: modelName,
+              ));
+            }
+          }
+          if (mounted) {
+            setState(() {
+              _selectedPlatform = 'ollama';
+              if (_nameController.text.trim().isEmpty ||
+                  _nameController.text == '新接口') {
+                _nameController.text = 'Ollama (本地)';
+              }
+              _baseUrlController.text = 'http://127.0.0.1:11434/v1';
+              _apiKeyController.text = 'ollama';
+              final existingIds = _selectedModels.map((m) => m.id).toSet();
+              final newModels =
+                  detected.where((m) => !existingIds.contains(m.id)).toList();
+              _selectedModels = [..._selectedModels, ...newModels];
+              if (_defaultModelId.isEmpty && _selectedModels.isNotEmpty) {
+                _defaultModelId = _selectedModels.first.id;
+              }
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content:
+                    Text('已探测到本地 Ollama 服务！自动导入 ${detected.length} 个本地模型'),
+                backgroundColor: Colors.green.shade800,
+              ),
+            );
+            return;
+          }
+        }
+      } catch (_) {}
+
+      // 2. 次优探测本地 LM Studio 服务 (默认端口 1234)
+      try {
+        final res = await dio.get('http://127.0.0.1:1234/v1/models');
+        if (res.statusCode == 200 &&
+            res.data is Map &&
+            res.data['data'] is List) {
+          final modelsList = res.data['data'] as List;
+          final detected = <LlmModelDescriptor>[];
+          for (final item in modelsList) {
+            if (item is Map && item['id'] != null) {
+              final modelId = item['id'].toString();
+              detected.add(LlmModelDescriptor(
+                id: modelId,
+                name: modelId,
+              ));
+            }
+          }
+          if (mounted) {
+            setState(() {
+              _selectedPlatform = 'openai';
+              if (_nameController.text.trim().isEmpty ||
+                  _nameController.text == '新接口') {
+                _nameController.text = 'LM Studio (本地)';
+              }
+              _baseUrlController.text = 'http://127.0.0.1:1234/v1';
+              _apiKeyController.text = 'lm-studio';
+              final existingIds = _selectedModels.map((m) => m.id).toSet();
+              final newModels =
+                  detected.where((m) => !existingIds.contains(m.id)).toList();
+              _selectedModels = [..._selectedModels, ...newModels];
+              if (_defaultModelId.isEmpty && _selectedModels.isNotEmpty) {
+                _defaultModelId = _selectedModels.first.id;
+              }
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content:
+                    Text('已探测到本地 LM Studio 服务！自动导入 ${detected.length} 个模型'),
+                backgroundColor: Colors.green.shade800,
+              ),
+            );
+            return;
+          }
+        }
+      } catch (_) {}
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                '未探测到本地运行的 Ollama (11434) 或 LM Studio (1234)，请确认本地模型服务已启动。'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDetectingLocal = false);
       }
     }
   }
@@ -1311,22 +1431,45 @@ class _EndpointEditPageState extends State<EndpointEditPage> {
             const Text('平台类型',
                 style: TextStyle(fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _platforms.any((p) => p['key'] == _selectedPlatform)
-                  ? _selectedPlatform
-                  : 'custom',
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              ),
-              items: _platforms.map((p) {
-                return DropdownMenuItem<String>(
-                  value: p['key'],
-                  child: Text(p['name'] ?? p['key']!),
-                );
-              }).toList(),
-              onChanged: _onPlatformChanged,
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue:
+                        _platforms.any((p) => p['key'] == _selectedPlatform)
+                            ? _selectedPlatform
+                            : 'custom',
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    items: _platforms.map((p) {
+                      return DropdownMenuItem<String>(
+                        value: p['key'],
+                        child: Text(p['name'] ?? p['key']!),
+                      );
+                    }).toList(),
+                    onChanged: _onPlatformChanged,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _isDetectingLocal ? null : _detectLocalModels,
+                  icon: _isDetectingLocal
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.radar_rounded, size: 18),
+                  label: const Text('探测本地模型'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 14),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 20),
           ],

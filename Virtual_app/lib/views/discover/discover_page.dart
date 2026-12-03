@@ -221,6 +221,18 @@ class _DiscoverPageState extends State<DiscoverPage>
     setState(() => _recommendPosts = [p, ..._recommendPosts]);
   }
 
+  /// 桌面宽屏下将社区动态约束在最佳阅读舒适宽 (820px) 并居中，防止超长行宽
+  Widget _wrapDesktop(BuildContext context, Widget child) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    if (screenWidth < 800) return child;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 820),
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -253,28 +265,34 @@ class _DiscoverPageState extends State<DiscoverPage>
               if (showError)
                 _ErrorState(message: _errorMsg!, onRetry: _load)
               else
-                _RecommendTab(
-                  posts: _recommendPosts,
-                  activeCommunity: _activeCommunity,
-                  loggedIn: loggedIn,
-                  loading: _loading,
-                  onSelectCommunity: _selectCommunity,
-                  onToggleLike: _onToggleLike,
-                  onCompose: _showComposeDialog,
+                _wrapDesktop(
+                  context,
+                  _RecommendTab(
+                    posts: _recommendPosts,
+                    activeCommunity: _activeCommunity,
+                    loggedIn: loggedIn,
+                    loading: _loading,
+                    onSelectCommunity: _selectCommunity,
+                    onToggleLike: _onToggleLike,
+                    onCompose: _showComposeDialog,
+                  ),
                 ),
               // 中间 Tab：角色卡竖滑流（底栏保留；走 /api/characters）
               const CharacterDiscoverFeed(),
               if (showError)
                 _ErrorState(message: _errorMsg!, onRetry: _load)
               else
-                _FollowingTab(
-                  posts: _followPosts,
-                  following: _following,
-                  loggedIn: loggedIn,
-                  loading: _loading,
-                  onToggleFollow: _onToggleFollow,
-                  onToggleLike: _onToggleLike,
-                  onOpenLogin: _requireLogin,
+                _wrapDesktop(
+                  context,
+                  _FollowingTab(
+                    posts: _followPosts,
+                    following: _following,
+                    loggedIn: loggedIn,
+                    loading: _loading,
+                    onToggleFollow: _onToggleFollow,
+                    onToggleLike: _onToggleLike,
+                    onOpenLogin: _requireLogin,
+                  ),
                 ),
             ],
           ),

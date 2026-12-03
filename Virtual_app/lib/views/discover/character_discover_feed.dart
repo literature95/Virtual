@@ -1,6 +1,7 @@
 import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -120,6 +121,24 @@ class _CharacterDiscoverFeedState extends State<CharacterDiscoverFeed> {
     }
   }
 
+  void _nextCard() {
+    if (_index < _renderedCount - 1 && _pc.hasClients) {
+      _pc.nextPage(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _prevCard() {
+    if (_index > 0 && _pc.hasClients) {
+      _pc.previousPage(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -147,70 +166,129 @@ class _CharacterDiscoverFeedState extends State<CharacterDiscoverFeed> {
       return const Center(child: Text('暂无在线角色卡，去角色库导入或后台发布吧'));
     }
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = screenWidth >= 800;
+
     // 下拉刷新 = 唯一触发随机重排的时机；进入页面/翻页都不重排
-    return RefreshIndicator(
-      onRefresh: () => _load(shuffle: true),
-      child: Stack(
-        children: [
-          PageView.builder(
-            controller: _pc,
-            scrollDirection: Axis.vertical,
-            // 保留翻页吸附，同时允许在第一张继续下拉 → 触发刷新
-            physics:
-                const PageScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-            itemCount: _renderedCount,
-            onPageChanged: (i) {
-              setState(() => _index = i);
-              _ensureBatchFor(i);
-              _preloadAround(i);
-            },
-            itemBuilder: (context, i) => _CharacterFeedCard(
-              character: _items[i],
-              liked: _liked.contains(_items[i].id),
-              shares: _shares[_items[i].id] ?? 0,
-              onTapCard: () => context.push(
-                  '/home/character/${Uri.encodeComponent(_items[i].id)}'),
-              onLike: () => setState(() {
-                final id = _items[i].id;
-                if (!_liked.remove(id)) _liked.add(id);
-              }),
-              onShare: () {
-                setState(() {
-                  final id = _items[i].id;
-                  _shares[id] = (_shares[id] ?? 0) + 1;
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('转发链接已复制（演示）')),
-                );
-              },
-            ),
-          ),
-          // 右侧页码点
-          Positioned(
-            right: 6,
-            top: 0,
-            bottom: 0,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < _items.length && i < 8; i++)
-                    Container(
-                      width: 4,
-                      height: i == _index ? 12 : 4,
-                      margin: const EdgeInsets.symmetric(vertical: 3),
-                      decoration: BoxDecoration(
-                        color: i == _index
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(2),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowDown): _nextCard,
+        const SingleActivator(LogicalKeyboardKey.arrowUp): _prevCard,
+        const SingleActivator(LogicalKeyboardKey.pageDown): _nextCard,
+        const SingleActivator(LogicalKeyboardKey.pageUp): _prevCard,
+      },
+      child: Focus(
+        autofocus: true,
+        child: RefreshIndicator(
+          onRefresh: () => _load(shuffle: true),
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: _pc,
+                scrollDirection: Axis.vertical,
+                // 保留翻页吸附，同时允许在第一张继续下拉 → 触发刷新
+                physics: const PageScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics()),
+                itemCount: _renderedCount,
+                onPageChanged: (i) {
+                  setState(() => _index = i);
+                  _ensureBatchFor(i);
+                  _preloadAround(i);
+                },
+                itemBuilder: (context, i) {
+                  final card = _CharacterFeedCard(
+                    character: _items[i],
+                    liked: _liked.contains(_items[i].id),
+                    shares: _shares[_items[i].id] ?? 0,
+                    onTapCard: () => context.push(
+                        '/home/character/${Uri.encodeComponent(_items[i].id)}'),
+                    onLike: () => setState(() {
+                      final id = _items[i].id;
+                      if (!_liked.remove(id)) _liked.add(id);
+                    }),
+                    onShare: () {
+                      setState(() {
+                        final id = _items[i].id;
+                        _shares[id] = (_shares[id] ?? 0) + 1;
+                      });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('转发链接已复制（演示）')),
+                      );
+                    },
+                  );
+
+                  if (!isDesktop) return card;
+
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: card,
+                        ),
                       ),
                     ),
-                ],
+                  );
+                },
               ),
-            ),
+              // 桌面端专属：右侧悬浮上下翻页按钮 (对齐电脑端抖音/短视频卡片体验)
+              if (isDesktop)
+                Positioned(
+                  right: 24,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton.filledTonal(
+                          icon: const Icon(Icons.keyboard_arrow_up_rounded,
+                              size: 26),
+                          tooltip: '上一张 (↑)',
+                          onPressed: _index > 0 ? _prevCard : null,
+                        ),
+                        const SizedBox(height: 16),
+                        IconButton.filledTonal(
+                          icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                              size: 26),
+                          tooltip: '下一张 (↓)',
+                          onPressed:
+                              _index < _renderedCount - 1 ? _nextCard : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              // 紧凑页码点指示器
+              Positioned(
+                right: isDesktop ? 80 : 6,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < _items.length && i < 8; i++)
+                        Container(
+                          width: 4,
+                          height: i == _index ? 12 : 4,
+                          margin: const EdgeInsets.symmetric(vertical: 3),
+                          decoration: BoxDecoration(
+                            color: i == _index
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

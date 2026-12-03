@@ -833,39 +833,96 @@ class _DesktopMessageBubble extends StatefulWidget {
   State<_DesktopMessageBubble> createState() => _DesktopMessageBubbleState();
 }
 
-class _DesktopMessageBubbleState extends State<_DesktopMessageBubble> {
-  bool _isHovering = false;
-  bool _isPlayingTts = false;
-  FlutterTts? _tts;
+/// 桌面端全局 TTS 播放管理器（单例，互斥播放与生命周期回收）
+class _DesktopTtsPlayer {
+  static final _DesktopTtsPlayer instance = _DesktopTtsPlayer._();
+  _DesktopTtsPlayer._();
 
-  @override
-  void dispose() {
-    _tts?.stop();
-    super.dispose();
+  FlutterTts? _tts;
+  String? _activeMessageId;
+  final Set<VoidCallback> _listeners = {};
+
+  String? get activeMessageId => _activeMessageId;
+
+  void addListener(VoidCallback listener) => _listeners.add(listener);
+  void removeListener(VoidCallback listener) => _listeners.remove(listener);
+
+  void _notify() {
+    for (final listener in _listeners.toList()) {
+      listener();
+    }
   }
 
-  Future<void> _toggleTts(String text) async {
-    if (_isPlayingTts) {
-      await _tts?.stop();
-      if (mounted) setState(() => _isPlayingTts = false);
+  Future<void> toggle({required String messageId, required String text}) async {
+    if (_activeMessageId == messageId) {
+      await stop();
       return;
     }
 
+    await stop();
+
+    _activeMessageId = messageId;
+    _notify();
+
     _tts ??= FlutterTts();
+    try {
+      await _tts!.setLanguage('zh-CN');
+    } catch (_) {}
+
     _tts!.setCompletionHandler(() {
-      if (mounted) setState(() => _isPlayingTts = false);
+      _activeMessageId = null;
+      _notify();
     });
     _tts!.setCancelHandler(() {
-      if (mounted) setState(() => _isPlayingTts = false);
+      _activeMessageId = null;
+      _notify();
     });
-    _tts!.setErrorHandler((msg) {
-      if (mounted) setState(() => _isPlayingTts = false);
+    _tts!.setErrorHandler((_) {
+      _activeMessageId = null;
+      _notify();
     });
 
-    if (mounted) setState(() => _isPlayingTts = true);
     final cleanText = text.replaceAll(RegExp(r'[*_#`~]'), '');
     await _tts!.speak(cleanText);
   }
+
+  Future<void> stop() async {
+    if (_tts != null) {
+      await _tts!.stop();
+    }
+    _activeMessageId = null;
+    _notify();
+  }
+}
+
+class _DesktopMessageBubbleState extends State<_DesktopMessageBubble> {
+  bool _isHovering = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _DesktopTtsPlayer.instance.addListener(_onTtsUpdate);
+  }
+
+  @override
+  void dispose() {
+    _DesktopTtsPlayer.instance.removeListener(_onTtsUpdate);
+    super.dispose();
+  }
+
+  void _onTtsUpdate() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleTts(String text) async {
+    await _DesktopTtsPlayer.instance.toggle(
+      messageId: widget.message.id,
+      text: text,
+    );
+  }
+
+  bool get _isPlayingTts =>
+      _DesktopTtsPlayer.instance.activeMessageId == widget.message.id;
 
   @override
   Widget build(BuildContext context) {

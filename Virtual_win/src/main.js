@@ -18,6 +18,7 @@ if (process.argv.includes('--disable-gpu')) {
 let mainWindow;
 let server;
 let tray = null;
+app.isQuitting = false;
 
 // 读取上次窗口位置与大小
 function getWindowState() {
@@ -59,8 +60,8 @@ function createTray() {
         label: '打开 Virtual',
         click: () => {
           if (mainWindow) {
+            if (!mainWindow.isVisible()) mainWindow.show();
             if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.show();
             mainWindow.focus();
           }
         }
@@ -86,12 +87,13 @@ function createTray() {
 
     tray.on('double-click', () => {
       if (mainWindow) {
-        if (mainWindow.isVisible()) {
-          if (mainWindow.isMinimized()) mainWindow.restore();
-          mainWindow.focus();
-        } else {
+        if (!mainWindow.isVisible()) {
           mainWindow.show();
         }
+        if (mainWindow.isMinimized()) {
+          mainWindow.restore();
+        }
+        mainWindow.focus();
       }
     });
   } catch (e) {
@@ -207,9 +209,14 @@ function createWindow(port) {
     mainWindow.maximize();
   }
 
-  // 关闭前保存窗口大小与位置
-  mainWindow.on('close', () => {
+  // 关闭前保存窗口大小与位置；未明确退出时拦截并最小化隐藏至系统托盘
+  mainWindow.on('close', (event) => {
     saveWindowState();
+    if (!app.isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+      return false;
+    }
   });
 
   // 日志记录
@@ -259,6 +266,7 @@ ipcMain.on('window-action', (event, action, data) => {
   if (!mainWindow) return;
   switch (action) {
     case 'exit':
+      app.isQuitting = true;
       app.quit();
       break;
     case 'toggle-fullscreen':
@@ -292,6 +300,11 @@ app.whenReady().then(() => {
     server = srv;
     createWindow(port);
   });
+});
+
+// 保证在系统关机、明确退出或托盘退出时允许正常关闭进程
+app.on('before-quit', () => {
+  app.isQuitting = true;
 });
 
 app.on('window-all-closed', () => {
