@@ -1,7 +1,10 @@
-const { app, BrowserWindow, shell, session } = require('electron');
+const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
+
+// 禁用硬件加速以避免 Windows 环境下 SwiftShader/Direct3D WebGL 着色器崩溃与 context lost
+app.disableHardwareAcceleration();
 
 let mainWindow;
 let server;
@@ -81,19 +84,48 @@ function createWindow(port) {
     minHeight: 600,
     title: 'Virtual',
     icon: path.join(__dirname, 'icon.png'),
+    // 无边框自定义标题栏，原生 Windows 窗口控件集成，彻底移除左上角 Logo 与原生标题栏
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#f3f3f3',
+      symbolColor: '#333333',
+      height: 35
+    },
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: false
+      webSecurity: false,
+      preload: path.join(__dirname, 'preload.js')
     },
     autoHideMenuBar: true,
     show: false
+  });
+
+  // 日志记录
+  const logFile = path.join(__dirname, 'renderer.log');
+  mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
+    fs.appendFileSync(logFile, `[Console] [${level}] ${message} (${sourceId}:${line})\n`);
   });
 
   mainWindow.loadURL(`http://127.0.0.1:${port}`);
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
+
+    // 支持无界面测试截屏
+    if (process.env.SCREENSHOT_PATH) {
+      setTimeout(async () => {
+        try {
+          const img = await mainWindow.webContents.capturePage();
+          fs.writeFileSync(process.env.SCREENSHOT_PATH, img.toPNG());
+          fs.appendFileSync(logFile, `[Screenshot] Captured to ${process.env.SCREENSHOT_PATH}\n`);
+          app.quit();
+        } catch (e) {
+          fs.appendFileSync(logFile, `[Screenshot Error] ${e.message}\n`);
+          app.quit();
+        }
+      }, 5000);
+    }
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -110,6 +142,37 @@ function createWindow(port) {
     mainWindow = null;
   });
 }
+
+// 标题栏动作响应
+ipcMain.on('window-action', (event, action, data) => {
+  if (!mainWindow) return;
+  switch (action) {
+    case 'exit':
+      app.quit();
+      break;
+    case 'toggle-fullscreen':
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+      break;
+    case 'devtools':
+      mainWindow.webContents.toggleDevTools();
+      break;
+    case 'reload':
+      mainWindow.webContents.reload();
+      break;
+    case 'zoom-in':
+      mainWindow.webContents.setZoomLevel(mainWindow.webContents.getZoomLevel() + 0.5);
+      break;
+    case 'zoom-out':
+      mainWindow.webContents.setZoomLevel(mainWindow.webContents.getZoomLevel() - 0.5);
+      break;
+    case 'reset-zoom':
+      mainWindow.webContents.setZoomLevel(0);
+      break;
+    case 'open-url':
+      if (data) shell.openExternal(data);
+      break;
+  }
+});
 
 app.whenReady().then(() => {
   const publicDir = path.join(__dirname, 'public');

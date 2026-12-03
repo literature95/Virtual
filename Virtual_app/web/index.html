@@ -1,46 +1,491 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
-  <base href="$FLUTTER_BASE_HREF">
-
+  <base href="/">
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
-
-  <!-- iOS meta tags & icons -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Virtual">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
+  <meta name="description" content="Virtual Desktop Client">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Virtual</title>
+  <link rel="icon" type="image/png" href="favicon.png"/>
   <link rel="manifest" href="manifest.json">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #ffffff;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 顶部无边框标题栏 */
+    #desktop-titlebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 35px;
+      background-color: #f3f3f3;
+      z-index: 999999;
+      display: flex;
+      align-items: center;
+      -webkit-app-region: drag;
+      border-bottom: 1px solid #e1e4e8;
+      padding-left: 8px;
+      color: #333333;
+      font-size: 12px;
+    }
+
+    /* 标题栏按钮（侧边栏、搜索） */
+    .titlebar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 26px;
+      border-radius: 4px;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+      color: #333333;
+      transition: background-color 0.1s, color 0.1s;
+      margin-right: 2px;
+    }
+    .titlebar-btn:hover {
+      background-color: #e5e5e5;
+      color: #000000;
+    }
+    .titlebar-btn:active {
+      background-color: #dadada;
+    }
+
+    /* 竖直分隔线 */
+    .titlebar-divider {
+      width: 1px;
+      height: 14px;
+      background-color: #d0d0d0;
+      margin: 0 8px;
+      -webkit-app-region: drag;
+    }
+
+    /* 菜单条 */
+    .titlebar-menubar {
+      display: flex;
+      align-items: center;
+      -webkit-app-region: no-drag;
+    }
+
+    .titlebar-menu {
+      position: relative;
+    }
+
+    .menu-trigger {
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #2b2b2b;
+      line-height: 18px;
+      transition: background-color 0.1s, color 0.1s;
+      margin-right: 2px;
+    }
+    .menu-trigger:hover,
+    .titlebar-menu.open .menu-trigger {
+      background-color: #e5e5e5;
+      color: #000000;
+    }
+
+    /* 下拉菜单面板 */
+    .dropdown-menu {
+      display: none;
+      position: absolute;
+      top: 29px;
+      left: 0;
+      background-color: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+      min-width: 190px;
+      padding: 4px 0;
+      z-index: 1000000;
+      -webkit-app-region: no-drag;
+    }
+    .titlebar-menu.open .dropdown-menu {
+      display: block;
+    }
+
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: #24292f;
+      cursor: pointer;
+      transition: background-color 0.1s;
+    }
+    .dropdown-item:hover {
+      background-color: #f1f3f5;
+      color: #0969da;
+    }
+    .dropdown-item .shortcut {
+      color: #8c959f;
+      font-size: 11px;
+      margin-left: 20px;
+    }
+
+    .dropdown-separator {
+      height: 1px;
+      background-color: #e1e4e8;
+      margin: 4px 0;
+    }
+
+    /* 拖拽填充区域 */
+    .titlebar-spacer {
+      flex: 1;
+      height: 100%;
+      -webkit-app-region: drag;
+    }
+
+    /* 核心应用容器 */
+    #app-container {
+      position: absolute;
+      top: 35px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      height: calc(100vh - 35px);
+      overflow: hidden;
+    }
+
+    flutter-view, flt-glass-pane {
+      width: 100% !important;
+      height: 100% !important;
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+    }
+
+    body > flutter-view, body > flt-glass-pane {
+      top: 35px !important;
+      height: calc(100vh - 35px) !important;
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <!-- 自定义无边框原生集成标题栏（无左上角Logo，符合原生桌面标准） -->
+  <div id="desktop-titlebar">
+    <!-- 侧边栏切换按钮 -->
+    <div class="titlebar-btn" id="btn-toggle-sidebar" title="切换检查器/侧边栏 (Ctrl+I)">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="1.5" y="2" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/>
+        <line x1="5.5" y1="2" x2="5.5" y2="14" stroke="currentColor" stroke-width="1.3"/>
+      </svg>
+    </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+    <!-- 搜索按钮 -->
+    <div class="titlebar-btn" id="btn-search" title="全局搜索 (Ctrl+F)">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+        <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/>
+      </svg>
+    </div>
+
+    <!-- 竖直分隔线 -->
+    <div class="titlebar-divider"></div>
+
+    <!-- 菜单栏 -->
+    <div class="titlebar-menubar">
+      <!-- 文件(F) -->
+      <div class="titlebar-menu" data-menu="file">
+        <div class="menu-trigger">文件(F)</div>
+        <div class="dropdown-menu">
+          <div class="dropdown-item" data-action="new-chat">
+            <span>新建会话</span>
+            <span class="shortcut">Ctrl+N</span>
+          </div>
+          <div class="dropdown-item" data-action="nav-market">
+            <span>社区广场</span>
+            <span class="shortcut">Ctrl+H</span>
+          </div>
+          <div class="dropdown-separator"></div>
+          <div class="dropdown-item" data-action="nav-settings">
+            <span>偏好设置</span>
+            <span class="shortcut">Ctrl+,</span>
+          </div>
+          <div class="dropdown-separator"></div>
+          <div class="dropdown-item" data-action="exit">
+            <span>退出</span>
+            <span class="shortcut">Alt+F4</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 编辑(E) -->
+      <div class="titlebar-menu" data-menu="edit">
+        <div class="menu-trigger">编辑(E)</div>
+        <div class="dropdown-menu">
+          <div class="dropdown-item" data-action="undo">
+            <span>撤销</span>
+            <span class="shortcut">Ctrl+Z</span>
+          </div>
+          <div class="dropdown-item" data-action="redo">
+            <span>重做</span>
+            <span class="shortcut">Ctrl+Y</span>
+          </div>
+          <div class="dropdown-separator"></div>
+          <div class="dropdown-item" data-action="cut">
+            <span>剪切</span>
+            <span class="shortcut">Ctrl+X</span>
+          </div>
+          <div class="dropdown-item" data-action="copy">
+            <span>复制</span>
+            <span class="shortcut">Ctrl+C</span>
+          </div>
+          <div class="dropdown-item" data-action="paste">
+            <span>粘贴</span>
+            <span class="shortcut">Ctrl+V</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 查看(V) -->
+      <div class="titlebar-menu" data-menu="view">
+        <div class="menu-trigger">查看(V)</div>
+        <div class="dropdown-menu">
+          <div class="dropdown-item" data-action="reload">
+            <span>重新加载</span>
+            <span class="shortcut">Ctrl+R</span>
+          </div>
+          <div class="dropdown-item" data-action="toggle-fullscreen">
+            <span>切换全屏</span>
+            <span class="shortcut">F11</span>
+          </div>
+          <div class="dropdown-separator"></div>
+          <div class="dropdown-item" data-action="zoom-in">
+            <span>放大</span>
+            <span class="shortcut">Ctrl+=</span>
+          </div>
+          <div class="dropdown-item" data-action="zoom-out">
+            <span>缩小</span>
+            <span class="shortcut">Ctrl+-</span>
+          </div>
+          <div class="dropdown-item" data-action="reset-zoom">
+            <span>实际大小</span>
+            <span class="shortcut">Ctrl+0</span>
+          </div>
+          <div class="dropdown-separator"></div>
+          <div class="dropdown-item" data-action="devtools">
+            <span>开发者工具</span>
+            <span class="shortcut">F12</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 帮助(H) -->
+      <div class="titlebar-menu" data-menu="help">
+        <div class="menu-trigger">帮助(H)</div>
+        <div class="dropdown-menu">
+          <div class="dropdown-item" data-action="open-website">
+            <span>官方网站</span>
+            <span class="shortcut">virtual.literature95.com</span>
+          </div>
+          <div class="dropdown-item" data-action="open-tutorial">
+            <span>快速上手指南</span>
+          </div>
+          <div class="dropdown-separator"></div>
+          <div class="dropdown-item" data-action="check-update">
+            <span>检查更新...</span>
+          </div>
+          <div class="dropdown-separator"></div>
+          <div class="dropdown-item" data-action="about">
+            <span>关于 Virtual</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 拖拽间隔，Windows 原生最小化/最大化/关闭按钮由 titleBarOverlay 绘制在右侧 -->
+    <div class="titlebar-spacer"></div>
+  </div>
+
+  <!-- Flutter 承载容器 -->
+  <div id="app-container"></div>
+
+  <!-- 标题栏交互脚本 -->
+  <script>
+    (function() {
+      const menus = document.querySelectorAll('.titlebar-menu');
+      let activeMenu = null;
+
+      function closeAllMenus() {
+        menus.forEach(m => m.classList.remove('open'));
+        activeMenu = null;
+      }
+
+      menus.forEach(menu => {
+        const trigger = menu.querySelector('.menu-trigger');
+        trigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (menu === activeMenu) {
+            closeAllMenus();
+          } else {
+            closeAllMenus();
+            menu.classList.add('open');
+            activeMenu = menu;
+          }
+        });
+
+        menu.addEventListener('mouseenter', () => {
+          if (activeMenu && activeMenu !== menu) {
+            closeAllMenus();
+            menu.classList.add('open');
+            activeMenu = menu;
+          }
+        });
+      });
+
+      document.addEventListener('click', () => closeAllMenus());
+      window.addEventListener('blur', () => closeAllMenus());
+
+      // 菜单项动作处理
+      document.querySelectorAll('.dropdown-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const action = item.getAttribute('data-action');
+          closeAllMenus();
+          handleAction(action);
+        });
+      });
+
+      // 侧边栏切换与搜索按钮
+      document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+        // 模拟按下 Ctrl+I 触发 Flutter 桌面外壳的 CallbackShortcuts 检查器/侧栏折叠
+        window.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'i',
+          code: 'KeyI',
+          ctrlKey: true,
+          bubbles: true
+        }));
+      });
+
+      document.getElementById('btn-search').addEventListener('click', () => {
+        window.location.hash = '#/home';
+      });
+
+      function handleAction(action) {
+        if (!action) return;
+        const host = window.desktopHost;
+        switch (action) {
+          case 'new-chat':
+            window.location.hash = '#/chat';
+            break;
+          case 'nav-market':
+            window.location.hash = '#/home';
+            break;
+          case 'nav-settings':
+            window.location.hash = '#/settings';
+            break;
+          case 'exit':
+            if (host) host.sendAction('exit');
+            break;
+          case 'undo':
+            document.execCommand('undo');
+            break;
+          case 'redo':
+            document.execCommand('redo');
+            break;
+          case 'cut':
+            document.execCommand('cut');
+            break;
+          case 'copy':
+            document.execCommand('copy');
+            break;
+          case 'paste':
+            navigator.clipboard && navigator.clipboard.readText();
+            break;
+          case 'reload':
+            if (host) host.sendAction('reload');
+            else window.location.reload();
+            break;
+          case 'toggle-fullscreen':
+            if (host) host.sendAction('toggle-fullscreen');
+            break;
+          case 'zoom-in':
+            if (host) host.sendAction('zoom-in');
+            break;
+          case 'zoom-out':
+            if (host) host.sendAction('zoom-out');
+            break;
+          case 'reset-zoom':
+            if (host) host.sendAction('reset-zoom');
+            break;
+          case 'devtools':
+            if (host) host.sendAction('devtools');
+            break;
+          case 'open-website':
+          case 'open-tutorial':
+            if (host) host.sendAction('open-url', 'https://virtual.literature95.com');
+            else window.open('https://virtual.literature95.com', '_blank');
+            break;
+          case 'check-update':
+            alert('当前版本为 v1.0.0，已是最新正式版本。');
+            break;
+          case 'about':
+            alert('Virtual 桌面客户端 v1.0.0\n基于 Flutter 3 与 Electron 驱动\n官方网站: https://virtual.literature95.com');
+            break;
+        }
+      }
+
+      // 键盘快捷键监听
+      window.addEventListener('keydown', (e) => {
+        if (e.altKey) {
+          if (e.key === 'f' || e.key === 'F') {
+            e.preventDefault();
+            const m = document.querySelector('[data-menu="file"]');
+            closeAllMenus();
+            m.classList.add('open');
+            activeMenu = m;
+          } else if (e.key === 'e' || e.key === 'E') {
+            e.preventDefault();
+            const m = document.querySelector('[data-menu="edit"]');
+            closeAllMenus();
+            m.classList.add('open');
+            activeMenu = m;
+          } else if (e.key === 'v' || e.key === 'V') {
+            e.preventDefault();
+            const m = document.querySelector('[data-menu="view"]');
+            closeAllMenus();
+            m.classList.add('open');
+            activeMenu = m;
+          } else if (e.key === 'h' || e.key === 'H') {
+            e.preventDefault();
+            const m = document.querySelector('[data-menu="help"]');
+            closeAllMenus();
+            m.classList.add('open');
+            activeMenu = m;
+          }
+        }
+      });
+      // 桌面端环境首次启动时自动跳过移动端 Onboarding 引导轮播
+      try {
+        if (!localStorage.getItem('flutter.onboarding_completed')) {
+          localStorage.setItem('flutter.onboarding_completed', 'true');
+        }
+        if (!localStorage.getItem('flutter.privacy_accepted')) {
+          localStorage.setItem('flutter.privacy_accepted', 'true');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Flutter 启动器 -->
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

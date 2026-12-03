@@ -192,7 +192,21 @@ class _AppGateState extends State<AppGate> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
-    if (!settings.onboardingCompleted) {
+
+    // 桌面端（Windows / Linux / macOS / Electron）自动跳过移动端专属 Onboarding 轮播引导
+    final isDesktopPlatform = !kIsWeb
+        ? (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+        : (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+
+    if (isDesktopPlatform && !settings.onboardingCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        settings.setOnboardingCompleted(true);
+      });
+    }
+
+    if (!isDesktopPlatform && !settings.onboardingCompleted) {
       return MaterialApp(
         title: 'Virtual',
         debugShowCheckedModeBanner: false,

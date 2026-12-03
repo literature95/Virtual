@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 class DesktopTheme {
   DesktopTheme._();
 
-  /// 导航活动条宽度（左一栏）
-  static const double activityBarWidth = 68.0;
+  /// 导航栏宽度（左一栏，仿桌面端宽版现代导航）
+  static const double activityBarWidth = 190.0;
 
   /// 次级导航 / 会话列表栏宽度（左二栏）
   static const double sidebarWidth = 300.0;
@@ -23,20 +23,20 @@ class DesktopTheme {
   static const double radiusCard = 12.0;
 
   /// 桌面端暗黑模式工作台背景梯度
-  static const Color darkActivityBarBg = Color(0xFF13151B);
+  static const Color darkActivityBarBg = Color(0xFF12141A);
   static const Color darkSidebarBg = Color(0xFF181B22);
   static const Color darkCanvasBg = Color(0xFF1C2029);
   static const Color darkInspectorBg = Color(0xFF181B22);
-  static const Color darkBorder = Color(0xFF2B313F);
+  static const Color darkBorder = Color(0xFF222530);
   static const Color darkCardBg = Color(0xFF222733);
   static const Color darkCardHover = Color(0xFF2A303F);
   static const Color darkInputBg = Color(0xFF1E222B);
 
   /// 桌面端亮色模式工作台背景
-  static const Color lightActivityBarBg = Color(0xFFE9EDF5);
-  static const Color lightSidebarBg = Color(0xFFF2F5FA);
-  static const Color lightCanvasBg = Color(0xFFF8FAFC);
-  static const Color lightInspectorBg = Color(0xFFF2F5FA);
+  static const Color lightActivityBarBg = Color(0xFFF8FAFC);
+  static const Color lightSidebarBg = Color(0xFFF1F5F9);
+  static const Color lightCanvasBg = Color(0xFFFFFFFF);
+  static const Color lightInspectorBg = Color(0xFFF1F5F9);
   static const Color lightBorder = Color(0xFFE2E8F0);
   static const Color lightCardBg = Color(0xFFFFFFFF);
   static const Color lightCardHover = Color(0xFFF1F5F9);

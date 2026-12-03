@@ -11,8 +11,8 @@ class SettingsProvider extends ChangeNotifier {
     _load();
   }
 
-  // 主题
-  ThemeMode _themeMode = ThemeMode.system;
+  // 主题 (桌面端默认采用深色模式沉浸式体验，对齐现代桌面端规范)
+  ThemeMode _themeMode = ThemeMode.dark;
   ThemeMode get themeMode => _themeMode;
 
   int _primaryColorLight = 0xFF6C4DF6;
