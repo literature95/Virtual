@@ -13,6 +13,7 @@ import '../../theme/tavo_brand.dart';
 import '../common/app_dialogs.dart';
 import 'desktop_characters_view.dart';
 import 'desktop_chat_canvas.dart';
+import 'desktop_discover_view.dart';
 import 'desktop_conversation_sidebar.dart';
 import 'desktop_home_view.dart';
 import 'desktop_inspector_panel.dart';
@@ -1256,6 +1257,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     }
     if (path.startsWith('/characters')) {
       return const DesktopCharactersView();
+    }
+    if (path.startsWith('/discover')) {
+      return const DesktopDiscoverView();
     }
     if (path.startsWith('/regex')) {
       return DesktopSecondaryPageHost(
