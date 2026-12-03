@@ -3,8 +3,10 @@ const path = require('path');
 const http = require('http');
 const fs = require('fs');
 
-// 禁用硬件加速以避免 Windows 环境下 SwiftShader/Direct3D WebGL 着色器崩溃与 context lost
-app.disableHardwareAcceleration();
+// 默认启用硬件加速保障 CanvasKit / WebGL 高帧率渲染；支持 --disable-gpu 安全回退
+if (process.argv.includes('--disable-gpu')) {
+  app.disableHardwareAcceleration();
+}
 
 let mainWindow;
 let server;
@@ -87,8 +89,8 @@ function createWindow(port) {
     // 无边框自定义标题栏，原生 Windows 窗口控件集成，彻底移除左上角 Logo 与原生标题栏
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: '#f3f3f3',
-      symbolColor: '#333333',
+      color: '#0F141C',
+      symbolColor: '#CBD5E1',
       height: 35
     },
     webPreferences: {

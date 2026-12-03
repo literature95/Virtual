@@ -121,7 +121,7 @@ class _DesktopLoginDialogState extends State<DesktopLoginDialog> {
                       height: 28,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFFFE2C55), Color(0xFFFF416C)],
+                          colors: [Color(0xFF7C3AED), Color(0xFF20D5EC)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -325,7 +325,7 @@ class _DesktopLoginDialogState extends State<DesktopLoginDialog> {
                         child: ElevatedButton(
                           onPressed: _isLoading ? null : _handleLogin,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFE2C55),
+                            backgroundColor: const Color(0xFF7C3AED),
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -336,11 +336,18 @@ class _DesktopLoginDialogState extends State<DesktopLoginDialog> {
                           child: Ink(
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFFFE2C55), Color(0xFFFF416C)],
+                                colors: [Color(0xFF7C3AED), Color(0xFF20D5EC)],
                                 begin: Alignment.centerLeft,
                                 end: Alignment.centerRight,
                               ),
                               borderRadius: BorderRadius.circular(10),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF7C3AED).withOpacity(0.35),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
                             ),
                             child: Container(
                               alignment: Alignment.center,

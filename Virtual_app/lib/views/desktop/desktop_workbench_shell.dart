@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../providers/character_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/tavo_brand.dart';
@@ -77,7 +78,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     final activeCharId = _getActiveCharacterId(activeConvId);
     final isChatRoute = widget.currentPath.startsWith('/chat');
 
-    // 快捷键支持：Ctrl + I 切换检查器，Ctrl + N 新建对话
+    // 快捷键支持：Ctrl + I 切换检查器，Ctrl + N 新建对话，Ctrl + K 快捷指令搜索
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyI, control: true):
@@ -85,6 +86,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): () {
           // 触发新建对话
           context.go('/chat');
+        },
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+          _showCommandPalette(context);
         },
       },
       child: Focus(
@@ -305,17 +309,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
 
           const Spacer(),
 
-          // 仿抖音 PC：底部移动端 App 下载指引卡片
-          _buildAppDownloadCard(context),
-          const SizedBox(height: 4),
-
-          // 仿抖音 PC：底部版权与版本号
-          _buildCopyrightInfo(context),
-          const SizedBox(height: 4),
-
-          // 仿抖音 PC：底部三联功能图标栏 (意见反馈, 快捷键与帮助, 设置)
+          // 桌面端底部实用工具栏 (意见反馈, 快捷键, 设置)
           _buildBottomUtilityBar(context),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
         ],
       ),
     );
@@ -386,111 +382,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     );
   }
 
-  /// 仿抖音 PC：左下角移动端下载指引卡片
-  Widget _buildAppDownloadCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E212C) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isDark ? const Color(0xFF2B2F3D) : const Color(0xFFE2E8F0),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                TavoBrand.logo(size: 16),
-                const SizedBox(width: 6),
-                Text(
-                  'Virtual 移动端',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              '随时随地 多端畅聊',
-              style: TextStyle(
-                fontSize: 10,
-                color: isDark ? const Color(0xFF8C909F) : const Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 26,
-              child: ElevatedButton(
-                onPressed: () => _showAppDownloadDialog(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF20D5EC),
-                  foregroundColor: const Color(0xFF0F141C),
-                  elevation: 0,
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                child: const Text(
-                  '下载 APP',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// 仿抖音 PC：底部版本与版权微标
-  Widget _buildCopyrightInfo(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? const Color(0xFF555B6D) : const Color(0xFF94A3B8);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '2026 © Virtual',
-            style: TextStyle(
-              fontSize: 10,
-              color: textColor,
-              height: 1.2,
-            ),
-          ),
-          const SizedBox(height: 1),
-          Text(
-            'v1.0.0 正式版',
-            style: TextStyle(
-              fontSize: 9.5,
-              color: textColor.withOpacity(0.8),
-              height: 1.2,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 仿抖音 PC：底部三联功能图标栏 (意见反馈, 快捷键, 设置)
+  /// 底部三联功能图标栏 (意见反馈, 快捷键, 设置)
   Widget _buildBottomUtilityBar(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -550,152 +442,6 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
           ),
         ),
       ),
-    );
-  }
-
-  /// 弹出移动端下载对话框
-  void _showAppDownloadDialog(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return Dialog(
-          backgroundColor: isDark ? const Color(0xFF1E212B) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: isDark ? const Color(0xFF2C303E) : const Color(0xFFE2E8F0),
-            ),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          TavoBrand.logo(size: 24),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Virtual 移动端下载',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : Colors.black87,
-                            ),
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        splashRadius: 18,
-                        color: isDark ? Colors.white54 : Colors.black54,
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    width: 140,
-                    height: 140,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF20D5EC), width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF20D5EC).withOpacity(0.15),
-                          blurRadius: 12,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.qr_code_2_rounded,
-                            size: 96,
-                            color: Colors.black87,
-                          ),
-                          Text(
-                            '扫码直接下载',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black54,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    '支持 Android / iOS / Web 数据多端漫游',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: isDark ? Colors.white70 : Colors.black87,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '手机随时畅聊，角色与记忆实时无缝同步',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? const Color(0xFF8C909F) : const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 40,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Clipboard.setData(const ClipboardData(
-                          text: 'https://virtual.literature95.com/download/virtual.apk',
-                        ));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('已复制 Android APK 下载地址到剪贴板！'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                        Navigator.of(ctx).pop();
-                      },
-                      icon: const Icon(Icons.android_rounded, size: 18),
-                      label: const Text(
-                        '下载 Android APK (v1.0.0)',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF20D5EC),
-                        foregroundColor: const Color(0xFF0F141C),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -970,76 +716,82 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
       ),
       child: Row(
         children: [
-          // 仿抖音 PC 居中/居左搜索框 (带内嵌搜索按钮与快捷键提示)
-          Container(
-            width: 380,
-            height: 36,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E212B) : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isDark ? const Color(0xFF2C303E) : const Color(0xFFE2E8F0),
-              ),
-            ),
-            padding: const EdgeInsets.only(left: 12, right: 3),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.search_rounded,
-                  size: 16,
-                  color: isDark ? Colors.white38 : Colors.black38,
+          // 桌面级 Command Palette / 全局搜索入口 (支持鼠标点击与 Ctrl+K 快捷键)
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => _showCommandPalette(context),
+              child: Container(
+                width: 380,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1E212B) : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF2C303E) : const Color(0xFFE2E8F0),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '搜索角色、世界书或对话...',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: isDark ? Colors.white38 : Colors.black38,
+                padding: const EdgeInsets.only(left: 12, right: 3),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.search_rounded,
+                      size: 16,
+                      color: isDark ? const Color(0xFF20D5EC) : const Color(0xFF7C3AED),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  margin: const EdgeInsets.only(right: 6),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'Ctrl K',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white38 : Colors.black45,
-                    ),
-                  ),
-                ),
-                // 内嵌“搜索”操作按钮 (抖音 PC 风格)
-                Material(
-                  color: isDark ? const Color(0xFF2E3242) : const Color(0xFFE2E8F0),
-                  borderRadius: BorderRadius.circular(15),
-                  child: InkWell(
-                    onTap: () => context.go('/discover'),
-                    borderRadius: BorderRadius.circular(15),
-                    child: Container(
-                      height: 30,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.center,
+                    const SizedBox(width: 8),
+                    Expanded(
                       child: Text(
-                        '搜索',
+                        '快捷指令与全局搜索...',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      margin: const EdgeInsets.only(right: 6),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'Ctrl K',
+                        style: TextStyle(
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white70 : Colors.black87,
+                          color: isDark ? const Color(0xFF20D5EC) : const Color(0xFF7C3AED),
                         ),
                       ),
                     ),
-                  ),
+                    // 内嵌“搜索”操作按钮
+                    Material(
+                      color: isDark ? const Color(0xFF282D3D) : const Color(0xFFE2E8F0),
+                      borderRadius: BorderRadius.circular(15),
+                      child: InkWell(
+                        onTap: () => _showCommandPalette(context),
+                        borderRadius: BorderRadius.circular(15),
+                        child: Container(
+                          height: 30,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '搜索',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? Colors.white70 : Colors.black87,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
 
@@ -1072,12 +824,12 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
 
           const SizedBox(width: 12),
 
-          // 右上角：登录按钮 (未登录时仿抖音 PC 顶栏醒目渐变胶囊；登录后显示头像昵称胶囊)
+          // 右上角：登录按钮 (未登录时显示品牌渐变胶囊；登录后显示头像昵称胶囊)
           if (!auth.isLoggedIn)
             ElevatedButton(
               onPressed: () => showDesktopLoginDialog(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFE2C55),
+                backgroundColor: const Color(0xFF7C3AED),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -1088,14 +840,14 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
               child: Ink(
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFFFE2C55), Color(0xFFFF416C)],
+                    colors: [Color(0xFF7C3AED), Color(0xFF20D5EC)],
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                   ),
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFFE2C55).withOpacity(0.35),
+                      color: const Color(0xFF7C3AED).withOpacity(0.35),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -1188,6 +940,15 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     );
   }
 
+  /// 弹出桌面端快捷指令与全局搜索模态框 (Command Palette)
+  void _showCommandPalette(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withOpacity(0.55),
+      builder: (ctx) => const _DesktopCommandPaletteDialog(),
+    );
+  }
+
   /// 非聊天页面在桌面端工作台下的容器（去除移动端 560px 限宽，提供沉浸自适应画布）
   Widget _buildGenericDesktopCanvas(BuildContext context, Widget child) {
     return Container(
@@ -1198,6 +959,529 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
           child: child,
         ),
       ),
+    );
+  }
+}
+
+class _CommandPaletteEntry {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String category;
+  final VoidCallback onTap;
+
+  const _CommandPaletteEntry({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.category,
+    required this.onTap,
+  });
+}
+
+class _DesktopCommandPaletteDialog extends StatefulWidget {
+  const _DesktopCommandPaletteDialog();
+
+  @override
+  State<_DesktopCommandPaletteDialog> createState() =>
+      _DesktopCommandPaletteDialogState();
+}
+
+class _DesktopCommandPaletteDialogState
+    extends State<_DesktopCommandPaletteDialog> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+  int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchCtrl.addListener(() {
+      setState(() {
+        _selectedIndex = 0;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  List<_CommandPaletteEntry> _getEntries(BuildContext context) {
+    final query = _searchCtrl.text.trim().toLowerCase();
+    final results = <_CommandPaletteEntry>[];
+
+    // 1. 快捷动作与导航
+    final navActions = [
+      _CommandPaletteEntry(
+        icon: Icons.add_comment_outlined,
+        title: '新建会话',
+        subtitle: '开启全新多轮智能对话',
+        category: '操作',
+        onTap: () => context.go('/chat'),
+      ),
+      _CommandPaletteEntry(
+        icon: Icons.storefront_outlined,
+        title: '社区广场',
+        subtitle: '探索热门角色与精选创作',
+        category: '导航',
+        onTap: () => context.go('/home'),
+      ),
+      _CommandPaletteEntry(
+        icon: Icons.face_3_outlined,
+        title: '角色管理库',
+        subtitle: '查看、编辑与管理我的角色',
+        category: '导航',
+        onTap: () => context.go('/characters'),
+      ),
+      _CommandPaletteEntry(
+        icon: Icons.explore_outlined,
+        title: '动态社区',
+        subtitle: '浏览互动分享与社群动态',
+        category: '导航',
+        onTap: () => context.go('/discover'),
+      ),
+      _CommandPaletteEntry(
+        icon: Icons.auto_stories_outlined,
+        title: '世界书 (Lorebooks)',
+        subtitle: '世界观设定集与背景记忆库',
+        category: '工具',
+        onTap: () => context.go('/lorebooks'),
+      ),
+      _CommandPaletteEntry(
+        icon: Icons.hub_outlined,
+        title: '模型端点配置',
+        subtitle: '配置大语言模型 API 接入与参数',
+        category: '工具',
+        onTap: () => context.go('/endpoints'),
+      ),
+      _CommandPaletteEntry(
+        icon: Icons.settings_outlined,
+        title: '应用偏好设置',
+        subtitle: '外观、网络与系统设置',
+        category: '设置',
+        onTap: () => context.push('/settings'),
+      ),
+    ];
+
+    if (query.isEmpty) {
+      results.addAll(navActions);
+    } else {
+      results.addAll(navActions.where((a) =>
+          a.title.toLowerCase().contains(query) ||
+          a.subtitle.toLowerCase().contains(query)));
+    }
+
+    // 2. 匹配已有角色 (来自 CharacterProvider)
+    try {
+      final charProvider = context.read<CharacterProvider>();
+      final characters = charProvider.characters;
+      for (final c in characters) {
+        final matches = query.isEmpty ||
+            c.name.toLowerCase().contains(query) ||
+            (c.description ?? '').toLowerCase().contains(query) ||
+            c.tags.any((t) => t.toLowerCase().contains(query));
+        if (matches) {
+          results.add(
+            _CommandPaletteEntry(
+              icon: Icons.face_rounded,
+              title: c.name,
+              subtitle: (c.description != null && c.description!.trim().isNotEmpty)
+                  ? c.description!
+                  : (c.tags.isNotEmpty ? c.tags.join(' · ') : '专属角色卡片'),
+              category: '角色',
+              onTap: () => context.go('/home/character/${c.id}'),
+            ),
+          );
+        }
+      }
+    } catch (_) {}
+
+    // 3. 匹配已有会话 (来自 ChatProvider)
+    try {
+      final chatProvider = context.read<ChatProvider>();
+      final conversations = chatProvider.conversations;
+      for (final conv in conversations) {
+        final matches = query.isEmpty
+            ? results.length < 12
+            : conv.title.toLowerCase().contains(query);
+        if (matches) {
+          results.add(
+            _CommandPaletteEntry(
+              icon: Icons.chat_bubble_outline_rounded,
+              title: conv.title,
+              subtitle: '最近会话',
+              category: '会话',
+              onTap: () => context.go('/chat/${conv.id}'),
+            ),
+          );
+        }
+      }
+    } catch (_) {}
+
+    return results;
+  }
+
+  void _handleKey(KeyEvent event, List<_CommandPaletteEntry> entries) {
+    if (event is! KeyDownEvent) return;
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      if (entries.isNotEmpty && _selectedIndex < entries.length - 1) {
+        setState(() => _selectedIndex++);
+      }
+    } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      if (_selectedIndex > 0) {
+        setState(() => _selectedIndex--);
+      }
+    } else if (event.logicalKey == LogicalKeyboardKey.enter) {
+      if (entries.isNotEmpty && _selectedIndex < entries.length) {
+        final item = entries[_selectedIndex];
+        Navigator.of(context).pop();
+        item.onTap();
+      }
+    } else if (event.logicalKey == LogicalKeyboardKey.escape) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final entries = _getEntries(context);
+
+    if (_selectedIndex >= entries.length && entries.isNotEmpty) {
+      _selectedIndex = entries.length - 1;
+    }
+
+    final dialogBg = isDark ? const Color(0xFF161922) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF2E3344) : const Color(0xFFE2E8F0);
+    final inputBg = isDark ? const Color(0xFF1E222F) : const Color(0xFFF1F5F9);
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+      alignment: Alignment.topCenter,
+      child: KeyboardListener(
+        focusNode: _focusNode,
+        onKeyEvent: (evt) => _handleKey(evt, entries),
+        child: Container(
+          width: 580,
+          margin: const EdgeInsets.only(top: 40),
+          decoration: BoxDecoration(
+            color: dialogBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor, width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(isDark ? 0.55 : 0.2),
+                blurRadius: 36,
+                offset: const Offset(0, 14),
+              ),
+              BoxShadow(
+                color: const Color(0xFF7C3AED).withOpacity(0.08),
+                blurRadius: 20,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 顶部搜索输入框
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: TextField(
+                  controller: _searchCtrl,
+                  autofocus: true,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: '搜索角色、会话、页面或输入快捷指令...',
+                    hintStyle: TextStyle(
+                      fontSize: 13.5,
+                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: Color(0xFF20D5EC),
+                    ),
+                    suffixIcon: _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            color: isDark ? Colors.white54 : Colors.black45,
+                            onPressed: () => _searchCtrl.clear(),
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF282D3D)
+                                        : const Color(0xFFE2E8F0),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    'ESC 关闭',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                    filled: true,
+                    fillColor: inputBg,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: borderColor),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: borderColor),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                          color: Color(0xFF7C3AED), width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+
+              Divider(height: 1, thickness: 1, color: borderColor),
+
+              // 列表项
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 380),
+                child: entries.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 40),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.search_off_rounded,
+                                size: 40,
+                                color: isDark ? Colors.white24 : Colors.black26,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                '未找到匹配的角色、会话或指令',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: isDark ? Colors.white38 : Colors.black38,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: entries.length,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+                        itemBuilder: (ctx, index) {
+                          final item = entries[index];
+                          final isSelected = index == _selectedIndex;
+
+                          return InkWell(
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              item.onTap();
+                            },
+                            onHover: (hovered) {
+                              if (hovered) {
+                                setState(() => _selectedIndex = index);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 9),
+                              margin: const EdgeInsets.symmetric(vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? (isDark
+                                        ? const Color(0xFF222838)
+                                        : const Color(0xFFEEF2F6))
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                                border: isSelected
+                                    ? Border.all(
+                                        color: const Color(0xFF7C3AED)
+                                            .withOpacity(0.5),
+                                        width: 1,
+                                      )
+                                    : null,
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? const Color(0xFF7C3AED)
+                                              .withOpacity(0.2)
+                                          : (isDark
+                                              ? const Color(0xFF1E222F)
+                                              : const Color(0xFFF1F5F9)),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Icon(
+                                      item.icon,
+                                      size: 16,
+                                      color: isSelected
+                                          ? const Color(0xFF20D5EC)
+                                          : (isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.title,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w600
+                                                : FontWeight.w500,
+                                            color: isDark
+                                                ? Colors.white
+                                                : Colors.black87,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          item.subtitle,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? const Color(0xFF282D3D)
+                                          : const Color(0xFFE2E8F0),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      item.category,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ),
+                                  if (isSelected) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(
+                                      Icons.keyboard_return_rounded,
+                                      size: 14,
+                                      color: Color(0xFF20D5EC),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+
+              Divider(height: 1, thickness: 1, color: borderColor),
+
+              // 底部快捷键提示
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Row(
+                  children: [
+                    _buildKeyHint('↑↓', '导航', isDark),
+                    const SizedBox(width: 14),
+                    _buildKeyHint('Enter', '确认打开', isDark),
+                    const SizedBox(width: 14),
+                    _buildKeyHint('Esc', '关闭', isDark),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildKeyHint(String keyLabel, String action, bool isDark) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF222838) : const Color(0xFFE2E8F0),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            keyLabel,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: isDark ? const Color(0xFF20D5EC) : const Color(0xFF7C3AED),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          action,
+          style: TextStyle(
+            fontSize: 11,
+            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+          ),
+        ),
+      ],
     );
   }
 }

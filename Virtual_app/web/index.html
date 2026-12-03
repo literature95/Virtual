@@ -25,21 +25,21 @@
       -webkit-user-select: none;
     }
 
-    /* 顶部无边框标题栏 */
+    /* 顶部无边框标题栏 (原生桌面端沉浸深色风格) */
     #desktop-titlebar {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       height: 35px;
-      background-color: #f3f3f3;
+      background-color: #0F141C;
       z-index: 999999;
       display: flex;
       align-items: center;
       -webkit-app-region: drag;
-      border-bottom: 1px solid #e1e4e8;
+      border-bottom: 1px solid #1E2330;
       padding-left: 8px;
-      color: #333333;
+      color: #CBD5E1;
       font-size: 12px;
     }
 
@@ -53,23 +53,23 @@
       border-radius: 4px;
       cursor: pointer;
       -webkit-app-region: no-drag;
-      color: #333333;
-      transition: background-color 0.1s, color 0.1s;
+      color: #94A3B8;
+      transition: background-color 0.15s, color 0.15s;
       margin-right: 2px;
     }
     .titlebar-btn:hover {
-      background-color: #e5e5e5;
-      color: #000000;
+      background-color: #1E2330;
+      color: #20D5EC;
     }
     .titlebar-btn:active {
-      background-color: #dadada;
+      background-color: #282D3D;
     }
 
     /* 竖直分隔线 */
     .titlebar-divider {
       width: 1px;
       height: 14px;
-      background-color: #d0d0d0;
+      background-color: #2D3748;
       margin: 0 8px;
       -webkit-app-region: drag;
     }
@@ -90,15 +90,15 @@
       border-radius: 4px;
       cursor: pointer;
       font-size: 12px;
-      color: #2b2b2b;
+      color: #CBD5E1;
       line-height: 18px;
-      transition: background-color 0.1s, color 0.1s;
+      transition: background-color 0.15s, color 0.15s;
       margin-right: 2px;
     }
     .menu-trigger:hover,
     .titlebar-menu.open .menu-trigger {
-      background-color: #e5e5e5;
-      color: #000000;
+      background-color: #1E2330;
+      color: #20D5EC;
     }
 
     /* 下拉菜单面板 */
@@ -107,10 +107,10 @@
       position: absolute;
       top: 29px;
       left: 0;
-      background-color: #ffffff;
-      border: 1px solid #d0d7de;
+      background-color: #161922;
+      border: 1px solid #2D3748;
       border-radius: 6px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
       min-width: 190px;
       padding: 4px 0;
       z-index: 1000000;
@@ -126,23 +126,23 @@
       justify-content: space-between;
       padding: 6px 14px;
       font-size: 12px;
-      color: #24292f;
+      color: #CBD5E1;
       cursor: pointer;
-      transition: background-color 0.1s;
+      transition: background-color 0.12s, color 0.12s;
     }
     .dropdown-item:hover {
-      background-color: #f1f3f5;
-      color: #0969da;
+      background-color: #242938;
+      color: #20D5EC;
     }
     .dropdown-item .shortcut {
-      color: #8c959f;
+      color: #64748B;
       font-size: 11px;
       margin-left: 20px;
     }
 
     .dropdown-separator {
       height: 1px;
-      background-color: #e1e4e8;
+      background-color: #242938;
       margin: 4px 0;
     }
 
@@ -173,9 +173,24 @@
       left: 0 !important;
     }
 
-    body > flutter-view, body > flt-glass-pane {
+    body.is-electron > flutter-view, body.is-electron > flt-glass-pane {
       top: 35px !important;
       height: calc(100vh - 35px) !important;
+    }
+
+    /* 纯 Web 浏览器环境下自适应守卫（非 Electron 环境不渲染桌面原生标题栏） */
+    body:not(.is-electron) #desktop-titlebar {
+      display: none !important;
+    }
+
+    body:not(.is-electron) #app-container {
+      top: 0 !important;
+      height: 100vh !important;
+    }
+
+    body:not(.is-electron) > flutter-view, body:not(.is-electron) > flt-glass-pane {
+      top: 0 !important;
+      height: 100vh !important;
     }
   </style>
 </head>
@@ -321,6 +336,19 @@
   <!-- 标题栏交互脚本 -->
   <script>
     (function() {
+      // 桌面 Electron 环境感知
+      const isElectron = !!(window.desktopHost || (navigator.userAgent && navigator.userAgent.toLowerCase().includes('electron')));
+      if (isElectron) {
+        document.documentElement.classList.add('is-electron');
+        if (document.body) {
+          document.body.classList.add('is-electron');
+        } else {
+          document.addEventListener('DOMContentLoaded', () => {
+            document.body.classList.add('is-electron');
+          });
+        }
+      }
+
       const menus = document.querySelectorAll('.titlebar-menu');
       let activeMenu = null;
 
@@ -376,7 +404,13 @@
       });
 
       document.getElementById('btn-search').addEventListener('click', () => {
-        window.location.hash = '#/home';
+        // 模拟按下 Ctrl+K 触发 Flutter 桌面 Command Palette
+        window.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'k',
+          code: 'KeyK',
+          ctrlKey: true,
+          bubbles: true
+        }));
       });
 
       function handleAction(action) {
