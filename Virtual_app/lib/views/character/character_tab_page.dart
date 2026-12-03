@@ -560,10 +560,11 @@ class _ShelfView extends StatelessWidget {
       return _emptyShelf(context, scheme);
     }
 
+    final columns = _responsiveGridColumns(context);
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
         crossAxisSpacing: 12,
         mainAxisSpacing: 14,
         childAspectRatio: 0.62,
@@ -680,10 +681,11 @@ class _HistoryView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (items.isEmpty) return const _HistoryEmpty();
 
+    final columns = _responsiveGridColumns(context);
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
         crossAxisSpacing: 12,
         mainAxisSpacing: 14,
         childAspectRatio: 0.62,
@@ -776,4 +778,14 @@ String _formatTimeFrom(DateTime time) {
   if (diff.inDays < 1) return '${diff.inHours}小时前';
   if (diff.inDays < 7) return '${diff.inDays}天前';
   return '${time.month}/${time.day}';
+}
+
+/// 桌面与平板自适应网格列数
+int _responsiveGridColumns(BuildContext context) {
+  final w = MediaQuery.sizeOf(context).width;
+  if (w >= 1440) return 6;
+  if (w >= 1100) return 5;
+  if (w >= 850) return 4;
+  if (w >= 600) return 3;
+  return 2;
 }

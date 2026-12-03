@@ -1,7 +1,14 @@
-const { app, BrowserWindow, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, Tray, Menu } = require('electron');
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
+
+// 单实例锁定：防止重复开启多个进程，避免端口冲突与资源浪费
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+  process.exit(0);
+}
 
 // 默认启用硬件加速保障 CanvasKit / WebGL 高帧率渲染；支持 --disable-gpu 安全回退
 if (process.argv.includes('--disable-gpu')) {
@@ -10,6 +17,95 @@ if (process.argv.includes('--disable-gpu')) {
 
 let mainWindow;
 let server;
+let tray = null;
+
+// 读取上次窗口位置与大小
+function getWindowState() {
+  try {
+    const stateFilePath = path.join(app.getPath('userData'), 'window-state.json');
+    if (fs.existsSync(stateFilePath)) {
+      const data = JSON.parse(fs.readFileSync(stateFilePath, 'utf8'));
+      if (data && typeof data.width === 'number' && typeof data.height === 'number') {
+        return data;
+      }
+    }
+  } catch (e) {}
+  return { width: 1280, height: 820 };
+}
+
+// 保存窗口位置与大小
+function saveWindowState() {
+  if (!mainWindow) return;
+  try {
+    const isMaximized = mainWindow.isMaximized();
+    const bounds = mainWindow.getNormalBounds ? mainWindow.getNormalBounds() : mainWindow.getBounds();
+    const data = {
+      isMaximized,
+      ...bounds
+    };
+    const stateFilePath = path.join(app.getPath('userData'), 'window-state.json');
+    fs.writeFileSync(stateFilePath, JSON.stringify(data));
+  } catch (e) {}
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, 'icon.png');
+  if (!fs.existsSync(iconPath)) return;
+
+  try {
+    tray = new Tray(iconPath);
+    const contextMenu = Menu.buildFromTemplate([
+      {
+        label: '打开 Virtual',
+        click: () => {
+          if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        }
+      },
+      {
+        label: '重新加载',
+        click: () => {
+          if (mainWindow) mainWindow.webContents.reload();
+        }
+      },
+      { type: 'separator' },
+      {
+        label: '退出 Virtual',
+        click: () => {
+          app.isQuitting = true;
+          app.quit();
+        }
+      }
+    ]);
+
+    tray.setToolTip('Virtual - 桌面端');
+    tray.setContextMenu(contextMenu);
+
+    tray.on('double-click', () => {
+      if (mainWindow) {
+        if (mainWindow.isVisible()) {
+          if (mainWindow.isMinimized()) mainWindow.restore();
+          mainWindow.focus();
+        } else {
+          mainWindow.show();
+        }
+      }
+    });
+  } catch (e) {
+    console.error('Tray creation error:', e);
+  }
+}
+
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  }
+});
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -79,9 +175,13 @@ function startLocalServer(publicDir, callback) {
 }
 
 function createWindow(port) {
+  const state = getWindowState();
+
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    x: state.x,
+    y: state.y,
+    width: state.width || 1280,
+    height: state.height || 820,
     minWidth: 860,
     minHeight: 600,
     title: 'Virtual',
@@ -101,6 +201,15 @@ function createWindow(port) {
     },
     autoHideMenuBar: true,
     show: false
+  });
+
+  if (state.isMaximized) {
+    mainWindow.maximize();
+  }
+
+  // 关闭前保存窗口大小与位置
+  mainWindow.on('close', () => {
+    saveWindowState();
   });
 
   // 日志记录
@@ -177,6 +286,7 @@ ipcMain.on('window-action', (event, action, data) => {
 });
 
 app.whenReady().then(() => {
+  createTray();
   const publicDir = path.join(__dirname, 'public');
   startLocalServer(publicDir, (port, srv) => {
     server = srv;
@@ -186,6 +296,10 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (server) server.close();
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
   if (process.platform !== 'darwin') {
     app.quit();
   }

@@ -184,10 +184,21 @@ class HomeShell extends StatelessWidget {
       return DesktopWorkbenchShell(currentPath: loc, child: child);
     }
 
+    // ── 移动端/平板端非主 Tab 且非 /chat 的二级页面直接以自身独立 Scaffold 渲染（避免叠加底栏与顶栏） ──
+    final isTabRoot = loc == '/' ||
+        loc == '/home' ||
+        loc == '/discover' ||
+        loc == '/characters' ||
+        loc == '/profile' ||
+        loc.startsWith('/home/');
+    final isChat = loc.startsWith('/chat');
+
+    if (!isTabRoot && !isChat) {
+      return child;
+    }
+
     final isWide = screenWidth >= 720;
     final index = _currentIndex(context);
-    // 对话窗口（/chat*）不显示底部导航栏 / 左侧导航栏（沉浸阅读区）
-    final isChat = loc.startsWith('/chat');
 
     // ── 宽屏模式：左侧导航栏 ──
     if (isWide) {

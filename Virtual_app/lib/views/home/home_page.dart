@@ -102,8 +102,14 @@ class _HomePageState extends State<HomePage> {
     }).toList();
   }
 
-  /// 竖版封面卡列数：宽屏（内容限宽 560）3 列，否则 2 列
-  int get _gridColumns => MediaQuery.of(context).size.width >= 720 ? 3 : 2;
+  /// 竖版封面卡列数：根据可用屏幕宽度动态自适应（桌面超宽 5 列，普通宽屏 4 列，平板 3 列，手机 2 列）
+  int get _gridColumns {
+    final w = MediaQuery.sizeOf(context).width;
+    if (w >= 1440) return 5;
+    if (w >= 1080) return 4;
+    if (w >= 720) return 3;
+    return 2;
+  }
 
   /// 封面卡缩略图解码宽度：卡片实际显示宽 × DPR（避免整张原图解码）。
   ///
@@ -284,10 +290,9 @@ class _HomePageState extends State<HomePage> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              // 竖向 2 列网格：一排两个竖版封面卡；总数不做截断，分类内全部展示。
-              // 比例 0.62 与全局网格一致，卡片不随屏宽拉伸失真。
-              crossAxisCount: 2,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              // 桌面自适应列数：随宽屏自适应 2~5 列，卡片不拉伸失真
+              crossAxisCount: _gridColumns,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
               childAspectRatio: 0.62,
@@ -295,7 +300,7 @@ class _HomePageState extends State<HomePage> {
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 final c = items[index];
-                _preloadAround(items, index, 2);
+                _preloadAround(items, index, _gridColumns);
                 return CharacterCoverCard(
                   name: c.name,
                   description: c.description,

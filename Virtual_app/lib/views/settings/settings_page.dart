@@ -29,7 +29,7 @@ class SettingsPage extends StatelessWidget {
         version: result.remote!.version,
         currentVersion: localFull,
         changes: result.remote!.changes.isEmpty
-            ? const ['请前往官网或 GitHub 下载最新 APK']
+            ? const ['请前往官网或 GitHub 下载最新版本']
             : result.remote!.changes,
         downloadUrl:
             result.remote!.downloadUrl ?? AppUpdateService.fallbackDownloadUrl,

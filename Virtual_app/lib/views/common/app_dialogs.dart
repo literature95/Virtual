@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../providers/metadata_provider.dart';
 import '../../services/apk_update_installer.dart';
 import '../../theme/tavo_brand.dart';
 
@@ -283,9 +284,12 @@ class _UpdateDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isAvailable = mode == UpdateDialogMode.available;
+    final defaultUrl = (kIsWeb || defaultTargetPlatform != TargetPlatform.android)
+        ? VirtualBrand.homepage
+        : VirtualBrand.downloadApk;
     final url = downloadUrl?.trim().isNotEmpty == true
         ? downloadUrl!.trim()
-        : 'https://virtual.literature95.com/app-release.apk';
+        : defaultUrl;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -482,6 +486,23 @@ Future<void> runInAppUpdate(
   String? version,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
+
+  // 非 Android 平台（Web / Windows 桌面端等）不走 APK 下载与系统安装器，直接调用浏览器打开发版/下载页
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    final targetUrl = (url.isEmpty || url.endsWith('.apk')) ? VirtualBrand.homepage : url;
+    final ok = await openExternalUrl(targetUrl);
+    if (!ok) {
+      messenger?.showSnackBar(const SnackBar(
+        content: Text('无法打开更新页面，请访问官网或 GitHub Releases 手动获取最新版本'),
+      ));
+    } else {
+      messenger?.showSnackBar(const SnackBar(
+        content: Text('已在默认浏览器中打开下载页面'),
+      ));
+    }
+    return;
+  }
+
   final nav = Navigator.of(context, rootNavigator: true);
   final progress = ValueNotifier<double>(0); // 0..1；<0 表示总大小未知
   final stage = ValueNotifier<String>('准备下载…');

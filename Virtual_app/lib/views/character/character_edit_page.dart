@@ -608,14 +608,19 @@ class _CharacterEditPageState extends State<CharacterEditPage>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildBasicTab(),
-          _buildPersonalityTab(),
-          _buildDialogueTab(),
-          _buildAdvancedTab(),
-        ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              _buildBasicTab(),
+              _buildPersonalityTab(),
+              _buildDialogueTab(),
+              _buildAdvancedTab(),
+            ],
+          ),
+        ),
       ),
     );
   }

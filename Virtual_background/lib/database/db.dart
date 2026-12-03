@@ -5,46 +5,59 @@ import 'package:virtual_background/config.dart';
 // 且种子数据（大量角色卡文案）只在真正需要落库时才载入内存。
 import 'seed.dart' deferred as seed;
 
-/// PostgreSQL 连接管理器
+/// PostgreSQL 连接池管理器
 ///
 /// 采用降级策略：DB 连接失败时 isAvailable = false，调用方应走内存数据。
 class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
 
-  Connection? _conn;
+  Pool<void>? _pool;
   bool _isAvailable = false;
   bool _initialized = false;
 
   bool get isAvailable => _isAvailable;
 
-  Future<Connection?> get connection async {
+  Future<Pool<void>?> get connection async {
     if (!_initialized) await init();
-    return _conn;
+    return _pool;
   }
 
-  /// 初始化（尝试连接，失败则降级）
+  Future<Pool<void>?> get pool async {
+    if (!_initialized) await init();
+    return _pool;
+  }
+
+  /// 初始化连接池（尝试连接，失败则降级）
   Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
 
     try {
-      _conn = await Connection.open(
-        Endpoint(
-          host: AppConfig.dbHost,
-          port: AppConfig.dbPort,
-          database: AppConfig.dbName,
-          username: AppConfig.dbUser,
-          password: AppConfig.dbPassword,
-        ),
-        settings: const ConnectionSettings(
+      final pool = Pool<void>.withEndpoints(
+        [
+          Endpoint(
+            host: AppConfig.dbHost,
+            port: AppConfig.dbPort,
+            database: AppConfig.dbName,
+            username: AppConfig.dbUser,
+            password: AppConfig.dbPassword,
+          ),
+        ],
+        settings: const PoolSettings(
+          maxConnectionCount: 10,
           sslMode: SslMode.disable,
+          connectTimeout: Duration(seconds: 3),
         ),
-      ).timeout(const Duration(seconds: 3));
+      );
+
+      // 验证连接可用性
+      await pool.execute('SELECT 1').timeout(const Duration(seconds: 3));
+      _pool = pool;
 
       await _ensureTables();
       _isAvailable = true;
-      stderr.writeln('[Virtual_background] PostgreSQL connected');
+      stderr.writeln('[Virtual_background] PostgreSQL connection pool initialized');
       await _seedIfEmpty();
     } catch (e) {
       _isAvailable = false;
@@ -60,7 +73,7 @@ class AppDatabase {
   /// 避免每次启动把已删除的 demo 数据复活。
   Future<void> _seedIfEmpty() async {
     try {
-      final rows = await _conn!.execute('SELECT COUNT(*) AS c FROM characters');
+      final rows = await _pool!.execute('SELECT COUNT(*) AS c FROM characters');
       final count = rows.first.toColumnMap()['c'];
       if (count is num && count > 0) return;
       await seed.loadLibrary();
@@ -74,7 +87,7 @@ class AppDatabase {
   }
 
   Future<void> close() async {
-    await _conn?.close();
+    await _pool?.close();
   }
 
   /// characters 表的增量列脚本（`ADD COLUMN IF NOT EXISTS`，可重复执行）
@@ -110,7 +123,7 @@ class AppDatabase {
 
   /// 确保表存在
   Future<void> _ensureTables() async {
-    final conn = _conn!;
+    final conn = _pool!;
     await conn.execute('''
       CREATE TABLE IF NOT EXISTS characters (
         id TEXT NOT NULL,
@@ -382,7 +395,7 @@ class AppDatabase {
   /// 幂等补 CHECK 约束：`ADD CONSTRAINT` 不能重复执行，先查 pg_constraint 再加。
   /// [table] / [name] / [expr] 只来自本文件内的常量，不拼接任何外部输入。
   Future<void> _addCheckConstraint(
-    Connection conn,
+    Session conn,
     String table,
     String name,
     String expr,

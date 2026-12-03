@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_sound/flutter_sound.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 
 enum TTSPlatform { elevenlabs, openai, googleGemini, minimax, flutterTts }
@@ -158,9 +159,18 @@ class TTSService {
     }
   }
 
+  FlutterTts? _flutterTts;
+
+  FlutterTts _getFlutterTts() {
+    _flutterTts ??= FlutterTts();
+    return _flutterTts!;
+  }
+
   Future<void> _speakFlutterTts(String text, TTSConfig config) async {
-    // Fallback to system TTS via flutter_tts package
-    // For now, use system TTS as default
+    final tts = _getFlutterTts();
+    await tts.setSpeechRate(config.speed.clamp(0.1, 2.0) * 0.5);
+    await tts.setPitch(config.pitch.clamp(0.5, 2.0));
+    await tts.speak(text);
   }
 
   Future<void> _playAudioBytes(List<int> bytes) async {
@@ -182,6 +192,9 @@ class TTSService {
   Future<void> stop() async {
     if (_player != null && _player!.isPlaying) {
       await _player!.stopPlayer();
+    }
+    if (_flutterTts != null) {
+      await _flutterTts!.stop();
     }
   }
 

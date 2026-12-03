@@ -60,7 +60,7 @@ class AppRouter {
   static final GoRouter router = GoRouter(
     initialLocation: '/home',
     routes: [
-      // 登录/注册：独立全屏页面，不受 home_shell 包裹
+      // 登录/注册/动态发布：独立全屏页面，不受 home_shell 包裹
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginPage(),
@@ -68,22 +68,6 @@ class AppRouter {
       GoRoute(
         path: '/register',
         builder: (context, state) => const RegisterPage(),
-      ),
-      // 用户主页（点击头像进入，独立全屏页面）
-      GoRoute(
-        path: '/user/:id',
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return UserProfilePage(userId: id);
-        },
-      ),
-      // 动态详情（点击帖子 / 评论进入，独立全屏页面）
-      GoRoute(
-        path: '/post/:id',
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return PostDetailPage(postId: id);
-        },
       ),
       // 发布动态：全页编辑器（底栏「+」/ 发现页入口），独立于 Shell
       GoRoute(
@@ -112,198 +96,213 @@ class AppRouter {
       ),
 
       // ─────────────────────────────────────────────────────────────
-      // 二级页面：根 Navigator 独立路由（无底部导航栏）
-      // ─────────────────────────────────────────────────────────────
-
-      // 账号相关
-      GoRoute(
-        path: '/profile/edit',
-        builder: (context, state) => const ProfileEditPage(),
-      ),
-      GoRoute(
-        path: '/profile/password',
-        builder: (context, state) => const ChangePasswordPage(),
-      ),
-
-      // 委托与预算托管闭环（买家端）
-      GoRoute(
-        path: '/orders',
-        builder: (context, state) => const MyOrdersPage(),
-      ),
-      GoRoute(
-        path: '/orders/create',
-        builder: (context, state) => const CreateOrderPage(),
-      ),
-      GoRoute(
-        path: '/orders/:id',
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return OrderDetailPage(orderId: id);
-        },
-      ),
-
-      // 虚拟币钱包
-      GoRoute(
-        path: '/wallet',
-        builder: (context, state) => const WalletPage(),
-      ),
-
-      // 端点（API 接入）
-      GoRoute(
-        path: '/endpoints',
-        builder: (context, state) => const EndpointListPage(),
-      ),
-      GoRoute(
-        path: '/endpoint/new',
-        builder: (context, state) => const EndpointEditPage(),
-      ),
-      GoRoute(
-        path: '/endpoint/:id/edit',
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return EndpointEditPage(endpointId: id);
-        },
-      ),
-
-      // 世界书
-      GoRoute(
-        path: '/lorebooks',
-        builder: (context, state) => const LorebookListPage(),
-      ),
-      GoRoute(
-        path: '/lorebook/:id/edit',
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return LorebookEditPage(lorebookId: id);
-        },
-      ),
-
-      // 正则
-      GoRoute(
-        path: '/regex',
-        builder: (context, state) => const RegexListPage(),
-      ),
-      GoRoute(
-        path: '/regex/new',
-        builder: (context, state) => const RegexEditPage(),
-      ),
-      GoRoute(
-        path: '/regex/:id/edit',
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return RegexEditPage(regexId: id);
-        },
-      ),
-
-      // 预设
-      GoRoute(
-        path: '/presets',
-        builder: (context, state) => const PresetListPage(),
-      ),
-      GoRoute(
-        path: '/preset/new',
-        builder: (context, state) => const PresetEditPage(presetId: ''),
-      ),
-      GoRoute(
-        path: '/preset/:id/edit',
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return PresetEditPage(presetId: id);
-        },
-      ),
-
-      // 主题
-      GoRoute(
-        path: '/theme',
-        builder: (context, state) => const ThemeListPage(),
-      ),
-
-      // 设置及其子页
-      GoRoute(
-        path: '/settings',
-        builder: (context, state) => const SettingsPage(),
-      ),
-      GoRoute(
-        path: '/settings/backup',
-        builder: (context, state) => const BackupPage(),
-      ),
-      GoRoute(
-        path: '/settings/tts',
-        builder: (context, state) => const TtsSettingsPage(),
-      ),
-      GoRoute(
-        path: '/settings/asr',
-        builder: (context, state) => const AsrSettingsPage(),
-      ),
-      GoRoute(
-        path: '/settings/web-search',
-        builder: (context, state) => const WebSearchSettingsPage(),
-      ),
-      GoRoute(
-        path: '/settings/image-gen',
-        builder: (context, state) => const ImageGenSettingsPage(),
-      ),
-
-      // 插件 / 更多 / 调试
-      GoRoute(
-        path: '/plugins',
-        builder: (context, state) => const PluginListPage(),
-      ),
-      GoRoute(
-        path: '/more',
-        builder: (context, state) => const MorePage(),
-      ),
-      GoRoute(
-        path: '/debug',
-        builder: (context, state) => const DebugPage(),
-      ),
-
-      // 角色卡管理 / 编辑（角色 Tab 进入的二级页面）
-      GoRoute(
-        path: '/character/manage',
-        builder: (context, state) => const CharacterListPage(),
-      ),
-      GoRoute(
-        path: '/character/new',
-        builder: (context, state) => const CharacterEditPage(),
-      ),
-      GoRoute(
-        path: '/character/:id/edit',
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return CharacterEditPage(characterId: id);
-        },
-      ),
-
-      // 对话相关二级页（角色信息 / 对话背景）
-      GoRoute(
-        path: '/chat/info/:characterId',
-        builder: (context, state) {
-          final raw = state.pathParameters['characterId'] ?? '';
-          // 角色 id 可能含中文（slugify 有意保留 CJK），需安全解码
-          String id;
-          try {
-            id = Uri.decodeComponent(raw);
-          } catch (_) {
-            id = raw;
-          }
-          return ChatCharacterInfoPage(characterId: id);
-        },
-      ),
-      GoRoute(
-        path: '/chat/background/:conversationId',
-        builder: (context, state) {
-          final id = state.pathParameters['conversationId']!;
-          return ChatBackgroundPage(conversationId: id);
-        },
-      ),
-
-      // ─────────────────────────────────────────────────────────────
-      // 一级 Tab 与需要保留底部导航栏的页面
+      // 主应用 Shell 路由：
+      // - 桌面端 (>=900px)：统一包裹在 DesktopWorkbenchShell 中，保持左侧多列导航与顶栏常驻
+      // - 移动端 (<900px)：主 Tab 显示底栏，二级页面以纯净全屏 Scaffold 渲染，返回栈与 AppBar 完全自洽
       // ─────────────────────────────────────────────────────────────
       ShellRoute(
         builder: (context, state, child) => HomeShell(child: child),
         routes: [
+          // 用户主页（点击头像进入）
+          GoRoute(
+            path: '/user/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return UserProfilePage(userId: id);
+            },
+          ),
+          // 动态详情（点击帖子 / 评论进入）
+          GoRoute(
+            path: '/post/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return PostDetailPage(postId: id);
+            },
+          ),
+
+          // 账号相关
+          GoRoute(
+            path: '/profile/edit',
+            builder: (context, state) => const ProfileEditPage(),
+          ),
+          GoRoute(
+            path: '/profile/password',
+            builder: (context, state) => const ChangePasswordPage(),
+          ),
+
+          // 委托与预算托管闭环（买家端）
+          GoRoute(
+            path: '/orders',
+            builder: (context, state) => const MyOrdersPage(),
+          ),
+          GoRoute(
+            path: '/orders/create',
+            builder: (context, state) => const CreateOrderPage(),
+          ),
+          GoRoute(
+            path: '/orders/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return OrderDetailPage(orderId: id);
+            },
+          ),
+
+          // 虚拟币钱包
+          GoRoute(
+            path: '/wallet',
+            builder: (context, state) => const WalletPage(),
+          ),
+
+          // 端点（API 接入）
+          GoRoute(
+            path: '/endpoints',
+            builder: (context, state) => const EndpointListPage(),
+          ),
+          GoRoute(
+            path: '/endpoint/new',
+            builder: (context, state) => const EndpointEditPage(),
+          ),
+          GoRoute(
+            path: '/endpoint/:id/edit',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return EndpointEditPage(endpointId: id);
+            },
+          ),
+
+          // 世界书
+          GoRoute(
+            path: '/lorebooks',
+            builder: (context, state) => const LorebookListPage(),
+          ),
+          GoRoute(
+            path: '/lorebook/:id/edit',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return LorebookEditPage(lorebookId: id);
+            },
+          ),
+
+          // 正则
+          GoRoute(
+            path: '/regex',
+            builder: (context, state) => const RegexListPage(),
+          ),
+          GoRoute(
+            path: '/regex/new',
+            builder: (context, state) => const RegexEditPage(),
+          ),
+          GoRoute(
+            path: '/regex/:id/edit',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return RegexEditPage(regexId: id);
+            },
+          ),
+
+          // 预设
+          GoRoute(
+            path: '/presets',
+            builder: (context, state) => const PresetListPage(),
+          ),
+          GoRoute(
+            path: '/preset/new',
+            builder: (context, state) => const PresetEditPage(presetId: ''),
+          ),
+          GoRoute(
+            path: '/preset/:id/edit',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return PresetEditPage(presetId: id);
+            },
+          ),
+
+          // 主题
+          GoRoute(
+            path: '/theme',
+            builder: (context, state) => const ThemeListPage(),
+          ),
+
+          // 设置及其子页
+          GoRoute(
+            path: '/settings',
+            builder: (context, state) => const SettingsPage(),
+          ),
+          GoRoute(
+            path: '/settings/backup',
+            builder: (context, state) => const BackupPage(),
+          ),
+          GoRoute(
+            path: '/settings/tts',
+            builder: (context, state) => const TtsSettingsPage(),
+          ),
+          GoRoute(
+            path: '/settings/asr',
+            builder: (context, state) => const AsrSettingsPage(),
+          ),
+          GoRoute(
+            path: '/settings/web-search',
+            builder: (context, state) => const WebSearchSettingsPage(),
+          ),
+          GoRoute(
+            path: '/settings/image-gen',
+            builder: (context, state) => const ImageGenSettingsPage(),
+          ),
+
+          // 插件 / 更多 / 调试
+          GoRoute(
+            path: '/plugins',
+            builder: (context, state) => const PluginListPage(),
+          ),
+          GoRoute(
+            path: '/more',
+            builder: (context, state) => const MorePage(),
+          ),
+          GoRoute(
+            path: '/debug',
+            builder: (context, state) => const DebugPage(),
+          ),
+
+          // 角色卡管理 / 编辑（角色 Tab 进入的二级页面）
+          GoRoute(
+            path: '/character/manage',
+            builder: (context, state) => const CharacterListPage(),
+          ),
+          GoRoute(
+            path: '/character/new',
+            builder: (context, state) => const CharacterEditPage(),
+          ),
+          GoRoute(
+            path: '/character/:id/edit',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return CharacterEditPage(characterId: id);
+            },
+          ),
+
+          // 对话相关二级页（角色信息 / 对话背景）
+          GoRoute(
+            path: '/chat/info/:characterId',
+            builder: (context, state) {
+              final raw = state.pathParameters['characterId'] ?? '';
+              String id;
+              try {
+                id = Uri.decodeComponent(raw);
+              } catch (_) {
+                id = raw;
+              }
+              return ChatCharacterInfoPage(characterId: id);
+            },
+          ),
+          GoRoute(
+            path: '/chat/background/:conversationId',
+            builder: (context, state) {
+              final id = state.pathParameters['conversationId']!;
+              return ChatBackgroundPage(conversationId: id);
+            },
+          ),
+
+          // 一级 Tab
           GoRoute(
             path: '/home',
             builder: (context, state) => const HomePage(),

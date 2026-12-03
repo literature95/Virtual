@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -834,6 +835,37 @@ class _DesktopMessageBubble extends StatefulWidget {
 
 class _DesktopMessageBubbleState extends State<_DesktopMessageBubble> {
   bool _isHovering = false;
+  bool _isPlayingTts = false;
+  FlutterTts? _tts;
+
+  @override
+  void dispose() {
+    _tts?.stop();
+    super.dispose();
+  }
+
+  Future<void> _toggleTts(String text) async {
+    if (_isPlayingTts) {
+      await _tts?.stop();
+      if (mounted) setState(() => _isPlayingTts = false);
+      return;
+    }
+
+    _tts ??= FlutterTts();
+    _tts!.setCompletionHandler(() {
+      if (mounted) setState(() => _isPlayingTts = false);
+    });
+    _tts!.setCancelHandler(() {
+      if (mounted) setState(() => _isPlayingTts = false);
+    });
+    _tts!.setErrorHandler((msg) {
+      if (mounted) setState(() => _isPlayingTts = false);
+    });
+
+    if (mounted) setState(() => _isPlayingTts = true);
+    final cleanText = text.replaceAll(RegExp(r'[*_#`~]'), '');
+    await _tts!.speak(cleanText);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -916,12 +948,28 @@ class _DesktopMessageBubbleState extends State<_DesktopMessageBubble> {
                     ),
                   ),
 
-                  // 悬停操作栏（复制、重新生成、删除）
-                  if (_isHovering) ...[
+                  // 悬停操作栏（复制、重新生成、TTS 朗读、删除）
+                  if (_isHovering || _isPlayingTts) ...[
                     const SizedBox(height: 4),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          icon: Icon(
+                            _isPlayingTts
+                                ? Icons.stop_circle_outlined
+                                : Icons.volume_up_outlined,
+                            size: 15,
+                            color: _isPlayingTts
+                                ? theme.colorScheme.primary
+                                : null,
+                          ),
+                          tooltip: _isPlayingTts ? '停止朗读' : '朗读消息 (TTS)',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () => _toggleTts(msg.content),
+                        ),
+                        const SizedBox(width: 8),
                         IconButton(
                           icon: const Icon(Icons.copy_outlined, size: 14),
                           tooltip: '复制内容',

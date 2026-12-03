@@ -46,7 +46,7 @@ SELECT o.id, o.buyer_id, o.creator_id, o.title, o.description, o.budget,
   LEFT JOIN users c ON c.id = o.creator_id
 ''';
 
-  Future<Connection> _open() async {
+  Future<Pool<void>> _open() async {
     final db = AppDatabase.instance;
     if (!db.isAvailable) await db.init();
     final conn = await db.connection;
