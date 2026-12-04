@@ -224,6 +224,8 @@ class ExperimentConfig {
 
 /// 应用元数据（metadata_default.json 明文）
 class AppMetadata {
+  static const AppMetadata empty = AppMetadata(entries: []);
+
   final List<AppMetadataEntry> entries;
 
   const AppMetadata({required this.entries});

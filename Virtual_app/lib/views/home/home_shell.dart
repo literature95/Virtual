@@ -178,10 +178,11 @@ class HomeShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final loc = GoRouterState.of(context).uri.path;
+    final fullUri = GoRouterState.of(context).uri.toString();
 
     // ── 桌面端专属多列工作台模式 (>= 900px，适配 Windows 桌面端与宽屏) ──
     if (screenWidth >= 900) {
-      return DesktopWorkbenchShell(currentPath: loc, child: child);
+      return DesktopWorkbenchShell(currentPath: fullUri, child: child);
     }
 
     // ── 移动端/平板端非主 Tab 且非 /chat 的二级页面直接以自身独立 Scaffold 渲染（避免叠加底栏与顶栏） ──

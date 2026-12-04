@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 class DesktopTheme {
   DesktopTheme._();
 
-  /// 导航栏宽度（左一栏，仿桌面端宽版现代导航）
-  static const double activityBarWidth = 190.0;
+  /// 导航栏宽度（左一栏，展开 200px，折叠 64px）
+  static const double activityBarWidth = 200.0;
+  static const double activityBarCollapsedWidth = 64.0;
 
   /// 次级导航 / 会话列表栏宽度（左二栏）
-  static const double sidebarWidth = 300.0;
+  static const double sidebarWidth = 280.0;
 
   /// 右侧检查器面板宽度（右一栏）
   static const double inspectorWidth = 340.0;
@@ -20,17 +21,24 @@ class DesktopTheme {
   static const double radiusS = 6.0;
   static const double radiusM = 10.0;
   static const double radiusL = 14.0;
-  static const double radiusCard = 12.0;
+  static const double radiusCard = 10.0;
 
-  /// 桌面端暗黑模式工作台背景梯度
-  static const Color darkActivityBarBg = Color(0xFF12141A);
-  static const Color darkSidebarBg = Color(0xFF181B22);
-  static const Color darkCanvasBg = Color(0xFF1C2029);
-  static const Color darkInspectorBg = Color(0xFF181B22);
-  static const Color darkBorder = Color(0xFF222530);
-  static const Color darkCardBg = Color(0xFF222733);
-  static const Color darkCardHover = Color(0xFF2A303F);
-  static const Color darkInputBg = Color(0xFF1E222B);
+  /// 桌面端暗黑模式工作台背景（严格对标 UI原型图.html 设计规范）
+  static const Color darkActivityBarBg = Color(0xFF000000);
+  static const Color darkSidebarBg = Color(0xFF000000);
+  static const Color darkCanvasBg = Color(0xFF000000);
+  static const Color darkInspectorBg = Color(0xFF0A0A0A);
+  static const Color darkBorder = Color(0xFF161616);
+  static const Color darkCardBg = Color(0xFF0A0A0A);
+  static const Color darkCardHover = Color(0xFF121212);
+  static const Color darkCardHoverBg = Color(0xFF121212);
+  static const Color darkInputBg = Color(0xFF121212);
+  static const Color darkSurface = Color(0xFF121212);
+  static const Color darkSurfaceHover = Color(0xFF1A1A1A);
+  static const Color darkText = Color(0xFFEDEDED);
+  static const Color darkMuted = Color(0xFF888888);
+  static const Color darkMutedText = Color(0xFF888888);
+  static const Color darkAccentRed = Color(0xFFE5484D);
 
   /// 桌面端亮色模式工作台背景
   static const Color lightActivityBarBg = Color(0xFFF8FAFC);
@@ -131,8 +139,14 @@ class DesktopTokens {
 
   // ── 品牌与强调色 ──
   static const Color accentElectricPurple = Color(0xFF7C3AED);
-  static const Color accentCyan = Color(0xFF20D5EC);
+  static const Color accentCyan = Color(0xFF25F4EE);
+  static const Color brandRed = Color(0xFFFE2C55); // 抖音红 / 强吸引力动作色
+  static const Color douyinSurface = Color(0xFF252732);
+  static const Color douyinHover = Color(0xFF2A2D3A);
+  static const Color douyinTextPrimary = Color(0xFFFFFFFF);
+  static const Color douyinTextSecondary = Color(0xFF8E8F94);
+  static const Color douyinTextMuted = Color(0xFF636570);
   static const Color statusSuccess = Color(0xFF10B981);
   static const Color statusWarning = Color(0xFFF59E0B);
-  static const Color statusDanger = Color(0xFFEF4444);
+  static const Color statusDanger = Color(0xFFFE2C55);
 }

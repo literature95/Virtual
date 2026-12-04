@@ -54,10 +54,16 @@ class MetadataService {
 
   /// 仅从内置资源加载（离线兜底）
   Future<AppMetadata> loadFromAsset() async {
-    final raw = await rootBundle.loadString(_assetPath);
-    final json = jsonDecode(raw) as List<dynamic>;
-    _metadata = AppMetadata.fromJsonList(json);
-    return _metadata!;
+    try {
+      final raw = await rootBundle.loadString(_assetPath);
+      final json = jsonDecode(raw) as List<dynamic>;
+      _metadata = AppMetadata.fromJsonList(json);
+      return _metadata!;
+    } catch (e) {
+      debugPrint('MetadataService loadFromAsset failed: $e');
+      _metadata = AppMetadata.empty;
+      return _metadata!;
+    }
   }
 
   /// 远程拉取元数据。

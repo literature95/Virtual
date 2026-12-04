@@ -134,6 +134,13 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      fontFamily: 'NotoSansSC',
+      fontFamilyFallback: const [
+        'NotoSansSC',
+        'Microsoft YaHei',
+        'PingFang SC',
+        'sans-serif',
+      ],
       scaffoldBackgroundColor: scaffoldBg,
       visualDensity: VisualDensity.standard,
 

@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/settings_provider.dart';
+import '../../providers/endpoint_provider.dart';
 import '../../services/asr_service.dart';
 import '../../services/tts_service.dart';
+import 'package:go_router/go_router.dart';
 import 'desktop_theme.dart';
 
 /// 桌面端系统控制台视图 (DesktopSettingsView)
 ///
 /// 采用双栏专业桌面级控制台布局：
-/// - 左侧：设置分类导航树 (通用外观 / 对话推理 / 语音多模态 / 数据同步 / 快捷键与关于)
+/// - 左侧：设置分类导航树 (通用外观 / 模型设置 / 对话推理 / 语音多模态 / 数据同步 / 快捷键与关于)
 /// - 右侧：模块化卡片面板、参数调优器、即时响应式持久化配置
 class DesktopSettingsView extends StatefulWidget {
   const DesktopSettingsView({super.key});
@@ -20,6 +22,7 @@ class DesktopSettingsView extends StatefulWidget {
 
 enum _SettingsCategory {
   appearance('通用外观', Icons.palette_outlined),
+  models('模型设置', Icons.tune_rounded),
   chat('对话与推理', Icons.psychology_outlined),
   multimodal('语音与多模态', Icons.record_voice_over_outlined),
   data('数据与云同步', Icons.cloud_sync_outlined),
@@ -210,6 +213,8 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     switch (_selectedCategory) {
       case _SettingsCategory.appearance:
         return _buildAppearanceSection(context, isDark, prov);
+      case _SettingsCategory.models:
+        return _buildModelsSection(context, isDark);
       case _SettingsCategory.chat:
         return _buildChatSection(context, isDark, prov);
       case _SettingsCategory.multimodal:
@@ -219,6 +224,95 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
       case _SettingsCategory.shortcuts:
         return _buildShortcutsSection(context, isDark, prov);
     }
+  }
+
+  // 1.5 模型设置
+  Widget _buildModelsSection(BuildContext context, bool isDark) {
+    final epProv = Provider.of<EndpointProvider>(context);
+    final activeEp = epProv.defaultLlmEndpoint;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildCard(
+          context,
+          isDark,
+          title: '当前推理模型端点',
+          subtitle: '已生效的默认大语言模型及服务地址',
+          children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF141414) : const Color(0xFFF5F5F7),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF262626) : const Color(0xFFE5E5E5),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0x1F20D5EC),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: Color(0xFF20D5EC),
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            activeEp?.name ?? 'Gemini 3.8 Flash High (默认)',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            activeEp?.baseUrl ?? '官方内置极速通道',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.white54 : Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FilledButton.icon(
+                      icon: const Icon(Icons.tune_rounded, size: 16),
+                      label: const Text('管理端点'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF20D5EC),
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      ),
+                      onPressed: () => context.go('/endpoints'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '支持 OpenAI、Anthropic Claude、Google Gemini、DeepSeek、Ollama 本地大模型及自定义反向代理服务。可配置专属 API Key、模型标识符及流式响应策略。',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: isDark ? Colors.white60 : Colors.black54,
+                ),
+              ),
+            ],
+        ),
+      ],
+    );
   }
 
   // 1. 通用外观

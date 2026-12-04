@@ -146,6 +146,13 @@ function startLocalServer(publicDir, callback) {
 
     fs.stat(filePath, (err, stats) => {
       if (err || !stats.isFile()) {
+        const reqExt = path.extname(reqUrl).toLowerCase();
+        // 如果是静态资源或非 HTML 文件的缺失请求，返回真实的 404，禁止重定向至 index.html
+        if (reqUrl.startsWith('/assets/') || (reqExt && reqExt !== '.html')) {
+          res.statusCode = 404;
+          res.end('Not Found');
+          return;
+        }
         filePath = path.join(publicDir, 'index.html');
       }
 
@@ -188,13 +195,8 @@ function createWindow(port) {
     minHeight: 600,
     title: 'Virtual',
     icon: path.join(__dirname, 'icon.png'),
-    // 无边框自定义标题栏，原生 Windows 窗口控件集成，彻底移除左上角 Logo 与原生标题栏
+    // 无边框沉浸顶栏，由 Flutter 统一渲染顶栏与窗口控件，移除原生系统按钮叠加
     titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#0F141C',
-      symbolColor: '#CBD5E1',
-      height: 35
-    },
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -204,6 +206,9 @@ function createWindow(port) {
     autoHideMenuBar: true,
     show: false
   });
+
+  Menu.setApplicationMenu(null);
+  mainWindow.setMenuBarVisibility(false);
 
   if (state.isMaximized) {
     mainWindow.maximize();
@@ -227,24 +232,28 @@ function createWindow(port) {
     } catch (_) {}
   });
 
-  mainWindow.loadURL(`http://127.0.0.1:${port}`);
+  const initialRoute = process.env.TEST_ROUTE || '';
+  mainWindow.loadURL(`http://127.0.0.1:${port}${initialRoute}`);
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
 
     // 支持无界面测试截屏
     if (process.env.SCREENSHOT_PATH) {
+      const waitMs = parseInt(process.env.SCREENSHOT_WAIT || '7000', 10);
       setTimeout(async () => {
         try {
           const img = await mainWindow.webContents.capturePage();
           fs.writeFileSync(process.env.SCREENSHOT_PATH, img.toPNG());
           fs.appendFileSync(logFile, `[Screenshot] Captured to ${process.env.SCREENSHOT_PATH}\n`);
+          app.isQuitting = true;
           app.quit();
         } catch (e) {
           fs.appendFileSync(logFile, `[Screenshot Error] ${e.message}\n`);
+          app.isQuitting = true;
           app.quit();
         }
-      }, 5000);
+      }, waitMs);
     }
   });
 
@@ -258,6 +267,18 @@ function createWindow(port) {
     return { action: 'allow' };
   });
 
+  mainWindow.on('maximize', () => {
+    if (mainWindow && mainWindow.webContents) {
+      mainWindow.webContents.send('window-maximized', true);
+    }
+  });
+
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow && mainWindow.webContents) {
+      mainWindow.webContents.send('window-maximized', false);
+    }
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -267,6 +288,26 @@ function createWindow(port) {
 ipcMain.on('window-action', (event, action, data) => {
   if (!mainWindow) return;
   switch (action) {
+    case 'minimize':
+      mainWindow.minimize();
+      break;
+    case 'maximize':
+      if (mainWindow.isMaximized()) {
+        mainWindow.unmaximize();
+      } else {
+        mainWindow.maximize();
+      }
+      break;
+    case 'close':
+      mainWindow.close();
+      break;
+    case 'pin':
+      const isPinned = !mainWindow.isAlwaysOnTop();
+      mainWindow.setAlwaysOnTop(isPinned);
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('window-pinned', isPinned);
+      }
+      break;
     case 'exit':
       app.isQuitting = true;
       app.quit();

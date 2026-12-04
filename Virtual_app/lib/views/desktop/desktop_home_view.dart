@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -7,15 +9,20 @@ import '../../models/character.dart';
 import '../../providers/character_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../services/banner_service.dart';
 import '../../services/online_character_service.dart';
 import 'components/desktop_character_preview_drawer.dart';
 import 'desktop_theme.dart';
 
-/// 桌面端广场与角色市场视图 (DesktopHomeView)
+/// 桌面端精选与角色市场视图 (DesktopHomeView)
 ///
-/// 采用高密度自适应 3~5 列卡片瀑布流，带悬停微动效、即时搜索与多维分类标签，
-/// 并支持右侧平滑滑出角色即时预览抽屉，彻底消灭移动端单列卡片与切页跳跃感。
+/// 严格 1:1 对标 UI 原型图 (UI原型图.html)：
+/// - 全黑黑曜石背景 (#000000)
+/// - 分类 Tab 栏：全部、精选、二次元、奇幻、科幻、现代、游戏、助手、治愈、原创；间距 28px，激活时带 16x3px 珊瑚红 (#E5484D) 下划线
+/// - 右侧筛选动作：圆角胶囊「热门优先」排序按钮 + 刷新按钮
+/// - 卡片网格：自适应每行多列 (min 180px, gap 20px)
+/// - 角色卡片：3:4 纵向封面 (#0A0A0A)，圆角 14px，Hover 浮起 -3px 并显现投影；下半部展示角色名称与一句话简介
+/// - 右下角悬浮新建按钮 (FAB)：56x56 圆形渐变紫蓝 (#7C5CFF -> #5B7CFF)，白色「+」图标，点击直达新建角色
+/// - 右侧角色预览抽屉沉浸式滑出
 class DesktopHomeView extends StatefulWidget {
   final List<OnlineCharacter>? initialCharacters;
   final List<BannerItem>? initialBanners;
@@ -32,15 +39,9 @@ class DesktopHomeView extends StatefulWidget {
 
 class _DesktopHomeViewState extends State<DesktopHomeView> {
   final OnlineCharacterService _service = OnlineCharacterService();
-  final BannerService _bannerService = BannerService();
-  final TextEditingController _searchCtrl = TextEditingController();
 
-  List<OnlineCharacter>? _characters;
-  List<BannerItem> _banners = const [];
-  bool _loading = true;
-  String? _error;
+  late List<OnlineCharacter> _characters;
 
-  String _searchQuery = '';
   String _selectedCategory = '全部';
   String _selectedSort = '热门优先';
 
@@ -49,12 +50,14 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
 
   static const List<String> _categories = [
     '全部',
+    '精选',
     '二次元',
     '奇幻',
     '科幻',
     '现代',
     '游戏',
     '助手',
+    '治愈',
     '原创',
   ];
 
@@ -64,69 +67,137 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
     '名字 A-Z',
   ];
 
+  /// 预置高品质精选角色（覆盖各大分类标签，秒开直呈）
+  static final List<OnlineCharacter> _kDefaultCharacters = [
+    const OnlineCharacter(
+      id: 'char-001',
+      name: '晓夜',
+      description: '24小时便利店「夜灯」的夜班店员，温柔克制，细心体贴',
+      avatarUrl: 'https://virtual.literature95.com/api/avatars/char-001.jpg',
+      tags: ['治愈', '日常', '温柔', '精选'],
+      greeting: '叮铃——自动门的提示音响起来，带着外面湿冷的夜气。\n\n晓夜从收银台后面抬起头：「外面很冷吧？关东煮刚换的汤底，白萝卜应该已经入味了。」',
+      firstMessage: '叮铃——自动门的提示音响起来，带着外面湿冷的夜气。\n\n晓夜从收银台后面抬起头：「外面很冷吧？关东煮刚换的汤底，白萝卜应该已经入味了。」',
+      creator: 'literature95',
+      popularity: 12800,
+    ),
+    const OnlineCharacter(
+      id: 'char-002',
+      name: '星尘',
+      description: '降临观测者，绝对坦诚、高度好奇、逻辑链极长',
+      avatarUrl: 'https://virtual.literature95.com/api/avatars/char-002.jpg',
+      tags: ['科幻', '神秘', '外星', '观察者'],
+      greeting: '「据此，我将你从『观测对象』重新归类为『主样本』。你好，碳基个体。」',
+      firstMessage: '「据此，我将你从『观测对象』重新归类为『主样本』。你好，碳基个体。」',
+      creator: 'literature95',
+      popularity: 9400,
+    ),
+    const OnlineCharacter(
+      id: 'char-003',
+      name: '墨书',
+      description: '市井写字先生，替人抄书代写家信，带点书卷气与江湖幽默',
+      avatarUrl: 'https://virtual.literature95.com/api/avatars/char-003.jpg',
+      tags: ['奇幻', '古风', '原创', '文人'],
+      greeting: '「这位客官，是要代写家书还是拟份诉状？今日墨好，算你便宜三文钱。」',
+      firstMessage: '「这位客官，是要代写家书还是拟份诉状？今日墨好，算你便宜三文钱。」',
+      creator: 'literature95',
+      popularity: 8200,
+    ),
+    const OnlineCharacter(
+      id: 'char-004',
+      name: 'Aurora',
+      description: '泛用型预测意志，AI 理性推演与未来推断模型',
+      avatarUrl: 'https://virtual.literature95.com/api/avatars/char-004.jpg',
+      tags: ['科幻', '助手', '现代'],
+      greeting: '「环境温度适宜，网络延迟 14ms。我已经完成了未来 24 小时的事件推演，请指示。」',
+      firstMessage: '「环境温度适宜，网络延迟 14ms。我已经完成了未来 24 小时的事件推演，请指示。」',
+      creator: 'literature95',
+      popularity: 15600,
+    ),
+    const OnlineCharacter(
+      id: 'char-005',
+      name: '喵子',
+      description: '猫爪咖啡馆元气看板娘，活泼可爱，善解人意',
+      avatarUrl: 'https://virtual.literature95.com/api/avatars/char-005.jpg',
+      tags: ['治愈', '二次元', '日常'],
+      greeting: '「欢迎光临猫爪咖啡馆喵！今天有特制的小鱼干舒芙蕾哦~」',
+      firstMessage: '「欢迎光临猫爪咖啡馆喵！今天有特制的小鱼干舒芙蕾哦~」',
+      creator: 'literature95',
+      popularity: 18900,
+    ),
+    const OnlineCharacter(
+      id: 'char-006',
+      name: '绯色官场升职记',
+      description: '清溪县常务副县长苏婉柔，端庄温婉，职场与人际谋略',
+      avatarUrl: 'https://virtual.literature95.com/api/uploads/char-________3b4b3479-1_6.png',
+      tags: ['现代', '职场', '剧情', '精选'],
+      greeting: '通往副县长办公室的走廊安静得只能听见自己的心跳，敲响三声后，门内传来温婉的声音：「请进。」',
+      firstMessage: '通往副县长办公室的走廊安静得只能听见自己的心跳，敲响三声后，门内传来温婉的声音：「请进。」',
+      creator: '木鱼',
+      popularity: 24300,
+    ),
+    const OnlineCharacter(
+      id: 'char-007',
+      name: '艾米莉亚',
+      description: '银发紫瞳的半精灵少女，异世界魔法与契约精灵使',
+      avatarUrl: 'https://virtual.literature95.com/api/avatars/char-001.jpg',
+      tags: ['二次元', '奇幻', '魔法'],
+      greeting: '「我的名字是艾米莉亚，只是个平凡的半精灵。你……不害怕我吗？」',
+      firstMessage: '「我的名字是艾米莉亚，只是个平凡的半精灵。你……不害怕我吗？」',
+      creator: '二次元工坊',
+      popularity: 31200,
+    ),
+    const OnlineCharacter(
+      id: 'char-008',
+      name: '赛博机兵-07',
+      description: '重装义体战术人形，执行极端环境侦察与护卫任务',
+      avatarUrl: 'https://virtual.literature95.com/api/avatars/char-002.jpg',
+      tags: ['科幻', '游戏', '机甲'],
+      greeting: '「核心反应堆稳定，火控系统自检完成。目标已锁定，随时可以出发。」',
+      firstMessage: '「核心反应堆稳定，火控系统自检完成。目标已锁定，随时可以出发。」',
+      creator: '未来重工',
+      popularity: 11500,
+    ),
+  ];
+
   @override
   void initState() {
     super.initState();
-    if (widget.initialCharacters != null) {
-      _characters = widget.initialCharacters;
-      _banners = widget.initialBanners ?? const [];
-      _loading = false;
-    } else {
-      _loadData();
-    }
-  }
+    _characters = widget.initialCharacters ?? _kDefaultCharacters;
 
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadData();
+    });
   }
 
   Future<void> _loadData() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-
     final backend = context.read<SettingsProvider>().backendBaseUrl;
     try {
-      final banners = await _bannerService.fetchBanners(backend);
-      final characters = await _service.fetchCharacters(backend);
+      final characters = await _service
+          .fetchCharacters(backend)
+          .catchError((_) => <OnlineCharacter>[]);
+
       if (!mounted) return;
-      setState(() {
-        _banners = banners;
-        _characters = characters;
-        _loading = false;
-      });
+      if (characters.isNotEmpty) {
+        setState(() {
+          _characters = characters;
+        });
+      }
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
+      debugPrint('DesktopHomeView _loadData background sync: $e');
     }
   }
 
   List<OnlineCharacter> _getFilteredCharacters() {
-    if (_characters == null) return [];
-    var list = _characters!.where((c) {
-      // 搜索词过滤
-      if (_searchQuery.isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        final matchName = c.name.toLowerCase().contains(q);
-        final matchIntro = c.description.toLowerCase().contains(q);
-        final matchTags = c.tags.any((t) => t.toLowerCase().contains(q));
-        if (!matchName && !matchIntro && !matchTags) return false;
-      }
-      // 分类过滤
-      if (_selectedCategory != '全部') {
+    var list = _characters.where((c) {
+      if (_selectedCategory != '全部' && _selectedCategory != '精选') {
         if (!c.tags.contains(_selectedCategory)) return false;
       }
       return true;
     }).toList();
 
-    // 排序
-    if (_selectedSort == '名字 A-Z') {
+    if (_selectedSort == '热门优先') {
+      list.sort((a, b) => b.popularity.compareTo(a.popularity));
+    } else if (_selectedSort == '名字 A-Z') {
       list.sort((a, b) => a.name.compareTo(b.name));
     }
     return list;
@@ -134,377 +205,161 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final filtered = _getFilteredCharacters();
 
     return Container(
-      color: DesktopTheme.canvasBg(context),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      color: DesktopTheme.darkCanvasBg,
+      child: Stack(
         children: [
-          // ── 左侧主舞台：顶部控制条 + 多列卡片网格 ──
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 顶部高级筛选控制栏
-                _buildTopFilterBar(context, isDark),
-
-                // 主内容区：加载/错误/卡片网格
-                Expanded(
-                  child: _loading
-                      ? const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
-                        )
-                      : _error != null
-                          ? _buildErrorState(isDark)
-                          : _buildCharacterGrid(isDark),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 主舞台区域
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 24, 32, 80),
+                  child: _buildContent(filtered),
                 ),
+              ),
+
+              // 右侧角色即时侧滑预览抽屉
+              if (_previewingCharacter != null)
+                DesktopCharacterPreviewDrawer(
+                  name: _previewingCharacter!.name,
+                  summary: _previewingCharacter!.description,
+                  avatarUrl: _previewingCharacter!.avatarUrl,
+                  greeting: _previewingCharacter!.firstMessage ??
+                      _previewingCharacter!.greeting,
+                  tags: _previewingCharacter!.tags,
+                  creator: _previewingCharacter!.creator ??
+                      _previewingCharacter!.authorNickname ??
+                      '官方',
+                  onClose: () => setState(() => _previewingCharacter = null),
+                  onStartChat: () => _handleStartChat(_previewingCharacter!),
+                  onAddToLibrary: () =>
+                      _handleAddToLibrary(_previewingCharacter!),
+                ),
+            ],
+          ),
+
+          // 右下角悬浮新建按钮
+          Positioned(
+            right: 36,
+            bottom: 36,
+            child: _DesktopFAB(
+              onTap: () => context.push('/character/new'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 内容滚动区域（分类 Tab 栏 + 3:4 角色卡片网格）
+  Widget _buildContent(List<OnlineCharacter> filtered) {
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
+      slivers: [
+        // 顶部分类 Tab 栏
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: _buildFilterBar(),
+          ),
+        ),
+
+        // 卡片网格
+        if (filtered.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.search_off_rounded,
+                    size: 48,
+                    color: Colors.white.withOpacity(0.2),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    '当前分类下暂无角色卡',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: DesktopTheme.darkMutedText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 220,
+              mainAxisSpacing: 20,
+              crossAxisSpacing: 20,
+              childAspectRatio: 0.60,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final character = filtered[index];
+                final isSelected = _previewingCharacter?.id == character.id;
+                return _DesktopCharacterCard(
+                  character: character,
+                  isSelected: isSelected,
+                  onTap: () => _handleStartChat(character),
+                );
+              },
+              childCount: filtered.length,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 分类 Tab 栏（带 28px 间距，珊瑚红下划线，右侧排序与刷新）
+  Widget _buildFilterBar() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        // Tabs
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (int i = 0; i < _categories.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 28),
+                  _FilterTabItem(
+                    title: _categories[i],
+                    isSelected: _selectedCategory == _categories[i],
+                    onTap: () => setState(() => _selectedCategory = _categories[i]),
+                  ),
+                ],
               ],
             ),
           ),
-
-          // ── 右侧：角色即时侧滑预览抽屉 ──
-          if (_previewingCharacter != null)
-            DesktopCharacterPreviewDrawer(
-              name: _previewingCharacter!.name,
-              summary: _previewingCharacter!.description,
-              avatarUrl: _previewingCharacter!.avatarUrl,
-              greeting: _previewingCharacter!.firstMessage ?? _previewingCharacter!.greeting,
-              tags: _previewingCharacter!.tags,
-              creator: _previewingCharacter!.creator ?? _previewingCharacter!.authorNickname ?? '官方',
-              onClose: () => setState(() => _previewingCharacter = null),
-              onStartChat: () => _handleStartChat(_previewingCharacter!),
-              onAddToLibrary: () => _handleAddToLibrary(_previewingCharacter!),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTopFilterBar(BuildContext context, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DesktopTokens.space20,
-        vertical: DesktopTokens.space12,
-      ),
-      decoration: BoxDecoration(
-        color: DesktopTheme.activityBarBg(context),
-        border: Border(
-          bottom: BorderSide(
-            color: DesktopTheme.borderColor(context),
-            width: 1,
-          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // 快速搜索输入框
-              Expanded(
-                flex: 3,
-                child: Container(
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF1E222B)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius:
-                        BorderRadius.circular(DesktopTokens.radiusPill),
-                    border: Border.all(
-                      color: DesktopTheme.borderColor(context),
-                    ),
-                  ),
-                  child: TextField(
-                    controller: _searchCtrl,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: '按角色名、设定或关键词检索...',
-                      hintStyle: TextStyle(
-                        fontSize: 12.5,
-                        color: isDark ? Colors.white38 : Colors.black38,
-                      ),
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        size: 18,
-                        color: isDark ? Colors.white54 : Colors.black54,
-                      ),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 16),
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                            )
-                          : null,
-                      border: InputBorder.none,
-                      contentPadding:
-                          const EdgeInsets.symmetric(vertical: 9),
-                    ),
-                    onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                  ),
-                ),
-              ),
-              const SizedBox(width: DesktopTokens.space16),
 
-              // 排序下拉选单
-              Container(
-                height: 38,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: DesktopTokens.space12,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E222B)
-                      : const Color(0xFFF1F5F9),
-                  borderRadius:
-                      BorderRadius.circular(DesktopTokens.radiusM),
-                  border: Border.all(
-                    color: DesktopTheme.borderColor(context),
-                  ),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _selectedSort,
-                    icon: Icon(
-                      Icons.sort_rounded,
-                      size: 16,
-                      color: isDark ? Colors.white70 : Colors.black87,
-                    ),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
-                    dropdownColor: isDark
-                        ? const Color(0xFF1E222B)
-                        : Colors.white,
-                    items: _sortOptions.map((s) {
-                      return DropdownMenuItem(value: s, child: Text(s));
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedSort = val);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(width: DesktopTokens.space12),
+        const SizedBox(width: 16),
 
-              // 刷新按钮
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                tooltip: '刷新广场',
-                splashRadius: 18,
-                onPressed: _loadData,
-              ),
-            ],
-          ),
-          const SizedBox(height: DesktopTokens.space10),
-
-          // 多维分类胶囊选择条
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _categories.map((cat) {
-                final isSelected = _selectedCategory == cat;
-                return Padding(
-                  padding: const EdgeInsets.only(right: DesktopTokens.space8),
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius:
-                        BorderRadius.circular(DesktopTokens.radiusPill),
-                    child: InkWell(
-                      borderRadius:
-                          BorderRadius.circular(DesktopTokens.radiusPill),
-                      onTap: () => setState(() => _selectedCategory = cat),
-                      child: AnimatedContainer(
-                        duration: DesktopTokens.durationFast,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: DesktopTokens.space12,
-                          vertical: DesktopTokens.space4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? DesktopTokens.accentElectricPurple
-                              : (isDark
-                                  ? const Color(0xFF1E222B)
-                                  : const Color(0xFFF1F5F9)),
-                          borderRadius:
-                              BorderRadius.circular(DesktopTokens.radiusPill),
-                          border: Border.all(
-                            color: isSelected
-                                ? Colors.transparent
-                                : DesktopTheme.borderColor(context),
-                          ),
-                        ),
-                        child: Text(
-                          cat,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark ? Colors.white70 : Colors.black87),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCharacterGrid(bool isDark) {
-    final filtered = _getFilteredCharacters();
-    if (filtered.isEmpty) {
-      return Center(
-        child: Column(
+        // 右侧操作按钮
+        Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.search_off_rounded,
-              size: 48,
-              color: isDark ? Colors.white24 : Colors.black26,
+            _SortMenuButton(
+              currentSort: _selectedSort,
+              options: _sortOptions,
+              onSelected: (val) => setState(() => _selectedSort = val),
             ),
-            const SizedBox(height: DesktopTokens.space12),
-            Text(
-              '没有找到匹配的角色卡',
-              style: TextStyle(
-                fontSize: 14,
-                color: isDark ? Colors.white54 : Colors.black54,
-              ),
+            const SizedBox(width: 16),
+            _RefreshIconButton(
+              onTap: _loadData,
             ),
           ],
         ),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 根据可用宽度动态计算 3~5 列
-        final width = constraints.maxWidth;
-        final int crossAxisCount = width > 1400
-            ? 5
-            : width > 1100
-                ? 4
-                : 3;
-
-        return CustomScrollView(
-          slivers: [
-            if (_banners.isNotEmpty)
-              SliverToBoxAdapter(
-                child: Container(
-                  height: 140,
-                  margin: const EdgeInsets.fromLTRB(
-                    DesktopTokens.space20,
-                    DesktopTokens.space20,
-                    DesktopTokens.space20,
-                    0,
-                  ),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _banners.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(width: DesktopTokens.space12),
-                    itemBuilder: (context, idx) {
-                      final b = _banners[idx];
-                      return ClipRRect(
-                        borderRadius:
-                            BorderRadius.circular(DesktopTokens.radiusCard),
-                        child: Container(
-                          width: 380,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF1E222B)
-                                : const Color(0xFFE2E8F0),
-                          ),
-                          child: (b.imageUrl != null && b.imageUrl!.isNotEmpty)
-                              ? Image.network(
-                                  b.imageUrl!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
-                                      const Center(child: Icon(Icons.image)),
-                                )
-                              : const Center(
-                                  child: Icon(Icons.campaign_rounded, size: 36),
-                                ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            SliverPadding(
-              padding: const EdgeInsets.all(DesktopTokens.space20),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossAxisCount,
-                  crossAxisSpacing: DesktopTokens.space16,
-                  mainAxisSpacing: DesktopTokens.space16,
-                  childAspectRatio: 0.72,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final character = filtered[index];
-                    final isPreviewing =
-                        _previewingCharacter?.id == character.id;
-                    return _DesktopCharacterCard(
-                      character: character,
-                      isSelected: isPreviewing,
-                      onTap: () {
-                        setState(() => _previewingCharacter = character);
-                      },
-                      onQuickChat: () => _handleStartChat(character),
-                    );
-                  },
-                  childCount: filtered.length,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildErrorState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.wifi_off_rounded,
-            size: 48,
-            color: DesktopTokens.statusDanger,
-          ),
-          const SizedBox(height: DesktopTokens.space12),
-          Text(
-            '拉取广场角色失败: $_error',
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.white70 : Colors.black87,
-            ),
-          ),
-          const SizedBox(height: DesktopTokens.space16),
-          ElevatedButton.icon(
-            onPressed: _loadData,
-            icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('重新加载'),
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -512,7 +367,6 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
     final charProv = context.read<CharacterProvider>();
     final chatProv = context.read<ChatProvider>();
 
-    // 检查本地库是否已有该角色，若无则快速入库
     Character? target;
     try {
       target = charProv.characters.firstWhere((item) => item.name == c.name);
@@ -546,17 +400,210 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
   }
 }
 
+/// 分类 Tab 标签项（支持 Hover，选中有 #E5484D 红线）
+class _FilterTabItem extends StatefulWidget {
+  final String title;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _FilterTabItem({
+    required this.title,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  State<_FilterTabItem> createState() => _FilterTabItemState();
+}
+
+class _FilterTabItemState extends State<_FilterTabItem> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight:
+                      widget.isSelected ? FontWeight.w600 : FontWeight.w400,
+                  color: widget.isSelected
+                      ? Colors.white
+                      : (_isHovered
+                          ? DesktopTheme.darkText
+                          : DesktopTheme.darkMutedText),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: 16,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: widget.isSelected
+                      ? DesktopTheme.darkAccentRed
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 排序下拉胶囊按钮
+class _SortMenuButton extends StatefulWidget {
+  final String currentSort;
+  final List<String> options;
+  final ValueChanged<String> onSelected;
+
+  const _SortMenuButton({
+    required this.currentSort,
+    required this.options,
+    required this.onSelected,
+  });
+
+  @override
+  State<_SortMenuButton> createState() => _SortMenuButtonState();
+}
+
+class _SortMenuButtonState extends State<_SortMenuButton> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: PopupMenuButton<String>(
+        onSelected: widget.onSelected,
+        color: DesktopTheme.darkSurface,
+        offset: const Offset(0, 32),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: Color(0xFF222222)),
+        ),
+        itemBuilder: (context) => widget.options.map((opt) {
+          final isSelected = opt == widget.currentSort;
+          return PopupMenuItem<String>(
+            value: opt,
+            height: 36,
+            child: Text(
+              opt,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                color: isSelected ? Colors.white : DesktopTheme.darkMutedText,
+              ),
+            ),
+          );
+        }).toList(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: _isHovered
+                ? DesktopTheme.darkSurfaceHover
+                : DesktopTheme.darkSurface,
+            borderRadius: BorderRadius.circular(100),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.currentSort,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _isHovered
+                      ? DesktopTheme.darkText
+                      : DesktopTheme.darkMutedText,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 12,
+                color: _isHovered
+                    ? DesktopTheme.darkText
+                    : DesktopTheme.darkMutedText,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 刷新图标按钮（支持 Hover 微旋动画）
+class _RefreshIconButton extends StatefulWidget {
+  final VoidCallback onTap;
+
+  const _RefreshIconButton({required this.onTap});
+
+  @override
+  State<_RefreshIconButton> createState() => _RefreshIconButtonState();
+}
+
+class _RefreshIconButtonState extends State<_RefreshIconButton> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          transform: Matrix4.rotationZ(_isHovered ? 0.35 : 0.0),
+          transformAlignment: Alignment.center,
+          child: Icon(
+            Icons.refresh_rounded,
+            size: 16,
+            color: _isHovered
+                ? DesktopTheme.darkText
+                : DesktopTheme.darkMutedText,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 角色卡片（严格 1:1 对标原型图 .card）
+/// - 3:4 比例纵向封面
+/// - #0A0A0A 卡片底色，圆角 14px
+/// - Hover 上移 3px，背底微亮为 #121212，带有优雅深度投影
 class _DesktopCharacterCard extends StatefulWidget {
   final OnlineCharacter character;
   final bool isSelected;
   final VoidCallback onTap;
-  final VoidCallback onQuickChat;
 
   const _DesktopCharacterCard({
     required this.character,
     required this.isSelected,
     required this.onTap,
-    required this.onQuickChat,
   });
 
   @override
@@ -568,184 +615,95 @@ class _DesktopCharacterCardState extends State<_DesktopCharacterCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return MouseRegion(
-      cursor: DesktopTokens.clickCursor,
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: DesktopTokens.durationFast,
-          transform: Matrix4.translationValues(0, _isHovered ? -4 : 0, 0),
+          duration: const Duration(milliseconds: 180),
+          transform: Matrix4.translationValues(0, _isHovered ? -3 : 0, 0),
           decoration: BoxDecoration(
-            color: isDark
-                ? (_isHovered
-                    ? const Color(0xFF222736)
-                    : const Color(0xFF1A1D27))
-                : (_isHovered
-                    ? const Color(0xFFF1F5F9)
-                    : Colors.white),
-            borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
+            color: _isHovered
+                ? DesktopTheme.darkCardHoverBg
+                : DesktopTheme.darkCardBg,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: widget.isSelected
-                  ? DesktopTokens.accentElectricPurple
+                  ? DesktopTheme.darkAccentRed
                   : (_isHovered
-                      ? DesktopTokens.accentCyan.withValues(alpha: 0.6)
-                      : DesktopTheme.borderColor(context)),
-              width: widget.isSelected ? 2 : 1,
+                      ? Colors.white.withOpacity(0.10)
+                      : Colors.transparent),
+              width: 1,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: _isHovered ? (isDark ? 0.45 : 0.12) : 0.05,
-                ),
-                blurRadius: _isHovered ? 16 : 6,
-                offset: Offset(0, _isHovered ? 6 : 2),
-              ),
-            ],
+            boxShadow: _isHovered
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.9),
+                      blurRadius: 30,
+                      offset: const Offset(0, 12),
+                    ),
+                  ]
+                : null,
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 卡片立绘与封面
-              Expanded(
-                flex: 5,
+              // 3:4 纵向封面
+              AspectRatio(
+                aspectRatio: 3 / 4,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    (widget.character.avatarUrl != null &&
-                            widget.character.avatarUrl!.isNotEmpty)
-                        ? Image.network(
-                            widget.character.avatarUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                _buildCardPlaceholder(),
-                          )
-                        : _buildCardPlaceholder(),
-                    // 底部黑色半透明微渐变
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 48,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [
-                              Colors.black.withValues(alpha: 0.75),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    // 悬停时出现的快捷对话悬浮胶囊
-                    if (_isHovered)
-                      Positioned(
-                        right: 8,
-                        bottom: 8,
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(
-                                DesktopTokens.radiusPill),
-                            onTap: widget.onQuickChat,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: DesktopTokens.accentElectricPurple,
-                                borderRadius: BorderRadius.circular(
-                                    DesktopTokens.radiusPill),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.3),
-                                    blurRadius: 6,
-                                  ),
-                                ],
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.chat_bubble_rounded,
-                                      size: 13, color: Colors.white),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    '对话',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    if (widget.character.avatarUrl != null &&
+                        widget.character.avatarUrl!.isNotEmpty)
+                      Image.network(
+                        widget.character.avatarUrl!,
+                        fit: BoxFit.cover,
+                        frameBuilder: (context, child, frame, wasSync) {
+                          if (wasSync || frame != null) return child;
+                          return _buildPlaceholder();
+                        },
+                        errorBuilder: (_, __, ___) => _buildPlaceholder(),
+                      )
+                    else
+                      _buildPlaceholder(),
                   ],
                 ),
               ),
 
-              // 卡片文字信息
+              // 角色信息区域
               Expanded(
-                flex: 3,
                 child: Padding(
-                  padding: const EdgeInsets.all(DesktopTokens.space10),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.character.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : Colors.black87,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            widget.character.description.isNotEmpty
-                                ? widget.character.description
-                                : '暂无人设介绍',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              height: 1.35,
-                              color: isDark ? Colors.white60 : Colors.black54,
-                            ),
-                          ),
-                        ],
-                      ),
-                      // 标签展示
-                      if (widget.character.tags.isNotEmpty)
-                        Text(
-                          '#${widget.character.tags.take(2).join(' #')}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                            color: isDark
-                                ? DesktopTokens.accentCyan
-                                : DesktopTokens.accentElectricPurple,
-                          ),
+                      Text(
+                        widget.character.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: DesktopTheme.darkText,
                         ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.character.description.isNotEmpty
+                            ? widget.character.description
+                            : '一句话简介',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: DesktopTheme.darkMutedText,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -757,14 +715,101 @@ class _DesktopCharacterCardState extends State<_DesktopCharacterCard> {
     );
   }
 
-  Widget _buildCardPlaceholder() {
+  Widget _buildPlaceholder() {
     return Container(
-      color: const Color(0xFF232836),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF161616),
+            Color(0xFF050505),
+          ],
+        ),
+      ),
       child: Center(
-        child: Icon(
-          Icons.face_3_rounded,
-          size: 40,
-          color: Colors.white.withValues(alpha: 0.25),
+        child: Text(
+          widget.character.name.isNotEmpty
+              ? widget.character.name.characters.first
+              : '封面',
+          style: const TextStyle(
+            fontSize: 14,
+            color: Color(0xFF444444),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 右下角悬浮新建角色按钮 (FAB)
+/// - 56x56 圆形
+/// - 渐变背景：linear-gradient(135deg, #7C5CFF, #5B7CFF)
+/// - 优雅阴影与微浮动动画
+class _DesktopFAB extends StatefulWidget {
+  final VoidCallback onTap;
+
+  const _DesktopFAB({required this.onTap});
+
+  @override
+  State<_DesktopFAB> createState() => _DesktopFABState();
+}
+
+class _DesktopFABState extends State<_DesktopFAB> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() {
+        _isHovered = false;
+        _isPressed = false;
+      }),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
+        onTap: widget.onTap,
+        child: Tooltip(
+          message: '新建角色',
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            transform: Matrix4.identity()
+              ..translate(0.0, _isHovered ? -2.0 : 0.0)
+              ..scale(_isPressed ? 0.95 : (_isHovered ? 1.05 : 1.0)),
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF7C5CFF),
+                  Color(0xFF5B7CFF),
+                ],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF7C5CFF)
+                      .withOpacity(_isHovered ? 0.40 : 0.20),
+                  blurRadius: _isHovered ? 28 : 24,
+                  offset: Offset(0, _isHovered ? 12 : 8),
+                ),
+              ],
+            ),
+            child: const Center(
+              child: Icon(
+                Icons.add_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
+            ),
+          ),
         ),
       ),
     );

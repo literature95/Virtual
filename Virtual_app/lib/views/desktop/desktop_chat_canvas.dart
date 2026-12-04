@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/character.dart';
@@ -31,6 +30,8 @@ class DesktopChatCanvas extends StatefulWidget {
   final String? conversationId;
   final bool isInspectorOpen;
   final VoidCallback onToggleInspector;
+  final bool isHistoryOpen;
+  final VoidCallback? onToggleHistory;
   final VoidCallback? onStartNewChat;
 
   const DesktopChatCanvas({
@@ -38,6 +39,8 @@ class DesktopChatCanvas extends StatefulWidget {
     required this.conversationId,
     required this.isInspectorOpen,
     required this.onToggleInspector,
+    this.isHistoryOpen = false,
+    this.onToggleHistory,
     this.onStartNewChat,
   });
 
@@ -49,17 +52,23 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
   final TextEditingController _textCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
   final FocusNode _focusNode = FocusNode();
-  final ImagePicker _imagePicker = ImagePicker();
   final List<String> _pendingImages = [];
 
   String? _loadedConversationId;
   bool _isDualMode = false;
   String? _secondaryConvId;
+  bool _hasText = false;
 
   @override
   void initState() {
     super.initState();
     _checkAndLoadMessages();
+    _textCtrl.addListener(() {
+      final has = _textCtrl.text.trim().isNotEmpty || _pendingImages.isNotEmpty;
+      if (has != _hasText) {
+        setState(() => _hasText = has);
+      }
+    });
   }
 
   @override
@@ -127,15 +136,6 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
       _textCtrl.text = text;
     }
     _scrollToBottom();
-  }
-
-  Future<void> _pickImage() async {
-    try {
-      final xfile = await _imagePicker.pickImage(source: ImageSource.gallery);
-      if (xfile != null && mounted) {
-        setState(() => _pendingImages.add(xfile.path));
-      }
-    } catch (_) {}
   }
 
   @override
@@ -246,6 +246,24 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
       ),
       child: Row(
         children: [
+          // 会话列表折叠/展开开关 (Ctrl + H)
+          if (widget.onToggleHistory != null) ...[
+            IconButton(
+              icon: Icon(
+                widget.isHistoryOpen
+                    ? Icons.menu_open_rounded
+                    : Icons.menu_rounded,
+                size: 20,
+                color: const Color(0xFFCCCCCC),
+              ),
+              tooltip: widget.isHistoryOpen
+                  ? '收起会话列表 (Ctrl+H)'
+                  : '展开会话列表 (Ctrl+H)',
+              onPressed: widget.onToggleHistory,
+            ),
+            const SizedBox(width: 4),
+          ],
+
           // 角色头像
           CircleAvatar(
             radius: 18,
@@ -1088,86 +1106,122 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
     );
   }
 
-  /// 桌面富文本输入区 (Enter 发送 / Shift+Enter 换行)
+  /// 桌面富文本输入区：统一样式为底栏悬浮输入框
   Widget _buildDesktopComposer(
     BuildContext context,
     ChatProvider chatProvider,
     Color borderColor,
   ) {
-    final theme = Theme.of(context);
+    return _buildFloatingPromptBox(context, isEmptyState: false);
+  }
+
+  /// 桌面端未选择对话时的欢迎舞台画布 (严格对标 Antigravity / Cursor 极简全黑美学)
+  Widget _buildEmptyWorkbench(BuildContext context) {
+    final authProv = context.watch<AuthProvider>();
+    final userName = authProv.user?.nickname ?? '程文学';
+
+    return Container(
+      color: const Color(0xFF000000),
+      child: Stack(
+        children: [
+          // 顶部轻量工具条（展开会话历史按钮）
+          if (widget.onToggleHistory != null)
+            Positioned(
+              top: 16,
+              left: 16,
+              child: IconButton(
+                icon: Icon(
+                  widget.isHistoryOpen
+                      ? Icons.menu_open_rounded
+                      : Icons.menu_rounded,
+                  size: 20,
+                  color: const Color(0xFF666666),
+                ),
+                tooltip: widget.isHistoryOpen
+                    ? '收起会话历史 (Ctrl+H)'
+                    : '展开会话历史 (Ctrl+H)',
+                onPressed: widget.onToggleHistory,
+              ),
+            ),
+
+          // 核心居中视觉区：极简深灰拱形 Logo + "Hey 程文学, what should we build today?"
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 110),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CustomPaint(
+                    size: const Size(48, 42),
+                    painter: _AntigravityLogoPainter(),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Hey $userName, what should we build today?',
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFFEDEDED),
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // 底部悬浮输入框
+          _buildFloatingPromptBox(context, isEmptyState: true),
+        ],
+      ),
+    );
+  }
+
+  /// 悬浮输入框（极简纯粹模式：仅保留多行文本输入框与发送按钮）
+  Widget _buildFloatingPromptBox(BuildContext context,
+      {required bool isEmptyState}) {
+    final chatProvider = context.watch<ChatProvider>();
     final isGenerating = chatProvider.isGenerating;
 
     return Align(
       alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: DesktopTheme.chatCanvasMaxWidth,
-        ),
+        constraints: const BoxConstraints(maxWidth: 820),
         child: Container(
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          margin: EdgeInsets.fromLTRB(20, 0, 20, isEmptyState ? 36 : 16),
           decoration: BoxDecoration(
-            color: DesktopTheme.inputBg(context),
-            borderRadius: BorderRadius.circular(DesktopTheme.radiusCard),
-            border: Border.all(color: borderColor, width: 1.5),
+            color: const Color(0xFF141414),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF262626), width: 1),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                color: Colors.black.withValues(alpha: 0.6),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 待发送图片预览条
+              // 待发送图片预览（若存在）
               if (_pendingImages.isNotEmpty) ...[
-                Container(
-                  height: 70,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _pendingImages.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, idx) {
-                      final path = _pendingImages[idx];
-                      return Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: kIsWeb
-                                ? Image.network(path, width: 54, height: 54, fit: BoxFit.cover)
-                                : Image.file(File(path), width: 54, height: 54, fit: BoxFit.cover),
-                          ),
-                          Positioned(
-                            top: -2,
-                            right: -2,
-                            child: GestureDetector(
-                              onTap: () => setState(() => _pendingImages.removeAt(idx)),
-                              child: Container(
-                                decoration: const BoxDecoration(
-                                  color: Colors.black54,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.close, size: 14, color: Colors.white),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                const Divider(height: 1),
+                _buildPendingImagesBar(),
+                const Divider(height: 1, color: Color(0xFF222222)),
               ],
 
-              // 文本输入核心 (键盘监听：Enter 发送，Shift+Enter 换行)
+              // 纯文本输入框
               Focus(
                 onKeyEvent: (node, event) {
                   if (event is KeyDownEvent &&
                       event.logicalKey == LogicalKeyboardKey.enter &&
                       !HardwareKeyboard.instance.isShiftPressed) {
-                    _sendMessage();
+                    if (isEmptyState) {
+                      _sendPromptFromEmpty();
+                    } else {
+                      _sendMessage();
+                    }
                     return KeyEventResult.handled;
                   }
                   return KeyEventResult.ignored;
@@ -1175,75 +1229,41 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
                 child: TextField(
                   controller: _textCtrl,
                   focusNode: _focusNode,
-                  maxLines: 5,
+                  maxLines: 6,
                   minLines: 1,
-                  style: const TextStyle(fontSize: 14, height: 1.45),
-                  decoration: InputDecoration(
-                    hintText: '输入消息… (Enter 发送，Shift + Enter 换行)',
+                  cursorColor: const Color(0xFF20D5EC),
+                  style: const TextStyle(
+                    color: Color(0xFFEDEDED),
+                    fontSize: 14.5,
+                    height: 1.5,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: '输入消息，Enter 发送，Shift + Enter 换行...',
                     hintStyle: TextStyle(
-                      fontSize: 13,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                      color: Color(0xFF555555),
+                      fontSize: 14,
                     ),
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    contentPadding: EdgeInsets.fromLTRB(18, 16, 18, 12),
                   ),
                 ),
               ),
 
-              // 底部工具栏与操作按钮
+              // 底部操作栏：仅保留发送/停止按钮
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                padding: const EdgeInsets.fromLTRB(16, 0, 14, 12),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    // 左侧工具：插入图片 / 提示文案
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.image_outlined, size: 20),
-                          tooltip: '添加图片附件',
-                          onPressed: _pickImage,
-                          splashRadius: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Enter 发送 · Shift+Enter 换行',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
-                          ),
-                        ),
-                      ],
+                    _buildCircularSendButton(
+                      isGenerating: isGenerating,
+                      onTap: isGenerating
+                          ? () => chatProvider.stopGeneration()
+                          : (isEmptyState
+                              ? _sendPromptFromEmpty
+                              : _sendMessage),
                     ),
-
-                    // 右侧发送 / 停止按钮
-                    if (isGenerating)
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.redAccent,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        icon: const Icon(Icons.stop, size: 16),
-                        label: const Text('停止', style: TextStyle(fontSize: 12)),
-                        onPressed: () => chatProvider.stopGeneration(),
-                      )
-                    else
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          visualDensity: VisualDensity.compact,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        icon: const Icon(Icons.send_rounded, size: 16),
-                        label: const Text('发送', style: TextStyle(fontSize: 12)),
-                        onPressed: _sendMessage,
-                      ),
                   ],
                 ),
               ),
@@ -1254,131 +1274,123 @@ class _DesktopChatCanvasState extends State<DesktopChatCanvas> {
     );
   }
 
-  /// 桌面端未选择对话时的欢迎舞台画布
-  Widget _buildEmptyWorkbench(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 580),
-        child: Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+  Widget _buildPendingImagesBar() {
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _pendingImages.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, idx) {
+          final path = _pendingImages[idx];
+          return Stack(
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      theme.colorScheme.primary,
-                      theme.colorScheme.secondary,
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: kIsWeb
+                    ? Image.network(path,
+                        width: 48, height: 48, fit: BoxFit.cover)
+                    : Image.file(File(path),
+                        width: 48, height: 48, fit: BoxFit.cover),
+              ),
+              Positioned(
+                top: -2,
+                right: -2,
+                child: GestureDetector(
+                  onTap: () => setState(() => _pendingImages.removeAt(idx)),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.black87,
+                      shape: BoxShape.circle,
                     ),
-                  ],
-                ),
-                child: const Icon(Icons.auto_stories,
-                    size: 36, color: Colors.white),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Virtual 桌面创作工作台',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '沉浸式 AI 角色扮演与互动叙事客户端',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                ),
-              ),
-              const SizedBox(height: 28),
-
-              // 快捷操作卡片
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  FilledButton.icon(
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('开启新对话'),
-                    onPressed: widget.onStartNewChat,
+                    child:
+                        const Icon(Icons.close, size: 14, color: Colors.white),
                   ),
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.explore_outlined, size: 18),
-                    label: const Text('发现角色广场'),
-                    onPressed: () => context.go('/home'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
-
-              // 桌面端快捷键提示指南
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: DesktopTheme.cardBg(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: DesktopTheme.borderColor(context)),
-                ),
-                child: Column(
-                  children: [
-                    _buildShortcutRow('Enter', '发送消息'),
-                    const Divider(height: 12),
-                    _buildShortcutRow('Shift + Enter', '输入框换行'),
-                    const Divider(height: 12),
-                    _buildShortcutRow('Ctrl + I', '展开/折叠右侧人设与参数检查器'),
-                    const Divider(height: 12),
-                    _buildShortcutRow('鼠标右键', '置顶、重命名、导出 Markdown 或删除会话'),
-                  ],
                 ),
               ),
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildShortcutRow(String keys, String desc) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-          ),
-          child: Text(
-            keys,
-            style: const TextStyle(
-              fontSize: 11,
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.w600,
+  Widget _buildCircularSendButton({
+    required bool isGenerating,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: isGenerating ? '停止生成' : '发送消息 (Enter)',
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isGenerating
+                  ? const Color(0xFFE5484D)
+                  : (_hasText
+                      ? const Color(0xFFEDEDED)
+                      : const Color(0x1AFFFFFF)),
+            ),
+            child: Icon(
+              isGenerating
+                  ? Icons.stop_rounded
+                  : Icons.arrow_forward_rounded,
+              size: 16,
+              color: isGenerating
+                  ? Colors.white
+                  : (_hasText ? Colors.black : const Color(0xFF666666)),
             ),
           ),
         ),
-        Text(
-          desc,
-          style: TextStyle(
-            fontSize: 12,
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-          ),
-        ),
-      ],
+      ),
     );
+  }
+
+  Future<void> _sendPromptFromEmpty() async {
+    final text = _textCtrl.text.trim();
+    if (text.isEmpty && _pendingImages.isEmpty) return;
+
+    final chatProv = context.read<ChatProvider>();
+    final charProv = context.read<CharacterProvider>();
+
+    Character target;
+    if (charProv.characters.isNotEmpty) {
+      target = charProv.characters.first;
+    } else {
+      target = await charProv.createCharacter(
+        name: 'Virtual 助手',
+        description: '全能 AI 伴侣与创作助手',
+        firstMessage: '你好！我是 Virtual 助手，很高兴为你服务。今天想聊些什么？',
+      );
+    }
+
+    final conv = await chatProv.createConversation(
+      characterId: target.id,
+      title: text.length > 20 ? '${text.substring(0, 20)}…' : text,
+    );
+
+    _textCtrl.clear();
+    final images =
+        _pendingImages.isEmpty ? null : List<String>.from(_pendingImages);
+    setState(() {
+      _pendingImages.clear();
+      _hasText = false;
+    });
+
+    if (!mounted) return;
+    context.go('/chat/${conv.id}');
+
+    await chatProv.sendMessage(text, images: images);
   }
 }
 
@@ -1647,4 +1659,36 @@ class _DesktopMessageBubbleState extends State<_DesktopMessageBubble> {
       ),
     );
   }
+}
+
+
+/// Antigravity 标志性拱形深灰质感 Logo Painter
+class _AntigravityLogoPainter extends CustomPainter {
+  const _AntigravityLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF555555), Color(0xFF262626)],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    final path = Path();
+    path.moveTo(size.width * 0.15, size.height * 0.95);
+    path.quadraticBezierTo(size.width * 0.15, size.height * 0.1, size.width * 0.5, size.height * 0.05);
+    path.quadraticBezierTo(size.width * 0.85, size.height * 0.1, size.width * 0.85, size.height * 0.95);
+    path.lineTo(size.width * 0.72, size.height * 0.95);
+    path.quadraticBezierTo(size.width * 0.72, size.height * 0.35, size.width * 0.5, size.height * 0.32);
+    path.quadraticBezierTo(size.width * 0.28, size.height * 0.35, size.width * 0.28, size.height * 0.95);
+    path.close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

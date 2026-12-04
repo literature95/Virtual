@@ -19,28 +19,53 @@
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background-color: #ffffff;
-      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #000000;
+      font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
       user-select: none;
       -webkit-user-select: none;
     }
 
-    /* 顶部无边框标题栏 (原生桌面端沉浸深色风格) */
+    /* 顶部无边框标题栏 (原生桌面端沉浸深色风格，对标抖音 PC 保持极简纯净，由 Flutter 桌面工作台统一接管顶栏与搜索) */
     #desktop-titlebar {
+      display: none !important;
+    }
+
+    /* 顶部原生窗口拖拽辅助区 (避开居中搜索栏与右侧操作按钮，仅覆盖空白间隔区) */
+    #desktop-drag-left {
       position: fixed;
       top: 0;
-      left: 0;
-      right: 0;
-      height: 35px;
-      background-color: #0F141C;
-      z-index: 999999;
-      display: flex;
-      align-items: center;
+      left: 140px;
+      width: calc(50% - 400px);
+      height: 60px;
       -webkit-app-region: drag;
-      border-bottom: 1px solid #1E2330;
-      padding-left: 8px;
-      color: #CBD5E1;
-      font-size: 12px;
+      z-index: 999;
+      pointer-events: auto;
+    }
+
+    #desktop-drag-spacer {
+      position: fixed;
+      top: 0;
+      left: calc(50% + 280px);
+      right: 260px;
+      height: 60px;
+      -webkit-app-region: drag;
+      z-index: 999;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 920px) {
+      #desktop-drag-left {
+        display: none !important;
+      }
+      #desktop-drag-spacer {
+        left: calc(50% + 200px);
+        right: 260px;
+      }
+    }
+
+    body:not(.is-electron) #desktop-drag-left,
+    body:not(.is-electron) #desktop-drag-spacer {
+      display: none !important;
     }
 
     /* 标题栏按钮（侧边栏、搜索） */
@@ -153,15 +178,15 @@
       -webkit-app-region: drag;
     }
 
-    /* 核心应用容器 */
+    /* 核心应用容器：填满整个桌面端视口，无缝沉浸式呈现 */
     #app-container {
       position: absolute;
-      top: 35px;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      width: 100vw;
-      height: calc(100vh - 35px);
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
       overflow: hidden;
     }
 
@@ -174,8 +199,8 @@
     }
 
     body.is-electron > flutter-view, body.is-electron > flt-glass-pane {
-      top: 35px !important;
-      height: calc(100vh - 35px) !important;
+      top: 0 !important;
+      height: 100vh !important;
     }
 
     /* 纯 Web 浏览器环境下自适应守卫（非 Electron 环境不渲染桌面原生标题栏） */
@@ -195,6 +220,10 @@
   </style>
 </head>
 <body>
+  <!-- 桌面端原生无边框窗口拖拽辅助层 (避开搜索框与按钮) -->
+  <div id="desktop-drag-left"></div>
+  <div id="desktop-drag-spacer"></div>
+
   <!-- 自定义无边框原生集成标题栏（无左上角Logo，符合原生桌面标准） -->
   <div id="desktop-titlebar">
     <!-- 侧边栏切换按钮 -->
@@ -338,6 +367,13 @@
     (function() {
       // 桌面 Electron 环境感知
       const isElectron = !!(window.desktopHost || (navigator.userAgent && navigator.userAgent.toLowerCase().includes('electron')));
+      
+      // 全局暴露桌面动作派发接口，供 Flutter Web 通过 JS interop 唤起
+      window.sendDesktopAction = function(action, data) {
+        if (window.desktopHost && typeof window.desktopHost.sendAction === 'function') {
+          window.desktopHost.sendAction(action, data);
+        }
+      };
       if (isElectron) {
         document.documentElement.classList.add('is-electron');
         if (document.body) {
