@@ -43,8 +43,11 @@ Virtual_win/
 ├── installer/                     # Inno Setup 安装包配置文件
 │   ├── installer.iss              # 安装包脚本定义（由 build.ps1 生成）
 │   └── app_icon.ico               # Windows 应用程序图标（同步至 runner 资源）
+├── patches/                       # pub 缓存补丁（随代码库分发）
+│   └── flutter_sound/             # flutter_sound 9.30.0 Windows 端 3 处补丁
 └── scripts/                       # 工具与构建脚本
-    ├── build.ps1                  # 一键构建：原生编译 + 绿色版组装 + 安装包
+    ├── build.ps1                  # 一键构建：补丁 + 原生编译 + 绿色版组装 + 安装包
+    ├── apply_pub_patches.ps1      # 幂等应用 flutter_sound pub 缓存补丁
     ├── generate_brand_assets.ps1  # 品牌视觉与多尺寸图标生成（PNG/ICO/BMP）
     ├── install_build_tools.bat    # Flutter Windows C++ 构建环境安装脚本
     ├── test_runtime.ps1           # 原生运行时冒烟测试（启动 → 存活检查 → 自动结束）
@@ -96,61 +99,59 @@ powershell -ExecutionPolicy Bypass -File Virtual_win/scripts/build.ps1
 
 该脚本自动执行：
 1. 生成品牌图标并同步 `app_icon.ico` 到 `windows/runner/resources`（PE 图标）；
-2. `flutter build windows --release --no-tree-shake-icons`；
-3. 组装绿色版 `dist/Virtual/`（exe + data/ + 插件 dll）；
-4. 调用 Inno Setup 编译器生成 `release/Virtual_Setup_v1.0.0.exe`。
+2. **应用 pub 缓存补丁**（`apply_pub_patches.ps1`，幂等，详见第五章）；
+3. `flutter build windows --release --no-tree-shake-icons`；
+4. 组装绿色版 `dist/Virtual/`（exe + data/ + 插件 dll）；
+5. 调用 Inno Setup 编译器生成 `release/Virtual_Setup_v1.0.0.exe`。
 
 ---
 
-## 五、 构建环境已知问题与网络适配（重要）
+## 五、 构建环境已知问题与补丁机制（重要）
 
-以下适配是首次原生编译时攻克 15 轮问题的沉淀，**重新搭建构建环境时必须逐一核对**。
+### 1. flutter_sound pub 缓存补丁（已固化，自动应用）
 
-### 1. 中国网络环境：sentry_flutter 的 GitHub 依赖
-
-`sentry_flutter` 的 Windows 插件在 CMake generate 阶段会 FetchContent 克隆
-`getsentry/sentry-native`（含 5 个 GitHub 子模块），国内直连 github.com 会挂死/被重置。
-项目已做三层适配：
-
-- **`Virtual_app/windows/CMakeLists.txt`**（已入库）：头部设置
-  `FETCHCONTENT_FULLY_DISCONNECTED ON`（跳过下载，直接使用本地预克隆源码）与
-  `SENTRY_BACKEND "inproc"`（进程内崩溃捕获，不依赖 crashpad/breakpad 子模块）
-- **git 镜像转发**（本机全局配置，重建环境需重做）：
-  ```bash
-  git config --global url."https://gitclone.com/github.com/getsentry/".insteadOf "https://github.com/getsentry/"
-  git config --global url."https://gitclone.com/github.com/google/".insteadOf "https://github.com/google/"
-  ```
-- **sentry-native 预克隆**：主仓库（0.16.6）需存在于
-  `Virtual_app/build/windows/x64/_deps/sentry-native-src`；缺失时手动执行：
-  ```powershell
-  git clone https://gitclone.com/github.com/getsentry/sentry-native `
-    Virtual_app/build/windows/x64/_deps/sentry-native-src
-  ```
-
-### 2. pub 缓存修补清单（`pub cache repair` / 升级后会丢失，需重做）
-
-以下补丁直接修改 `D:\Pub\Cache\hosted\pub.dev\` 下的包源码，删除 pub 缓存或执行
-`flutter pub cache repair` 后**必须重新应用**：
+flutter_sound 9.30.0 的 Windows 端是 "taudio" 改名遗留：CMake 目标名、桥接头与
+符号导出与 pub 包名 `flutter_sound` 不一致，直接编译会报
+"No target flutter_sound_plugin" / LNK2019。补丁共 3 处：
 
 | # | 文件 | 补丁内容 |
 |---|---|---|
-| 1 | `sentry_flutter-9.30.2/sentry-native/sentry-native.cmake` | `FetchContent_Declare` 增加 `GIT_SUBMODULES ""`（跳过子模块克隆） |
-| 2 | `sentry_flutter-9.30.2/windows/CMakeLists.txt` | `set(SENTRY_BACKEND ...)` 改为仅未定义时 FORCE（允许项目级 `inproc` 覆盖） |
-| 3 | `flutter_sound-9.30.0/windows/CMakeLists.txt` | `PROJECT_NAME`/`PLUGIN_NAME` 由历史名 `taudio` 改为 `flutter_sound`/`flutter_sound_plugin` |
-| 4 | `flutter_sound-9.30.0/windows/include/flutter_sound/flutter_sound_plugin_c_api.h` | 新建桥接头（声明 `FlutterSoundPluginCApiRegisterWithRegistrar`，C++ 链接） |
-| 5 | `flutter_sound-9.30.0/windows/taudio_plugin_c_api.cpp` | 增加别名导出 `FlutterSoundPluginCApiRegisterWithRegistrar`（C++ 链接，非 `extern "C"`） |
+| 1 | `windows/CMakeLists.txt` | `PROJECT_NAME`/`PLUGIN_NAME` 由历史名 `taudio` 改为 `flutter_sound`/`flutter_sound_plugin` |
+| 2 | `windows/include/flutter_sound/flutter_sound_plugin_c_api.h` | 新建桥接头（声明 `FlutterSoundPluginCApiRegisterWithRegistrar`，C++ 链接） |
+| 3 | `windows/taudio_plugin_c_api.cpp` | 增加别名导出 `FlutterSoundPluginCApiRegisterWithRegistrar`（C++ 链接，非 `extern "C"`） |
+
+**固化方式**：补丁后的完整文件随代码库分发于 `Virtual_win/patches/flutter_sound/`，
+`build.ps1` 构建前自动调用 `scripts/apply_pub_patches.ps1` 应用到 pub 缓存实际包目录
+（通过 `.dart_tool/package_config.json` 定位，与缓存盘符/路径解耦）：
+
+- **幂等**：内容一致跳过；已含补丁标记但内容不同则警告保持现状；首次应用前备份为 `*.orig`
+- **版本护栏**：包版本与补丁基线（`9.30.0`）不一致时中止并提示重新评估；
+  确认新版无需补丁可加 `-AllowVersionMismatch` 跳过
+- pub 缓存删除 / `flutter pub cache repair` / 包升级后，无需手动操作——
+  下次 `build.ps1` 会自动重新应用（或手动单独执行该脚本）
+
+> 历史说明：早期版本曾依赖 sentry_flutter（其 Windows 插件会 FetchContent 克隆
+> GitHub 上的 sentry-native，国内网络下需 3 层网络适配 + 2 处缓存补丁）。
+> 该依赖从未在业务代码中使用，现已移除，相关 CMake 网络适配与补丁一并删除。
+
+### 2. nobodywho 本地模型 DLL 的网络路径
+
+`nobodywho`（Rust/llama.cpp FFI 插件）构建时按四级策略解析
+`nobodywho_flutter.dll`：环境变量 `NOBODYWHO_FLUTTER_LIB_PATH` → 本地 cargo 构建 →
+插件缓存 → **GitHub releases 直连下载**。国内网络直连最后一级可能挂死，
+新机器建议预置 DLL 并设置环境变量，或通过 gh-proxy 类镜像预下载后放入插件缓存。
 
 ### 3. MSVC 编译坑：GBK 注释
 
-MSVC 在中文 Windows 上以 GBK 解析源码，`/W4 /WX` 下 pub 缓存里 C++ 文件的
-**中文 UTF-8 注释会触发 C4819（编码转换警告）→ 当作错误中断编译**。
-给第三方包源码打补丁时，新增注释必须**只用 ASCII 字符**，不要写中文。
+MSVC 在中文 Windows 上以 GBK 解析 C/C++ 源码，`/W4 /WX` 下中文 UTF-8 注释会触发
+C4819 → 当作错误中断编译。给第三方包源码打补丁时，新增的 C/C++ 注释必须
+**只用 ASCII 字符**（CMakeLists.txt 不受影响）。
 
 ### 4. PowerShell 脚本编码：UTF-8 with BOM
 
 PowerShell 5.1 对无 BOM 的 `.ps1` 按 ANSI/GBK 解析，中文字符串会破坏语法
 （典型症状：`Unexpected token '}'` 解析错误）。
-`scripts/*.ps1` 含中文时**必须保存为 UTF-8 with BOM**。
+`scripts/*.ps1` 含中文时**必须保存为 UTF-8 with BOM**（现有脚本均已带 BOM）。
 
 ---
 
