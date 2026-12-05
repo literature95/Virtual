@@ -56,29 +56,15 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
       - name: Install Inno Setup
         run: choco install innosetup -y
 
-      - name: Build Flutter Web Bundle
-        working-directory: Virtual_app
-        run: |
-          flutter pub get
-          flutter build web --release --no-web-resources-cdn
-
-      - name: Assemble Windows Desktop & Build Setup Installer
+      - name: Build Native Windows Desktop & Setup Installer
         shell: powershell
         run: |
-          # 确保 Electron 运行环境
-          cd Virtual_win
-          npm install
-          npx electron -v
-          # 运行构建脚本
-          powershell.exe -ExecutionPolicy Bypass -File ./scripts/build.ps1
+          # build.ps1 全流程：品牌图标 → flutter_sound pub 缓存补丁（幂等）→
+          # flutter build windows → 绿色版组装 → Inno Setup 安装包
+          powershell.exe -ExecutionPolicy Bypass -File Virtual_win/scripts/build.ps1
 
       - name: Upload Windows Installer artifact
         uses: actions/upload-artifact@v4
