@@ -42,10 +42,78 @@ def create_squircle_icon(size=512):
     icon.paste(bg, (0, 0), mask)
     return icon
 
-def generate_ico(base_icon, out_path):
-    sizes = [(16, 16), (20, 20), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
-    base_icon.save(out_path, format="ICO", sizes=sizes)
-    print(f"[ICO] Generated multi-size ICO: {out_path}")
+import struct
+import io
+
+def generate_ico(base_icon, out_path, sizes=[16, 20, 24, 32, 48, 64, 128, 256]):
+    """
+    Generate standard multi-resolution Windows ICO.
+    Sizes <= 128 use 32bpp uncompressed DIB with alpha channel and BITMAPINFOHEADER.
+    256x256 uses standard PNG format.
+    Ensures 100% compatibility with Windows Explorer, Inno Setup and Win32 Shell.
+    """
+    entries = []
+    for sz in sizes:
+        resized = base_icon.resize((sz, sz), Image.Resampling.LANCZOS)
+        if sz == 256:
+            png_io = io.BytesIO()
+            resized.save(png_io, format="PNG")
+            data = png_io.getvalue()
+            bWidth = 0
+            bHeight = 0
+        else:
+            w, h = sz, sz
+            # Bottom-up BGRA
+            pixels = []
+            for y in reversed(range(h)):
+                for x in range(w):
+                    r, g, b, a = resized.getpixel((x, y))
+                    pixels.append(struct.pack('<BBBB', b, g, r, a))
+            xor_data = b''.join(pixels)
+            
+            # 1-bit AND mask (row aligned to 32 bits, all zeros for 32-bit alpha)
+            row_bytes = ((w + 31) // 32) * 4
+            and_mask = b'\x00' * (row_bytes * h)
+            
+            # BITMAPINFOHEADER (biHeight is 2 * h for XOR + AND)
+            bih = struct.pack('<IIIHHIIIIII',
+                40,             # biSize
+                w,              # biWidth
+                h * 2,          # biHeight
+                1,              # biPlanes
+                32,             # biBitCount
+                0,              # biCompression (BI_RGB)
+                len(xor_data) + len(and_mask), # biSizeImage
+                0,              # biXPelsPerMeter
+                0,              # biYPelsPerMeter
+                0,              # biClrUsed
+                0               # biClrImportant
+            )
+            data = bih + xor_data + and_mask
+            bWidth = w
+            bHeight = h
+            
+        entries.append((bWidth, bHeight, data))
+        
+    count = len(entries)
+    header = struct.pack('<HHH', 0, 1, count)
+    offset = 6 + count * 16
+    
+    dir_entries = []
+    for bWidth, bHeight, data in entries:
+        dir_entries.append(struct.pack('<BBBBHHII',
+            bWidth, bHeight, 0, 0, 1, 32, len(data), offset
+        ))
+        offset += len(data)
+        
+    with open(out_path, 'wb') as f:
+        f.write(header)
+        for de in dir_entries:
+            f.write(de)
+        for _, _, data in entries:
+            f.write(data)
+            
+    print(f"[ICO] Generated standard multi-size Windows ICO: {out_path} ({offset} bytes)")
 
 def generate_wizard_large(base_icon, out_path):
     width, height = 164, 314
