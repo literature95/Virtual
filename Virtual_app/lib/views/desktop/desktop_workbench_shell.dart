@@ -1041,7 +1041,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     );
   }
 
-  /// 顶栏左侧品牌展示区 (26x26 渐变圆角图标带◈ + "Virtual" 16px w700，左内边距24px)
+  /// 顶栏左侧品牌展示区 (官方 App 图标 + "Virtual" 16px w700，左内边距24px)
   Widget _buildTopBarBrand(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(left: 24),
@@ -1056,26 +1056,14 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF7C5CFF), Color(0xFF4DA3FF)],
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text(
-                    '◈',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      height: 1.0,
-                    ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.asset(
+                    'assets/images/app_icon_grad.png',
+                    width: 24,
+                    height: 24,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
                   ),
                 ),
                 const SizedBox(width: 10),
