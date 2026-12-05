@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use, unused_element
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -51,6 +53,26 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   bool _isMaximized = false;
   bool _isSidebarCollapsed = false;
   bool _isConversationSidebarOpen = false;
+
+  /// 原生桌面：窗口最大化状态事件订阅（Web 壳无事件流，走本地翻转兜底）
+  StreamSubscription<bool>? _maximizedSub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (DesktopWindowService.supportsStateEvents) {
+      _maximizedSub =
+          DesktopWindowService.maximizedChanges.listen((maximized) {
+        if (mounted) setState(() => _isMaximized = maximized);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _maximizedSub?.cancel();
+    super.dispose();
+  }
 
   void _toggleInspector() {
     setState(() {
@@ -1016,27 +1038,31 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
 
   /// 顶部全局通栏导航栏 (对标原型图：高度60px，黑曜石纯黑背景，Logo靠左+搜索居中+右侧登录与窗口控制)
   Widget _buildGlobalTopBar(BuildContext context) {
-    return Container(
-      height: 60,
-      color: const Color(0xFF000000),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // 两端内容：左侧 Logo 靠左 + 右侧 登录与窗口控制
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _buildTopBarBrand(context),
-              const Spacer(),
-              _buildTopBarActions(context),
-            ],
-          ),
+    // 原生桌面：包一层拖拽移动区域（双击切换最大化），对标系统标题栏行为；
+    // 顶栏内的按钮/搜索栏点击不受影响（拖拽仅响应平移手势）。
+    return DesktopWindowService.windowDragArea(
+      child: Container(
+        height: 60,
+        color: const Color(0xFF000000),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // 两端内容：左侧 Logo 靠左 + 右侧 登录与窗口控制
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _buildTopBarBrand(context),
+                const Spacer(),
+                _buildTopBarActions(context),
+              ],
+            ),
 
-          // 中间居中搜索栏 (绝对居中)
-          Center(
-            child: _buildCenterSearchBar(context),
-          ),
-        ],
+            // 中间居中搜索栏 (绝对居中)
+            Center(
+              child: _buildCenterSearchBar(context),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1273,7 +1299,10 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                 iconSize: 13,
                 tooltip: _isMaximized ? '还原' : '最大化',
                 onTap: () {
-                  setState(() => _isMaximized = !_isMaximized);
+                  // 原生桌面由事件流回填状态；Web 壳无事件流，本地翻转兜底
+                  if (!DesktopWindowService.supportsStateEvents) {
+                    setState(() => _isMaximized = !_isMaximized);
+                  }
                   DesktopWindowService.maximize();
                 },
               ),

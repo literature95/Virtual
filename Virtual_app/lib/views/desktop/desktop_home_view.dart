@@ -39,6 +39,7 @@ class DesktopHomeView extends StatefulWidget {
 
 class _DesktopHomeViewState extends State<DesktopHomeView> {
   final OnlineCharacterService _service = OnlineCharacterService();
+  final ScrollController _scrollController = ScrollController();
 
   late List<OnlineCharacter> _characters;
 
@@ -169,6 +170,12 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
     });
   }
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadData() async {
     final backend = context.read<SettingsProvider>().backendBaseUrl;
     try {
@@ -216,9 +223,20 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
             children: [
               // 主舞台区域
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 24, 32, 80),
-                  child: _buildContent(filtered),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // 顶部分类 Tab 栏与排序操作（固定顶部，不随内容滚动）
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(32, 24, 32, 16),
+                      child: _buildFilterBar(),
+                    ),
+
+                    // 角色卡片网格滚动区域（独立滚动，滚动条挂载于此）
+                    Expanded(
+                      child: _buildCardsArea(filtered),
+                    ),
+                  ],
                 ),
               ),
 
@@ -255,66 +273,63 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
     );
   }
 
-  /// 内容滚动区域（分类 Tab 栏 + 3:4 角色卡片网格）
-  Widget _buildContent(List<OnlineCharacter> filtered) {
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
-      slivers: [
-        // 顶部分类 Tab 栏
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: _buildFilterBar(),
-          ),
-        ),
-
-        // 卡片网格
-        if (filtered.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.search_off_rounded,
-                    size: 48,
-                    color: Colors.white.withOpacity(0.2),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    '当前分类下暂无角色卡',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: DesktopTheme.darkMutedText,
-                    ),
-                  ),
-                ],
+  /// 角色卡片滚动区域（带独立优雅滚动条，对标设计规范）
+  Widget _buildCardsArea(List<OnlineCharacter> filtered) {
+    if (filtered.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off_rounded,
+              size: 48,
+              color: Colors.white.withOpacity(0.2),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '当前分类下暂无角色卡',
+              style: TextStyle(
+                fontSize: 14,
+                color: DesktopTheme.darkMutedText,
               ),
             ),
-          )
-        else
-          SliverGrid(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 220,
-              mainAxisSpacing: 20,
-              crossAxisSpacing: 20,
-              childAspectRatio: 0.60,
-            ),
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final character = filtered[index];
-                final isSelected = _previewingCharacter?.id == character.id;
-                return _DesktopCharacterCard(
-                  character: character,
-                  isSelected: isSelected,
-                  onTap: () => _handleStartChat(character),
-                );
-              },
-              childCount: filtered.length,
-            ),
+          ],
+        ),
+      );
+    }
+
+    return RawScrollbar(
+      controller: _scrollController,
+      thumbVisibility: true,
+      thickness: 6,
+      radius: const Radius.circular(3),
+      thumbColor: const Color(0xFF353536),
+      padding: const EdgeInsets.only(right: 6, top: 4, bottom: 4),
+      interactive: true,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: GridView.builder(
+          controller: _scrollController,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(32, 4, 32, 80),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 220,
+            mainAxisSpacing: 20,
+            crossAxisSpacing: 20,
+            childAspectRatio: 0.60,
           ),
-      ],
+          itemCount: filtered.length,
+          itemBuilder: (context, index) {
+            final character = filtered[index];
+            final isSelected = _previewingCharacter?.id == character.id;
+            return _DesktopCharacterCard(
+              character: character,
+              isSelected: isSelected,
+              onTap: () => _handleStartChat(character),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -325,19 +340,27 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       children: [
         // Tabs
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (int i = 0; i < _categories.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 28),
-                  _FilterTabItem(
-                    title: _categories[i],
-                    isSelected: _selectedCategory == _categories[i],
-                    onTap: () => setState(() => _selectedCategory = _categories[i]),
-                  ),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (int i = 0; i < _categories.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 28),
+                    _FilterTabItem(
+                      title: _categories[i],
+                      isSelected: _selectedCategory == _categories[i],
+                      onTap: () {
+                        setState(() => _selectedCategory = _categories[i]);
+                        if (_scrollController.hasClients) {
+                          _scrollController.jumpTo(0);
+                        }
+                      },
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -351,11 +374,21 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
             _SortMenuButton(
               currentSort: _selectedSort,
               options: _sortOptions,
-              onSelected: (val) => setState(() => _selectedSort = val),
+              onSelected: (val) {
+                setState(() => _selectedSort = val);
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
+              },
             ),
             const SizedBox(width: 16),
             _RefreshIconButton(
-              onTap: _loadData,
+              onTap: () {
+                _loadData();
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
+              },
             ),
           ],
         ),
