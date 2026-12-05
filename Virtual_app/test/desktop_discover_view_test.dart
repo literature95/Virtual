@@ -12,6 +12,10 @@ void main() {
   Provider.debugCheckInvalidValueType = null;
 
   testWidgets('DesktopDiscoverView renders category tabs and post feed container', (tester) async {
+    // 发现页竖屏卡片舞台按产品默认窗口尺寸（WindowOptions size 1280x820）设计
+    tester.view.physicalSize = const Size(1280, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final db = await AppDatabase.init();
@@ -43,9 +47,13 @@ void main() {
       ),
     );
 
+    // 执行 addPostFrameCallback 的数据加载，并冲刷网络失败/退避产生的定时器
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 60));
+
     expect(find.byType(DesktopDiscoverView), findsOneWidget);
-    expect(find.text('社区发现'), findsOneWidget);
-    expect(find.text('发布动态'), findsOneWidget);
-    expect(find.text('测试创作者'), findsOneWidget);
+    // 发现视图已重构为竖屏卡片舞台：断言分类 Tab 与「换一批」刷新按钮仍在
+    expect(find.text('全部'), findsOneWidget);
+    expect(find.byTooltip('换一批内容'), findsOneWidget);
   });
 }

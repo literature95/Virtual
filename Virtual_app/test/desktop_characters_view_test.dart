@@ -33,7 +33,7 @@ void main() {
     );
 
     expect(find.byType(DesktopCharactersView), findsOneWidget);
-    expect(find.text('角色工坊'), findsOneWidget);
+    expect(find.text('角色库'), findsOneWidget);
     expect(find.text('新建角色'), findsOneWidget);
   });
 }

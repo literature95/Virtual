@@ -684,9 +684,10 @@ class _DesktopCharacterCardState extends State<_DesktopCharacterCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 3:4 纵向封面
-              AspectRatio(
-                aspectRatio: 3 / 4,
+              // 纵向封面：弹性填充信息区以外的剩余高度（BoxFit.cover 裁切）。
+              // 不用固定 3:4 AspectRatio：窄卡时按宽度反推的封面过高，
+              // 会挤压下方信息区触发 RenderFlex overflow（最小窗口 860 下必现）。
+              Expanded(
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -707,14 +708,13 @@ class _DesktopCharacterCardState extends State<_DesktopCharacterCard> {
                 ),
               ),
 
-              // 角色信息区域
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
+              // 角色信息区域（固定自然高度，任何卡片宽度下都不会溢出）
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                       Text(
                         widget.character.name,
                         maxLines: 1,
@@ -740,7 +740,6 @@ class _DesktopCharacterCardState extends State<_DesktopCharacterCard> {
                     ],
                   ),
                 ),
-              ),
             ],
           ),
         ),

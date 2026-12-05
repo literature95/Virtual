@@ -1006,8 +1006,7 @@ class _DesktopDiscoverViewState extends State<DesktopDiscoverView>
   /// 底部媒体播放栏（完全对齐第二张图）
   Widget _buildBottomPlayerBar(_DiscoverCardItem? currentItem) {
     return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.fromLTRB(20, 5, 20, 5),
       decoration: const BoxDecoration(
         color: Color(0xFF000000),
         border: Border(
@@ -1018,23 +1017,27 @@ class _DesktopDiscoverViewState extends State<DesktopDiscoverView>
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // 顶层微型进度条
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2.5,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
-              activeTrackColor: const Color(0xFFFE2C55),
-              inactiveTrackColor: const Color(0xFF28282E),
-              thumbColor: Colors.white,
-            ),
-            child: Slider(
-              value: _playProgress,
-              onChanged: (val) {
-                setState(() => _playProgress = val);
-              },
+          // 顶层微型进度条（限定占位高度：默认 Slider 高度会撑破底栏）
+          SizedBox(
+            height: 20,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 2.5,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
+                activeTrackColor: const Color(0xFFFE2C55),
+                inactiveTrackColor: const Color(0xFF28282E),
+                thumbColor: Colors.white,
+              ),
+              child: Slider(
+                value: _playProgress,
+                onChanged: (val) {
+                  setState(() => _playProgress = val);
+                },
+              ),
             ),
           ),
           // 控制区左右对齐
@@ -1049,6 +1052,10 @@ class _DesktopDiscoverViewState extends State<DesktopDiscoverView>
                 ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(0, 0),
+                ),
                 onPressed: () {
                   setState(() => _isPlaying = !_isPlaying);
                 },

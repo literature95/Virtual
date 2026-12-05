@@ -14,6 +14,10 @@ void main() {
   Provider.debugCheckInvalidValueType = null;
 
   testWidgets('DesktopHomeView renders filter bar, search input, and category chips', (tester) async {
+    // 桌面视图按 WindowOptions.minimumSize（860x600）设计，测试视口对齐产品最小规格
+    tester.view.physicalSize = const Size(860, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final db = await AppDatabase.init();
@@ -43,9 +47,16 @@ void main() {
       ),
     );
 
+    // 执行 addPostFrameCallback 的 _loadData，并冲刷网络失败/退避产生的定时器，
+    // 否则测试结束时残留 pending Timer 触发 !timersPending 断言失败
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 60));
+
     expect(find.byType(DesktopHomeView), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+    // 搜索输入框已上移至 Workbench 顶栏；首页保留筛选栏（分类 Tab + 排序胶囊）
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('全部'), findsOneWidget);
+    expect(find.text('热门优先'), findsOneWidget);
   });
 
   testWidgets('DesktopCharacterPreviewDrawer displays character details and buttons', (tester) async {
