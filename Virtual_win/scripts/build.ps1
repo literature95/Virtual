@@ -32,6 +32,15 @@ if (Test-Path "$installerDir\app_icon.ico") {
     Write-Host ">> 已同步 app_icon.ico 到 windows/runner/resources" -ForegroundColor Green
 }
 
+# 0.3 应用 pub 缓存补丁（flutter_sound 目标名/桥接头/符号别名，幂等，
+#     补丁文件固化于 Virtual_win/patches/flutter_sound/）
+Write-Host ">> 应用 pub 缓存补丁 (flutter_sound, 幂等)..." -ForegroundColor Green
+& powershell -ExecutionPolicy Bypass -File "$scriptDir\apply_pub_patches.ps1"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "错误: pub 缓存补丁应用失败，无法继续构建！" -ForegroundColor Red
+    exit 1
+}
+
 # 1. 构建 Flutter 原生 Windows 产物（AOT 机器码 + GPU 直渲染）
 if (-not $SkipFlutterBuild) {
     Write-Host ">> 正在编译 Flutter Windows (Release)..." -ForegroundColor Green
