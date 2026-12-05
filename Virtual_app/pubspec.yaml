@@ -95,7 +95,6 @@ dependencies:
   connectivity_plus: ^6.0.3
   geolocator: ^13.0.2
   open_file: ^3.5.3
-  sentry_flutter: ^9.0.0
   screenshot: ^3.0.0
   image: ^4.2.0
   cross_file: ^0.3.4+2

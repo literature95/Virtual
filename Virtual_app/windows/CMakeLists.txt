@@ -2,19 +2,6 @@
 cmake_minimum_required(VERSION 3.14)
 project(virtual LANGUAGES CXX)
 
-# ── 中国网络环境适配（Windows 桌面构建）────────────────────────────────
-# sentry_flutter 的 Windows 插件在 CMake generate 阶段会 FetchContent 克隆
-# sentry-native 及其 5 个 GitHub 子模块，直连 github.com 在国内网络会挂死/被重置。
-# 适配方案：
-# 1) FETCHCONTENT_FULLY_DISCONNECTED：跳过下载与子模块步骤，直接使用
-#    build/windows/x64/_deps/sentry-native-src（已通过 gitclone.com 镜像预克隆）
-# 2) SENTRY_BACKEND=inproc：进程内崩溃捕获后端，不依赖 crashpad/breakpad 子模块
-# 若 _deps 下无 sentry-native-src，先手动执行：
-#   git clone https://gitclone.com/github.com/getsentry/sentry-native
-#     build/windows/x64/_deps/sentry-native-src
-set(FETCHCONTENT_FULLY_DISCONNECTED ON)
-set(SENTRY_BACKEND "inproc")
-
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "virtual")

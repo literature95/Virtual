@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/app_database.dart';
@@ -26,45 +25,6 @@ import 'views/onboarding/onboarding_page.dart';
 import 'views/common/update_checker.dart';
 
 Future<void> main() async {
-  const sentryDsn = String.fromEnvironment(
-    'SENTRY_DSN',
-    defaultValue: '',
-  );
-
-  if (sentryDsn.isNotEmpty) {
-    await SentryFlutter.init(
-      (options) {
-        options.dsn = sentryDsn;
-        options.tracesSampleRate = 1.0;
-      },
-      appRunner: () async {
-        WidgetsFlutterBinding.ensureInitialized();
-
-        final prefs = await SharedPreferences.getInstance();
-        final database = await AppDatabase.init();
-
-        // 原生桌面：初始化无边框窗口与托盘（Web/移动端为空实现，幂等）
-        await DesktopWindowService.init();
-
-        // 强制竖屏（移动端）
-        if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-          SystemChrome.setPreferredOrientations([
-            DeviceOrientation.portraitUp,
-            DeviceOrientation.portraitDown,
-          ]);
-        }
-
-        runApp(
-          MyApp(
-            prefs: prefs,
-            database: database,
-          ),
-        );
-      },
-    );
-    return;
-  }
-
   WidgetsFlutterBinding.ensureInitialized();
 
   final prefs = await SharedPreferences.getInstance();
