@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
@@ -44,6 +45,14 @@ class TTSService {
 
   /// Speak text using configured TTS platform
   Future<void> speak(String text, TTSConfig config) async {
+    // Windows 桌面无 FlutterSound 平台实现（调用会抛 MissingPluginException）。
+    // 云端音频类平台降级为系统 TTS（flutter_tts 有 Windows 实现）。
+    if (!kIsWeb &&
+        Platform.isWindows &&
+        config.platform != TTSPlatform.flutterTts) {
+      await _speakFlutterTts(text, config);
+      return;
+    }
     switch (config.platform) {
       case TTSPlatform.elevenlabs:
         await _speakElevenLabs(text, config);

@@ -14,6 +14,7 @@ import 'providers/chat_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/endpoint_provider.dart';
 import 'providers/metadata_provider.dart';
+import 'services/desktop_window_service.dart';
 import 'services/model_registry_service.dart';
 import 'services/metadata_service.dart';
 import 'services/cloud_sync_service.dart';
@@ -42,6 +43,9 @@ Future<void> main() async {
         final prefs = await SharedPreferences.getInstance();
         final database = await AppDatabase.init();
 
+        // 原生桌面：初始化无边框窗口与托盘（Web/移动端为空实现，幂等）
+        await DesktopWindowService.init();
+
         // 强制竖屏（移动端）
         if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
           SystemChrome.setPreferredOrientations([
@@ -65,6 +69,9 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
   final database = await AppDatabase.init();
+
+  // 原生桌面：初始化无边框窗口与托盘（Web/移动端为空实现，幂等）
+  await DesktopWindowService.init();
 
   // 强制竖屏（移动端）
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
