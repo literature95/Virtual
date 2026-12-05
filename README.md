@@ -68,7 +68,7 @@ Virtual 是一个**本地优先、跨模型、隐私向**的 AI 角色聊天全�
 | 端 | 技术 | 版本 | 职责 |
 |---|---|---|---|
 | **Virtual_app** | Flutter / Dart | Flutter 3.47.1 · Dart 3.13.1 | 聊天客户端，移动端与跨端功能主体 |
-| **Virtual_win** | Windows Desktop / Inno Setup / Electron | 1.0.0 | Windows 桌面客户端（提供免安装绿色版与标准安装包） |
+| **Virtual_win** | Windows Desktop / Flutter 原生 / Inno Setup | 1.0.0 | Windows 桌面客户端（Flutter 原生引擎，AOT 机器码 + GPU 直渲染，无 Chromium；提供免安装绿色版与标准安装包） |
 | **Virtual_background** | Dart Frog（shelf） | dart_frog 1.2.6 · shelf 1.4.2 | 本地 API 服务，端口 `:8080` |
 | **Virtual_web** | React + Vite | React 19 · Vite 8 | 官网与创作者平台（角色广场 + 创作者中心 Studio + 委托广场 + 账号），端口 `:5173` |
 
@@ -144,9 +144,8 @@ Virtual/
 │   ├── README.md                # 桌面端完整使用、架构与构建说明
 │   ├── dist/                    # 绿色免安装运行目录（含 Virtual.exe 双击即开，不入库）
 │   ├── release/                 # 正式安装包输出目录（含 Virtual_Setup_v1.0.0.exe 安装向导，不入库）
-│   ├── src/                     # 桌面端主进程源码（main.js、package.json）
 │   ├── installer/               # Inno Setup 编译器配置（installer.iss、app_icon.ico）
-│   └── scripts/                 # 自动化脚本（build.ps1 一键构建打包、install_build_tools.bat）
+│   └── scripts/                 # 自动化脚本（build.ps1 一键构建打包、install_build_tools.bat、test_runtime.ps1）
 │
 ├── Virtual_background/          # Dart Frog 后端（端口 8080）
 │   ├── routes/
